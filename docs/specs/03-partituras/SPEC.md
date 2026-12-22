@@ -8,7 +8,7 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 
 ## Requisitos
 
-1. Cada música pode ter uma partitura, em JSON, além da cifra. Ela sincroniza e é compartilhada nos grupos como o resto da música.
+1. Cada música é **cifra ou partitura** (em JSON), nunca as duas. Músicas antigas com as duas continuam abrindo a cifra no palco até a pessoa escolher qual fica. A partitura sincroniza e é compartilhada nos grupos como o resto da música.
 2. O formato cobre: várias pautas e duas vozes por pauta, claves, armadura, fórmula de compasso, anacruse, pontos, ligaduras de valor, quiálteras, acordes, pausas, cifras, letra (com estrofes), seções, repetições com casas, D.C., D.S., Coda e Fine, e mudanças de tom, compasso e andamento no meio.
 3. A partitura toca no **BPM da música**, que pode ser mudado na hora e salvo. Mudanças de andamento escritas acompanham na mesma proporção. Funciona offline.
 4. Durante a execução, um cursor segue a música, as notas acendem e a página rola sozinha. Tocar num compasso leva a execução até ele.
@@ -21,6 +21,7 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 8. **Editor:** notas pelo teclado do computador ou pelo piano na tela, edição da nota selecionada, compassos, partes, cifras, letra, repetições, desfazer e refazer, ouvir a partir de um compasso.
 9. **IA:** o app tem as instruções prontas para copiar, usar com o PDF numa IA e colar a resposta de volta. Ao receber o JSON, aponta o que não entendeu e os compassos cuja soma não fecha.
 10. Dá para importar (.json) e exportar a partitura. O backup inclui as partituras, mas não os áudios.
+11. **No repertório**, a partitura toca dentro do palco: ← e → (e Page Up/Page Down) trocam de música; ↑ e ↓ rolam a partitura e, na ponta, trocam de música. Fora do repertório, ← e → andam pelos compassos.
 
 ## Formato
 

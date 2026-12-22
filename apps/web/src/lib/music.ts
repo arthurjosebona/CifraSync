@@ -17,6 +17,11 @@ import {
 } from '@cifrasync/core';
 import type { Song } from '@cifrasync/shared';
 
+/** A música é cifra ou partitura: é partitura quando tem uma e não tem texto de cifra. */
+export function isScoreSong(song: Pick<Song, 'content' | 'score'>): boolean {
+  return !!song.score && !song.content.trim();
+}
+
 export type CapoMode = 'shapes' | 'sounding';
 export type SpellingChoice = 'auto' | Spelling;
 

@@ -63,7 +63,7 @@ const bar = (page: Page, n: string) => page.locator('footer').getByText(n);
 
 test('importa, desenha e toca seguindo o BPM e a repetição', async ({ page }) => {
   await importScore(page);
-  await page.getByRole('button', { name: 'Partitura', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
   await expect(page.locator('.score-sheet .vf-stavenote')).toHaveCount(12);
   await expect(page.locator('.score-sheet').getByText('D/F#')).toBeVisible();
   await expect(bar(page, '1/4')).toBeVisible();
@@ -86,7 +86,7 @@ test('importa, desenha e toca seguindo o BPM e a repetição', async ({ page }) 
 
 test('sincroniza com o playback e guarda os pontos na música', async ({ page }) => {
   await importScore(page);
-  await page.getByRole('button', { name: 'Partitura', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
   await page.getByRole('button', { name: 'Playback' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Escolher áudio' }).click();
@@ -140,4 +140,71 @@ test('cria uma partitura do zero pelo teclado e salva', async ({ page }) => {
   // 4 notas, 1 nota e 2 compassos em pausa
   await expect(page.locator('.score-sheet .vf-stavenote')).toHaveCount(7);
   await expect(bar(page, '1/4')).toBeVisible();
+});
+
+test('no repertório, as setas trocam de música e não de compasso', async ({ page }) => {
+  await importScore(page);
+  await page.goto('/importar');
+  await page
+    .getByLabel('Texto com as músicas')
+    .fill(
+      '=== Cifra A\n\nG   D\nprimeira\n\n=== Cifra B\n\nC   G\núltima\n\n=== Repertório: Show\nCifra A\n[Intervalo]\nPartitura de teste | A\nCifra B',
+    );
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await page.getByRole('button', { name: 'Importar tudo' }).click();
+  await page.getByRole('button', { name: 'Ver repertórios' }).click();
+  await page.getByText('Show', { exact: true }).click();
+
+  const title = (name: string) => page.locator('header').getByText(name);
+  await expect(title('Cifra A')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(title('Partitura de teste')).toBeVisible();
+  await expect(page.locator('.score-sheet .vf-stavenote')).toHaveCount(12);
+  await expect(page.locator('header').getByText('2/3')).toBeVisible();
+  await expect(page.getByText('Intervalo')).toBeVisible();
+  await expect(page.getByLabel('Tom', { exact: true })).toHaveValue('2');
+
+  // mudar o tom não prende as setas no seletor
+  await page.getByLabel('Tom', { exact: true }).selectOption('3');
+  await page.keyboard.press('ArrowRight');
+  await expect(title('Cifra B')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(title('Partitura de teste')).toBeVisible();
+  await expect(page.getByLabel('Tom', { exact: true })).toHaveValue('3');
+
+  // tocando, a seta também passa para a música vizinha
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(title('Cifra A')).toBeVisible();
+
+  // abrir o editor e voltar continua na mesma música
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Editar partitura' }).click();
+  await page.waitForURL(/\/editar$/);
+  await page.goBack();
+  await expect(page.locator('header').getByText('2/3')).toBeVisible();
+});
+
+test('fora do repertório, as setas andam pelos compassos', async ({ page }) => {
+  await importScore(page);
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await expect(bar(page, '1/4')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(bar(page, '2/4')).toBeVisible();
+});
+
+test('música nova é cifra ou partitura', async ({ page }) => {
+  await page.goto('/musicas/nova');
+  await page.getByLabel('Título').fill('Só partitura');
+  await page.getByRole('radio', { name: 'Partitura' }).click();
+  await expect(page.locator('.cm-content')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.waitForURL(/\/partitura\/[0-9a-f-]+\/editar$/);
+  await page.keyboard.press('d');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.waitForURL(/\/partitura\/[0-9a-f-]+$/);
+  await page.goto(page.url().replace('/partitura/', '/musicas/'));
+  await expect(page.getByText('Esta música é uma partitura.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '.txt' })).toHaveCount(0);
 });

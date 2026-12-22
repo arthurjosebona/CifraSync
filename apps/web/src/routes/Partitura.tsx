@@ -16,6 +16,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeft,
   AudioLines,
+  ChevronLeft,
+  ChevronRight,
   Music2,
   Pause,
   Pencil,
@@ -103,8 +105,34 @@ function Volume({
 
 export default function Partitura() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { state } = useLocation() as { state: { semitones?: number } | null };
+  return <ScoreScreen songId={id} initialSemitones={state?.semitones ?? null} />;
+}
+
+/** Partitura tocada dentro do palco: as setas trocam de música, não de compasso. */
+export interface StageQueue {
+  index: number;
+  total: number;
+  /** Momento ("Intervalo") que vem antes desta música. */
+  moment?: string;
+  onNext: () => void;
+  onPrev: () => void;
+  onExit: () => void;
+  /** Chamado antes de abrir o editor, para o palco voltar nesta música. */
+  onLeave: () => void;
+  onSemitones: (n: number) => void;
+}
+
+export function ScoreScreen({
+  songId: id,
+  initialSemitones,
+  queue,
+}: {
+  songId: string | undefined;
+  initialSemitones: number | null;
+  queue?: StageQueue;
+}) {
+  const navigate = useNavigate();
   const song = useSong(id);
   const myId = useMyId();
   const audio = useLiveQuery(async () => (id ? ((await getPlayback(db, id)) ?? null) : null), [id]);
@@ -117,7 +145,7 @@ export default function Partitura() {
   const [panel, setPanel] = useState<'mix' | 'playback' | null>(null);
   const [rate, setRate] = useState(1);
   const [bpmNow, setBpmNow] = useState<number | null>(null);
-  const [semitonesNow, setSemitones] = useState<number | null>(state?.semitones ?? null);
+  const [semitonesNow, setSemitones] = useState<number | null>(initialSemitones);
   const [usePlaybackAudio, setUsePlaybackAudio] = useState(true);
   const [muted, setMuted] = useState<Record<string, boolean>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
@@ -126,6 +154,9 @@ export default function Partitura() {
   /** Modo de sincronizar: pontos já marcados e o próximo compasso a marcar (a partir de 1). */
   const [sync, setSync] = useState<{ points: SyncPoint[]; next: number } | null>(null);
   const sheet = useRef<ScoreSheetApi>(null);
+  const scroller = useRef<HTMLElement>(null);
+  const inStage = !!queue;
+  const exit = () => (queue ? queue.onExit() : navigate(-1));
 
   // ------------------------------------------------------------ partitura e tempo
   const scoreText = song?.score;
@@ -186,9 +217,10 @@ export default function Partitura() {
   }, [player, prefs, rate, sync, muted, written]);
 
   useEffect(() => {
+    if (inStage) return; // o palco já cuida da tela ligada
     void platform().keepAwake(true);
     return () => void platform().keepAwake(false);
-  }, []);
+  }, [inStage]);
 
   // cursor a cada quadro, lendo a posição que se ouve
   const syncNext = sync?.next;
@@ -285,27 +317,47 @@ export default function Partitura() {
   const nudge = (ms: number) =>
     void savePoints(points.map((p) => ({ ...p, time: p.time + ms / 1000 })));
 
+  /** Rola a partitura; na ponta, passa para a música vizinha (pedal que manda ↓ e ↑). */
+  const scrollOrSkip = (dir: 1 | -1) => {
+    const el = scroller.current;
+    if (!el || !queue) return;
+    const atEdge =
+      dir > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 4 : el.scrollTop <= 4;
+    if (!atEdge) el.scrollBy({ top: dir * el.clientHeight * 0.8, behavior: 'smooth' });
+    else if (dir > 0) queue.onNext();
+    else queue.onPrev();
+  };
+
   // ------------------------------------------------------------ teclado
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'SELECT' || e.ctrlKey || e.metaKey) return;
+      const onRange = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'range';
+      if (tag === 'SELECT' || onRange || e.ctrlKey || e.metaKey) return;
+      if (tag === 'INPUT' && (!queue || e.key === ' ')) return;
       if (e.key === ' ' || (sync && e.key === 'Enter')) {
         e.preventDefault();
         if (e.repeat) return;
         if (sync && player.isPlaying()) markBar();
         else toggle();
       } else if (sync) return;
-      else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      else if (queue && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
-        goToBar(bar + 1);
+        scrollOrSkip(e.key === 'ArrowDown' ? 1 : -1);
+      } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        if (queue) {
+          if (!e.repeat) queue.onNext();
+        } else goToBar(bar + 1);
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
-        goToBar(bar - 1);
+        if (queue) {
+          if (!e.repeat) queue.onPrev();
+        } else goToBar(bar - 1);
       } else if (e.key === 'Home') player.stop();
       else if (e.key === 'Escape') {
         if (panel) setPanel(null);
-        else navigate(-1);
+        else exit();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -318,7 +370,7 @@ export default function Partitura() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
         <p>{song ? 'Esta música ainda não tem partitura.' : 'Música não encontrada.'}</p>
-        {song && isMine && (
+        {song && isMine && !song.content.trim() && (
           <Link to={`/partitura/${song.id}/editar`} replace className="text-accent underline">
             Criar partitura
           </Link>
@@ -336,18 +388,46 @@ export default function Partitura() {
   return (
     <div className="flex h-full flex-col bg-bg">
       <header className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)]">
-        <IconButton label="Voltar" onClick={() => navigate(-1)}>
-          <ArrowLeft className="size-5" />
+        <IconButton label={queue ? 'Sair do palco' : 'Voltar'} onClick={exit}>
+          {queue ? <X className="size-5" /> : <ArrowLeft className="size-5" />}
         </IconButton>
+        {queue && queue.total > 1 && !sync && (
+          <div className="flex shrink-0 items-center">
+            <IconButton
+              label="Música anterior"
+              disabled={queue.index === 0}
+              onClick={queue.onPrev}
+              className="max-sm:w-8"
+            >
+              <ChevronLeft className="size-5" />
+            </IconButton>
+            <span className="text-sm text-muted tabular-nums">
+              {queue.index + 1}/{queue.total}
+            </span>
+            <IconButton
+              label="Próxima música"
+              disabled={queue.index === queue.total - 1}
+              onClick={queue.onNext}
+              className="max-sm:w-8"
+            >
+              <ChevronRight className="size-5" />
+            </IconButton>
+          </div>
+        )}
         <h1 className="min-w-0 flex-1 truncate font-semibold">
           {song.title}
           {song.artist && <span className="font-normal text-muted"> · {song.artist}</span>}
         </h1>
-        <div className="w-32 shrink-0">
+        <div className={`shrink-0 ${queue ? 'w-20 sm:w-32' : 'w-32'}`}>
           <Select
             aria-label="Tom"
             value={semitones}
-            onChange={(e) => setSemitones(Number(e.target.value))}
+            onChange={(e) => {
+              setSemitones(Number(e.target.value));
+              queue?.onSemitones(Number(e.target.value));
+              // devolve as setas do teclado para a navegação
+              if (queue) e.target.blur();
+            }}
             className="font-mono"
           >
             {Array.from({ length: 23 }, (_, i) => i - 11).map((n) => {
@@ -363,14 +443,21 @@ export default function Partitura() {
         {isMine && !sync && (
           <IconButton
             label="Editar partitura"
-            onClick={() => navigate(`/partitura/${song.id}/editar`)}
+            onClick={() => {
+              queue?.onLeave();
+              navigate(`/partitura/${song.id}/editar`);
+            }}
           >
             <Pencil className="size-5" />
           </IconButton>
         )}
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-1 py-2 md:px-6">
+      {queue?.moment && (
+        <div className="shrink-0 bg-surface-2 px-3 py-1 text-center text-sm">{queue.moment}</div>
+      )}
+
+      <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-1 py-2 md:px-6">
         <ScoreSheet
           ref={sheet}
           score={score}
@@ -678,7 +765,10 @@ export default function Partitura() {
                 aria-label="Velocidade"
                 title="Velocidade para estudar (não muda o tom)"
                 value={rate}
-                onChange={(e) => setRate(Number(e.target.value))}
+                onChange={(e) => {
+                  setRate(Number(e.target.value));
+                  if (queue) e.target.blur();
+                }}
               >
                 {[0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.2].map((r) => (
                   <option key={r} value={r}>

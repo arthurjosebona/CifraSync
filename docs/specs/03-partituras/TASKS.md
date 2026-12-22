@@ -13,3 +13,4 @@ Implementa o [PLAN](PLAN.md). Branch: `feature/partituras`.
 - [x] **P9** — Entradas na música, na biblioteca e no palco; testes e2e.
 - [ ] **P10** 👤 — Converter um PDF real com o template e conferir de ouvido.
 - [ ] **P11** 👤 — Testar som e sincronia no Android e no desktop, com fone Bluetooth também.
+- [x] **P12** — Música é cifra ou partitura; partitura dentro do palco no repertório ([prompt 0015](../../prompts/0015-partitura-no-repertorio.md)).
