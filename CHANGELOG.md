@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.7.0](https://github.com/arthurjosebona/CifraSync/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+### Funcionalidades
+
+* **partituras:** partituras tocáveis com playback sincronizado e editor ([#30](https://github.com/arthurjosebona/CifraSync/issues/30)) ([b21a123](https://github.com/arthurjosebona/CifraSync/commit/b21a1235e90304cc237c91ac1ea1c2e6b6650cfe))
+* **web:** página pública de downloads em /baixar ([#29](https://github.com/arthurjosebona/CifraSync/issues/29)) ([8e6b693](https://github.com/arthurjosebona/CifraSync/commit/8e6b693f90c65272adca6ff1f1746cbeb9736169))
+
 ## [0.6.0](https://github.com/arthurjosebona/CifraSync/compare/v0.5.0...v0.6.0) (2026-11-22)
 
 ### Funcionalidades
