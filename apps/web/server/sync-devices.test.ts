@@ -126,4 +126,19 @@ describe('sync entre aparelhos', () => {
     await engine.sync();
     expect(engine.getState()).toMatchObject({ status: 'signed-out', pending: 1 });
   });
+
+  it('partituras sincronizam, mesmo quando não cabem num envio só', async () => {
+    const { token, userId } = await api.signUp('partituras');
+    const a = await device(token, userId);
+    const b = await device(token, userId);
+    // 9 × 290 mil caracteres passam do limite de um lote e de uma página
+    const score = 'x'.repeat(290_000);
+    for (let i = 0; i < 9; i++) await saveSong(a.db, { title: `Hino ${i}`, score });
+    await a.engine.sync();
+    expect(a.engine.getState()).toMatchObject({ status: 'idle', pending: 0 });
+    await b.engine.sync();
+    const songs = await listSongs(b.db);
+    expect(songs).toHaveLength(9);
+    expect(songs.every((s) => s.score === score)).toBe(true);
+  });
 });

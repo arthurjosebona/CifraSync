@@ -1,0 +1,508 @@
+/**
+ * Toca a partitura (sintetizador próprio, sem samples, funciona offline) e o playback juntos.
+ *
+ * Um relógio só: a posição é medida em segundos de "mídia". Sem playback, são os segundos da
+ * partitura no BPM. Com playback, são os segundos do áudio, e o relógio é corrigido aos poucos
+ * pela posição real do áudio, para notas, metrônomo e cursor não se soltarem da gravação.
+ */
+import {
+  barAt,
+  beatTicks,
+  tickToTime,
+  timeToTick,
+  type ScoreInstrument,
+  type Timeline,
+  type TimeMap,
+} from '@cifrasync/core';
+
+interface Voice {
+  gain: GainNode;
+  oscillators: OscillatorNode[];
+}
+
+interface Timbre {
+  /** Amplitude dos harmônicos. */
+  partials: number[];
+  attack: number;
+  /** Tempo até o som cair a ~37% (instrumentos percutidos); 0 = som sustentado. */
+  decay: number;
+  release: number;
+  level: number;
+}
+
+const TIMBRES: Record<ScoreInstrument, Timbre> = {
+  piano: {
+    partials: [1, 0.45, 0.2, 0.12, 0.05, 0.03],
+    attack: 0.004,
+    decay: 1.1,
+    release: 0.18,
+    level: 0.3,
+  },
+  organ: {
+    partials: [1, 0.6, 0.35, 0.3, 0, 0.15, 0, 0.12],
+    attack: 0.02,
+    decay: 0,
+    release: 0.07,
+    level: 0.14,
+  },
+  strings: {
+    partials: [1, 0.5, 0.33, 0.25, 0.2, 0.16, 0.14],
+    attack: 0.09,
+    decay: 0,
+    release: 0.22,
+    level: 0.13,
+  },
+  flute: { partials: [1, 0.18, 0.06, 0.02], attack: 0.04, decay: 0, release: 0.09, level: 0.24 },
+  guitar: {
+    partials: [1, 0.7, 0.4, 0.25, 0.16, 0.1, 0.06],
+    attack: 0.003,
+    decay: 0.7,
+    release: 0.12,
+    level: 0.26,
+  },
+  bass: { partials: [1, 0.5, 0.18, 0.06], attack: 0.006, decay: 1.4, release: 0.1, level: 0.42 },
+};
+
+export interface PlayerState {
+  playing: boolean;
+  /** true durante a contagem antes de começar. */
+  counting: boolean;
+}
+
+const TICK_MS = 25;
+const LOOKAHEAD = 0.15;
+/** Com a aba oculta, o navegador só acorda o timer uma vez por segundo. */
+const LOOKAHEAD_HIDDEN = 1.6;
+
+export class ScorePlayer {
+  private onState: (s: PlayerState) => void = () => undefined;
+  private onError: (message: string) => void = () => undefined;
+
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private clickGain!: GainNode;
+  private audioGain!: GainNode;
+  private waves = new Map<ScoreInstrument, PeriodicWave>();
+  private partGains = new Map<string, GainNode>();
+  private voices = new Set<Voice>();
+
+  private timeline: Timeline | null = null;
+  private map: TimeMap = { ticks: [0, 1], times: [0, 1] };
+  private instruments = new Map<string, ScoreInstrument>();
+  private volumes = { parts: {} as Record<string, number>, click: 0, audio: 1 };
+  private countIn = false;
+  private rate = 1;
+
+  private audio: HTMLAudioElement | null = null;
+  private audioUrl: string | null = null;
+  private audioOn = false;
+
+  private playing = false;
+  private counting = false;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  /** Posição parada (ou de onde a reprodução partiu), em segundos de mídia. */
+  private position = 0;
+  private anchorCtx = 0;
+  private anchorMedia = 0;
+  /** Antes deste instante de mídia só existe a contagem. */
+  private startAt = 0;
+  private nextNote = 0;
+  private nextClick = 0;
+
+  // ------------------------------------------------------------ configuração
+
+  listen(onState: (s: PlayerState) => void, onError: (message: string) => void = () => undefined) {
+    this.onState = onState;
+    this.onError = onError;
+  }
+
+  /** Troca a partitura mantendo a posição musical (tick), se já havia uma. */
+  setScore(timeline: Timeline, map: TimeMap, instruments: Record<string, ScoreInstrument>) {
+    const tick = this.timeline ? this.getTick() : null;
+    this.timeline = timeline;
+    this.map = map;
+    this.instruments = new Map(Object.entries(instruments));
+    if (tick === null) this.position = this.startPosition();
+    else
+      this.seekMedia(
+        tick <= 0 ? this.startPosition() : tickToTime(map, Math.min(tick, timeline.end)),
+      );
+  }
+
+  setPlayback(data: Blob | null) {
+    this.pause();
+    this.audio?.removeAttribute('src');
+    if (this.audioUrl) URL.revokeObjectURL(this.audioUrl);
+    this.audio = null;
+    this.audioUrl = null;
+    this.audioOn = false;
+    if (data) {
+      this.audioUrl = URL.createObjectURL(data);
+      const audio = new Audio(this.audioUrl);
+      audio.preload = 'auto';
+      audio.preservesPitch = true;
+      audio.onerror = () => {
+        if (this.audio === audio) this.onError('Este aparelho não conseguiu abrir o áudio.');
+      };
+      this.audio = audio;
+      if (this.ctx) this.connectAudio();
+    }
+    this.position = this.startPosition();
+  }
+
+  get hasPlayback() {
+    return !!this.audio;
+  }
+
+  setVolumes(v: { parts: Record<string, number>; click: number; audio: number }) {
+    this.volumes = v;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.clickGain.gain.setTargetAtTime(v.click, now, 0.02);
+    this.audioGain.gain.setTargetAtTime(v.audio, now, 0.02);
+    for (const [id, g] of this.partGains) g.gain.setTargetAtTime(v.parts[id] ?? 1, now, 0.02);
+  }
+
+  setCountIn(on: boolean) {
+    this.countIn = on;
+  }
+
+  setRate(rate: number) {
+    if (rate === this.rate) return;
+    const media = this.mediaNow();
+    this.rate = rate;
+    if (this.audio) this.audio.playbackRate = rate;
+    if (this.playing) this.anchor(media);
+  }
+
+  // ------------------------------------------------------------ transporte
+
+  /** Começo: com playback, o início do áudio (a introdução toca antes do compasso 1). */
+  private startPosition(): number {
+    const first = tickToTime(this.map, 0);
+    return this.audio ? Math.min(0, first) : first;
+  }
+
+  private endPosition(): number {
+    const score = this.timeline ? tickToTime(this.map, this.timeline.end) : 0;
+    const audio = this.audio && Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
+    return Math.max(score, audio);
+  }
+
+  /** Posição que se OUVE agora, em segundos de mídia (desconta o atraso da saída de som). */
+  getMediaTime(): number {
+    if (!this.playing || !this.ctx) return this.position;
+    const latency = (this.ctx.outputLatency || this.ctx.baseLatency || 0) * this.rate;
+    return Math.max(this.position, this.mediaNow() - latency);
+  }
+
+  /** Posição na partitura. Negativa enquanto toca a introdução do playback. */
+  getTick(): number {
+    return timeToTick(this.map, this.getMediaTime());
+  }
+
+  /** Segundos até o compasso 1 (introdução do playback); 0 depois disso. */
+  getIntroRemaining(): number {
+    return Math.max(0, (tickToTime(this.map, 0) - this.getMediaTime()) / this.rate);
+  }
+
+  isPlaying() {
+    return this.playing;
+  }
+
+  async play() {
+    if (this.playing || !this.timeline) return;
+    const ctx = this.ensureContext();
+    // dentro do toque do usuário: Safari e Android só liberam o som assim
+    await ctx.resume();
+    if (this.playing) return;
+    if (this.position >= this.endPosition() - 0.05) this.position = this.startPosition();
+    this.playing = true;
+    this.startAt = this.position;
+    this.seekPointers();
+    const count = this.scheduleCountIn(ctx);
+    this.anchorCtx = ctx.currentTime + 0.08 + count;
+    this.anchorMedia = this.position;
+    if (this.audio) {
+      this.audio.currentTime = Math.max(0, this.position);
+      this.audio.playbackRate = this.rate;
+    }
+    this.counting = count > 0;
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.tick();
+    this.onState({ playing: true, counting: count > 0 });
+  }
+
+  pause() {
+    if (!this.playing) return;
+    this.position = Math.max(this.startAt, this.getMediaTime());
+    this.halt();
+  }
+
+  /** Volta ao começo. */
+  stop() {
+    if (this.playing) this.halt();
+    this.position = this.startPosition();
+  }
+
+  seekTick(tick: number) {
+    this.seekMedia(tick <= 0 && !this.playing ? this.startPosition() : tickToTime(this.map, tick));
+  }
+
+  seekMedia(time: number) {
+    if (!this.playing || !this.ctx) {
+      this.position = time;
+      return;
+    }
+    this.silence();
+    this.position = time;
+    this.startAt = time;
+    this.audioOn = false;
+    this.audio?.pause();
+    if (this.audio) this.audio.currentTime = Math.max(0, time);
+    this.anchorCtx = this.ctx.currentTime + 0.05;
+    this.anchorMedia = time;
+    this.seekPointers();
+  }
+
+  /** Som curto de uma nota (editor). */
+  async preview(midis: number[], instrument: ScoreInstrument) {
+    const ctx = this.ensureContext();
+    await ctx.resume();
+    for (const m of midis) this.note(m, instrument, ctx.currentTime + 0.01, 0.35, this.master);
+  }
+
+  dispose() {
+    this.setPlayback(null);
+    this.onState = () => undefined;
+    this.onError = () => undefined;
+    void this.ctx?.close();
+    this.ctx = null;
+    this.partGains.clear();
+    this.waves.clear();
+  }
+
+  // ------------------------------------------------------------ interno
+
+  private halt() {
+    this.playing = false;
+    this.counting = false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.audio?.pause();
+    this.audioOn = false;
+    this.silence();
+    this.onState({ playing: false, counting: false });
+  }
+
+  private mediaNow(): number {
+    if (!this.playing || !this.ctx) return this.position;
+    return this.anchorMedia + (this.ctx.currentTime - this.anchorCtx) * this.rate;
+  }
+
+  private anchor(media: number) {
+    this.anchorCtx = this.ctx!.currentTime;
+    this.anchorMedia = media;
+  }
+
+  private ctxTimeOf(media: number) {
+    return this.anchorCtx + (media - this.anchorMedia) / this.rate;
+  }
+
+  private seekPointers() {
+    const { notes, clicks } = this.timeline!;
+    // tolerância: a nota que começa exatamente aqui precisa tocar
+    const tick = timeToTick(this.map, this.position) - 5;
+    const n = notes.findIndex((x) => x.start >= tick);
+    const c = clicks.findIndex((x) => x.tick >= tick);
+    this.nextNote = n < 0 ? notes.length : n;
+    this.nextClick = c < 0 ? clicks.length : c;
+  }
+
+  /** Agenda um compasso de contagem e devolve quanto ela dura. */
+  private scheduleCountIn(ctx: AudioContext): number {
+    const { bars, end } = this.timeline!;
+    const tick = timeToTick(this.map, this.position);
+    // a introdução do playback já prepara a entrada
+    if (!this.countIn || !bars.length || tick < -5 || tick >= end) return 0;
+    const bar = bars[barAt(this.timeline!, tick)]!;
+    const beat = beatTicks(bar.time);
+    const beats = Math.max(1, Math.round((bar.time.num * 4 * 5040) / bar.time.den / beat));
+    const seconds =
+      (tickToTime(this.map, bar.start + beat) - tickToTime(this.map, bar.start)) / this.rate;
+    for (let i = 0; i < beats; i++)
+      this.click(ctx.currentTime + 0.08 + i * seconds, i === 0, this.master);
+    return beats * seconds;
+  }
+
+  private tick() {
+    const ctx = this.ctx;
+    const timeline = this.timeline;
+    if (!ctx || !timeline || !this.playing) return;
+    this.followAudio();
+    const now = this.mediaNow();
+    if (this.counting && now >= this.startAt) {
+      this.counting = false;
+      this.onState({ playing: true, counting: false });
+    }
+    const horizon = now + (document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD) * this.rate;
+
+    for (; this.nextNote < timeline.notes.length; this.nextNote++) {
+      const n = timeline.notes[this.nextNote]!;
+      const at = tickToTime(this.map, n.start);
+      if (at > horizon) break;
+      const when = this.ctxTimeOf(at);
+      if (when < ctx.currentTime - 0.08) continue;
+      const seconds = (tickToTime(this.map, n.start + n.duration) - at) / this.rate;
+      this.note(
+        n.midi,
+        this.instruments.get(n.part) ?? 'piano',
+        when,
+        seconds,
+        this.partGain(n.part),
+      );
+    }
+    for (; this.nextClick < timeline.clicks.length; this.nextClick++) {
+      const c = timeline.clicks[this.nextClick]!;
+      const at = tickToTime(this.map, c.tick);
+      if (at > horizon) break;
+      const when = this.ctxTimeOf(at);
+      if (when >= ctx.currentTime - 0.03) this.click(when, c.accent, this.clickGain);
+    }
+    if (now > this.endPosition() + 0.3) {
+      this.halt();
+      this.position = this.startPosition();
+    }
+  }
+
+  /** Liga o áudio na hora certa e corrige o relógio pela posição real dele. */
+  private followAudio() {
+    const audio = this.audio;
+    if (!audio || audio.ended) return;
+    const now = this.mediaNow();
+    if (!this.audioOn) {
+      if (now < this.startAt || now < 0 || now >= (audio.duration || Infinity)) return;
+      this.audioOn = true;
+      audio.play().catch(() => {
+        if (!this.playing) return;
+        this.halt();
+        this.onError('O navegador bloqueou o áudio. Toque em ▶ de novo.');
+      });
+      return;
+    }
+    if (audio.paused || audio.seeking || audio.readyState < 3 || audio.currentTime <= 0) return;
+    const error = audio.currentTime - now;
+    if (Math.abs(error) > 0.1) this.anchor(audio.currentTime);
+    else this.anchorMedia += error * 0.08;
+  }
+
+  private ensureContext(): AudioContext {
+    if (this.ctx) return this.ctx;
+    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    this.ctx = ctx;
+    // limitador: acordes cheios somados ao playback não distorcem
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.ratio.value = 12;
+    limiter.connect(ctx.destination);
+    this.master = ctx.createGain();
+    this.master.connect(limiter);
+    this.clickGain = ctx.createGain();
+    this.clickGain.gain.value = this.volumes.click;
+    this.clickGain.connect(this.master);
+    this.audioGain = ctx.createGain();
+    this.audioGain.gain.value = this.volumes.audio;
+    this.audioGain.connect(this.master);
+    this.connectAudio();
+    return ctx;
+  }
+
+  private connectAudio() {
+    if (this.audio) this.ctx!.createMediaElementSource(this.audio).connect(this.audioGain);
+  }
+
+  private partGain(id: string): GainNode {
+    let g = this.partGains.get(id);
+    if (!g) {
+      g = this.ctx!.createGain();
+      g.gain.value = this.volumes.parts[id] ?? 1;
+      g.connect(this.master);
+      this.partGains.set(id, g);
+    }
+    return g;
+  }
+
+  private wave(instrument: ScoreInstrument): PeriodicWave {
+    let w = this.waves.get(instrument);
+    if (!w) {
+      const imag = new Float32Array([0, ...TIMBRES[instrument].partials]);
+      w = this.ctx!.createPeriodicWave(new Float32Array(imag.length), imag);
+      this.waves.set(instrument, w);
+    }
+    return w;
+  }
+
+  private note(
+    midi: number,
+    instrument: ScoreInstrument,
+    when: number,
+    seconds: number,
+    out: AudioNode,
+  ) {
+    const ctx = this.ctx!;
+    const t = TIMBRES[instrument];
+    const start = Math.max(when, ctx.currentTime);
+    // um respiro entre notas repetidas
+    const end = start + Math.max(0.05, seconds - 0.02);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(t.level, start + t.attack);
+    if (t.decay) {
+      // notas agudas morrem antes, como num instrumento de corda percutida
+      const decay = t.decay * 2 ** ((60 - midi) / 24);
+      gain.gain.setTargetAtTime(t.level * 0.08, start + t.attack, decay);
+    }
+    gain.gain.setTargetAtTime(0, end, t.release / 3);
+    gain.connect(out);
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(this.wave(instrument));
+    osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    osc.connect(gain);
+    osc.start(start);
+    osc.stop(end + t.release * 2);
+    this.track({ gain, oscillators: [osc] });
+  }
+
+  private click(when: number, accent: boolean, out: AudioNode) {
+    const ctx = this.ctx!;
+    const start = Math.max(when, ctx.currentTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(accent ? 0.5 : 0.3, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.05);
+    gain.connect(out);
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = accent ? 1760 : 1175;
+    osc.connect(gain);
+    osc.start(start);
+    osc.stop(start + 0.06);
+    this.track({ gain, oscillators: [osc] });
+  }
+
+  private track(voice: Voice) {
+    this.voices.add(voice);
+    voice.oscillators[0]!.onended = () => {
+      this.voices.delete(voice);
+      voice.gain.disconnect();
+    };
+  }
+
+  private silence() {
+    const now = this.ctx?.currentTime ?? 0;
+    for (const v of this.voices) {
+      v.gain.gain.cancelScheduledValues(now);
+      v.gain.gain.setTargetAtTime(0, now, 0.015);
+      for (const o of v.oscillators) o.stop(now + 0.1);
+    }
+  }
+}

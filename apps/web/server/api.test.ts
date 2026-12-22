@@ -115,6 +115,23 @@ describe('sync — push e pull', () => {
     ).toBe(true);
   });
 
+  it('app antigo (sem o campo da partitura) não apaga a que existe', async () => {
+    const { token, userId } = await api.signUp('appantigo');
+    const s = song(userId);
+    const push = (row: Record<string, unknown>, base: number) =>
+      api.call('/sync/push', {
+        token,
+        body: { deviceId: 'a', mutations: [upsert('songs', row, base)] },
+      });
+    expect((await push(s, 0)).json.results[0].row.score).toBeNull();
+    await push({ ...s, score: '{"measures":[]}' }, 1);
+    const r = await push({ ...s, title: 'Título novo' }, 2);
+    expect(r.json.results[0].row).toMatchObject({
+      title: 'Título novo',
+      score: '{"measures":[]}',
+    });
+  });
+
   it('exclusão propaga como tombstone', async () => {
     const { token, userId } = await api.signUp('apaga');
     const s = song(userId);

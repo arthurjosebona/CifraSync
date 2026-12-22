@@ -1,5 +1,16 @@
 import { addSetlistItem, copySongToLibrary, deleteSong, saveSong } from '@cifrasync/sync';
-import { Copy, Download, Minus, Pencil, Play, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import {
+  Copy,
+  Download,
+  FileMusic,
+  Minus,
+  Pencil,
+  Play,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -8,7 +19,7 @@ import { SongView } from '../components/SongView';
 import { Button, IconButton, Select } from '../components/ui';
 import { db, useSetlists, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
-import { exportSongChordPro, exportSongText } from '../lib/transfer';
+import { exportSongChordPro, exportSongScore, exportSongText } from '../lib/transfer';
 import {
   keyLabel,
   keyOptions,
@@ -84,6 +95,18 @@ export default function Musica() {
             >
               <Copy className="size-4" aria-hidden />
               Copiar para minha biblioteca
+            </Button>
+          )}
+          {(song.score || isMine) && (
+            <Button
+              onClick={() =>
+                navigate(song.score ? `/partitura/${song.id}` : `/partitura/${song.id}/editar`, {
+                  state: { semitones },
+                })
+              }
+            >
+              <FileMusic className="size-4" aria-hidden />
+              <span className="max-sm:sr-only">{song.score ? 'Partitura' : 'Criar partitura'}</span>
             </Button>
           )}
           <Button variant="primary" onClick={() => navigate(`/palco/musica/${song.id}`)}>
@@ -211,6 +234,25 @@ export default function Musica() {
           <Download className="size-4" aria-hidden />
           .cho
         </Button>
+        {song.score && (
+          <>
+            <Button onClick={() => void exportSongScore(song)} title="Baixar a partitura em JSON">
+              <Download className="size-4" aria-hidden />
+              Partitura
+            </Button>
+            {isMine && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  if (confirm('Remover a partitura desta música? A cifra continua.'))
+                    void saveSong(db, { id: song.id, score: null });
+                }}
+              >
+                Remover partitura
+              </Button>
+            )}
+          </>
+        )}
         <div className="flex-1" />
         {isMine && (
           <Button

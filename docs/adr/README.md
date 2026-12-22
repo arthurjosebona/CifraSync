@@ -29,3 +29,4 @@ Modelo:
 | [0006](0006-autenticacao-better-auth.md) | Autenticação com Better Auth | Aceita |
 | [0007](0007-versionamento-git-flow.md) | Git flow desde o início e commit-and-tag-version | Aceita |
 | [0008](0008-decisoes-em-aberto-da-spec.md) | Decisões dos pontos em aberto da SPEC do MVP | Aceita |
+| [0009](0009-partitura-json-e-vexflow.md) | Partitura em JSON próprio, desenhada com VexFlow | Proposta |

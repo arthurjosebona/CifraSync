@@ -9,6 +9,7 @@ import {
   duplicateSetlist,
   getCurrentUserId,
   getDeviceId,
+  getPlayback,
   getSettingsRows,
   getSong,
   listSetlistItems,
@@ -17,6 +18,7 @@ import {
   moveSetlistItem,
   pendingCount,
   removeSetlistItem,
+  savePlayback,
   saveSetlist,
   saveSettings,
   saveSong,
@@ -203,5 +205,30 @@ describe('consultas reativas (liveQuery)', () => {
       expect(seen).toContain('dark');
       await base.delete();
     }
+  });
+});
+
+describe('partitura e playback', () => {
+  it('música nova nasce sem partitura e guarda a que for salva', async () => {
+    const s = await saveSong(db, { title: 'Hino' });
+    expect(s.score).toBeNull();
+    await saveSong(db, { id: s.id, score: '{"measures":[]}' });
+    expect((await getSong(db, s.id))!.score).toBe('{"measures":[]}');
+    const [m] = await db.outbox.toArray();
+    expect(m!.data.score).toBe('{"measures":[]}');
+  });
+
+  it('o áudio fica só no aparelho e some junto com a música', async () => {
+    const s = await saveSong(db, { title: 'Hino' });
+    await savePlayback(db, {
+      songId: s.id,
+      name: 'hino.mp3',
+      type: 'audio/mpeg',
+      data: new Blob(['abc']),
+    });
+    expect((await getPlayback(db, s.id))!.name).toBe('hino.mp3');
+    expect(await pendingCount(db)).toBe(1); // só a música vai para a fila
+    await deleteSong(db, s.id);
+    expect(await getPlayback(db, s.id)).toBeUndefined();
   });
 });

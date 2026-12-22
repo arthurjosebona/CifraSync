@@ -17,6 +17,19 @@ import Dexie, { type EntityTable } from 'dexie';
 /** Música no banco local: a entidade + palavras normalizadas para busca (não sincronizadas). */
 export type LocalSong = Song & { _words: string[] };
 
+/**
+ * Playback (áudio) de uma música. Fica só neste aparelho: o arquivo é grande demais para o
+ * banco gratuito. Os pontos de sincronia viajam dentro da partitura.
+ */
+export interface Playback {
+  songId: string;
+  name: string;
+  type: string;
+  data: Blob;
+  /** Sincronia própria, usada quando a música é de outra pessoa (não dá para editar a dela). */
+  sync?: { bar: number; time: number }[];
+}
+
 export type SyncedTable =
   | 'songs'
   | 'setlists'
@@ -57,6 +70,7 @@ export class CifraDB extends Dexie {
   groupSetlists!: EntityTable<GroupSetlist, 'id'>;
   userSettings!: EntityTable<UserSettings, 'id'>;
   profiles!: EntityTable<Profile, 'id'>;
+  playbacks!: EntityTable<Playback, 'songId'>;
   outbox!: EntityTable<Mutation, 'localSeq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -74,6 +88,7 @@ export class CifraDB extends Dexie {
       outbox: '++localSeq, mid, [table+rowId]',
       meta: 'key',
     });
+    this.version(2).stores({ playbacks: 'songId' });
   }
 }
 

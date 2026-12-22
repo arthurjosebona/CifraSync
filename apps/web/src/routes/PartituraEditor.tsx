@@ -1,0 +1,1134 @@
+import {
+  BEAT_UNITS,
+  bpmTimeMap,
+  buildTimeline,
+  checkScore,
+  emptyScore,
+  formatPitch,
+  lyricVerses,
+  measureContexts,
+  NOTE_BASES,
+  parseKey,
+  parseScore,
+  parseTime,
+  parseVoices,
+  pitchToMidi,
+  pitchToStep,
+  SCORE_CLEFS,
+  SCORE_INSTRUMENTS,
+  SCORE_JUMPS,
+  stepToPitch,
+  stringifyScore,
+  type BeatUnit,
+  type NoteBase,
+  type Pitch,
+  type PitchLetter,
+  type Score,
+  type ScoreClef,
+  type ScoreInstrument,
+  type ScoreIssue,
+  type ScoreJump,
+  type ScoreMeasure,
+} from '@cifrasync/core';
+import { saveSong } from '@cifrasync/sync';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCopy,
+  Copy,
+  Delete,
+  FileUp,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  Save,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useBlocker, useNavigate, useParams } from 'react-router';
+
+import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
+import { Button, Field, IconButton, Input, Select, Textarea } from '../components/ui';
+import aiTemplate from '../content/partitura-template-ia.md?raw';
+import { db, useSong } from '../lib/data';
+import {
+  addPart,
+  deleteMeasure,
+  getElements,
+  insertElement,
+  insertMeasure,
+  insertTuplet,
+  keyAccidental,
+  moveCaret,
+  patchMeasure,
+  pitchFromLetter,
+  pitchFromMidi,
+  removeElement,
+  removePart,
+  updateElement,
+  type Caret,
+  type EditResult,
+} from '../lib/score-edit';
+import { ScorePlayer } from '../lib/score-player';
+import { platform } from '../platform';
+
+/** Símbolos da fonte musical (Bravura/SMuFL), a mesma do desenho da partitura. */
+const GLYPH: Record<NoteBase, string> = {
+  1: '\uE1D2',
+  2: '\uE1D3',
+  4: '\uE1D5',
+  8: '\uE1D7',
+  16: '\uE1D9',
+  32: '\uE1DB',
+};
+const BASE_NAME: Record<NoteBase, string> = {
+  1: 'Semibreve',
+  2: 'Mínima',
+  4: 'Semínima',
+  8: 'Colcheia',
+  16: 'Semicolcheia',
+  32: 'Fusa',
+};
+const CLEF_NAME: Record<ScoreClef, string> = {
+  treble: 'Sol',
+  treble8: 'Sol 8ª abaixo',
+  bass: 'Fá',
+  alto: 'Dó (3ª linha)',
+  tenor: 'Dó (4ª linha)',
+};
+const INSTRUMENT_NAME: Record<ScoreInstrument, string> = {
+  piano: 'Piano',
+  organ: 'Órgão',
+  strings: 'Cordas',
+  flute: 'Flauta',
+  guitar: 'Violão',
+  bass: 'Baixo',
+};
+const BEAT_NAME: Record<BeatUnit, string> = {
+  '2': 'Mínima',
+  '2.': 'Mínima pontuada',
+  '4': 'Semínima',
+  '4.': 'Semínima pontuada',
+  '8': 'Colcheia',
+};
+
+type Tab = 'notas' | 'compasso' | 'partitura' | 'json';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'notas', label: 'Notas' },
+  { id: 'compasso', label: 'Compasso' },
+  { id: 'partitura', label: 'Partitura' },
+  { id: 'json', label: 'JSON / IA' },
+];
+
+function Key({
+  label,
+  on = false,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  on?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border px-2 text-sm disabled:opacity-40 ${on ? 'border-accent bg-accent text-accent-contrast' : 'border-border bg-surface hover:bg-surface-2'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const Glyph = ({ children }: { children: ReactNode }) => (
+  <span className="score-glyph" aria-hidden>
+    {children}
+  </span>
+);
+
+/** Campo de texto que só confirma ao sair ou apertar Enter (um passo de "desfazer" por edição). */
+function CommitInput({
+  value,
+  onCommit,
+  ...props
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+  inputMode?: 'numeric';
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null && draft.trim() !== value) onCommit(draft.trim());
+    setDraft(null);
+  };
+  return (
+    <Input
+      {...props}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+      }}
+    />
+  );
+}
+
+/** Teclado de piano de dó2 a dó7, para tocar com o dedo ou o mouse. */
+function Piano({ center, onPress }: { center: number; onPress: (midi: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const whites = useMemo(
+    () =>
+      Array.from({ length: 61 }, (_, i) => 36 + i).filter(
+        (m) => ![1, 3, 6, 8, 10].includes(m % 12),
+      ),
+    [],
+  );
+  const W = 40;
+  useEffect(() => {
+    const el = box.current;
+    if (el) el.scrollLeft = whites.findIndex((m) => m >= center) * W - el.clientWidth / 2;
+    // só ao abrir ou trocar de clave: rolar a cada nota atrapalharia quem está digitando
+  }, [center, whites]);
+  return (
+    <div ref={box} className="overflow-x-auto rounded-lg border border-border">
+      <div className="relative flex h-28" style={{ width: whites.length * W }}>
+        {whites.map((m, i) => (
+          <div key={m} className="relative" style={{ width: W }}>
+            <button
+              type="button"
+              aria-label={formatPitch(pitchFromMidi(m, 'C'))}
+              onClick={() => onPress(m)}
+              className="flex h-full w-full items-end justify-center border-r border-neutral-300 bg-white pb-1 text-[10px] text-neutral-500 active:bg-amber-200"
+            >
+              {m % 12 === 0 ? `C${m / 12 - 1}` : ''}
+            </button>
+            {i < whites.length - 1 && [0, 2, 5, 7, 9].includes(m % 12) && (
+              <button
+                type="button"
+                aria-label={formatPitch(pitchFromMidi(m + 1, 'G'))}
+                onClick={() => onPress(m + 1)}
+                className="absolute top-0 right-0 z-10 h-16 w-7 translate-x-1/2 rounded-b-md bg-neutral-900 active:bg-amber-600"
+              />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Issues({ issues, onGo }: { issues: ScoreIssue[]; onGo: (measure: number) => void }) {
+  if (!issues.length) return null;
+  return (
+    <ul className="max-h-40 overflow-y-auto rounded-lg border border-border p-2 text-sm">
+      {issues.map((x, i) => (
+        <li key={i} className={x.level === 'error' ? 'text-danger' : ''}>
+          {x.measure !== undefined ? (
+            <button type="button" className="text-left underline" onClick={() => onGo(x.measure!)}>
+              Compasso {x.measure + 1}
+            </button>
+          ) : (
+            'Partitura'
+          )}
+          : {x.message}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function PartituraEditor() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const song = useSong(id);
+
+  const [history, setHistory] = useState<{ past: Score[]; now: Score; future: Score[] } | null>(
+    null,
+  );
+  const [bpm, setBpm] = useState(90);
+  const [dirty, setDirty] = useState(false);
+  const [caret, setCaret] = useState<Caret>({ measure: 0, part: 'melodia', voice: 0, index: -1 });
+  const [inserting, setInserting] = useState(true);
+  const [base, setBase] = useState<NoteBase>(4);
+  const [dots, setDots] = useState(0);
+  const [chordMode, setChordMode] = useState(false);
+  const [tab, setTab] = useState<Tab>('notas');
+  const [open, setOpen] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [json, setJson] = useState<string | null>(null);
+  const [jsonIssues, setJsonIssues] = useState<ScoreIssue[]>([]);
+  const [playing, setPlaying] = useState(false);
+  const [player] = useState(() => new ScorePlayer());
+  const sheet = useRef<ScoreSheetApi>(null);
+  const leaving = useRef(false);
+
+  // carrega uma vez: mudanças do sync não atropelam a edição em andamento
+  if (song && !history) {
+    const parsed = song.score ? parseScore(song.score).score : null;
+    const first =
+      parsed ??
+      emptyScore({
+        title: song.title,
+        artist: song.artist,
+        key: song.key ?? 'C',
+        bpm: song.bpm ?? 90,
+      });
+    setHistory({ past: [], now: first, future: [] });
+    setBpm(song.bpm ?? first.bpm);
+    setCaret((c) => ({ ...c, part: first.parts[0]!.id }));
+  }
+  const score = history?.now;
+
+  useEffect(() => {
+    player.listen((s) => setPlaying(s.playing));
+    return () => player.dispose();
+  }, [player]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const blocker = useBlocker(() => dirty && !leaving.current);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (confirm('Sair sem salvar a partitura?')) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+
+  const issues = useMemo(() => (score ? checkScore(score) : []), [score]);
+  const contexts = useMemo(() => (score ? measureContexts(score) : []), [score]);
+
+  // ------------------------------------------------------------ edição
+  const commit = (next: Score) => {
+    if (!history || next === history.now) return;
+    player.stop();
+    setHistory({ past: [...history.past.slice(-99), history.now], now: next, future: [] });
+    setDirty(true);
+  };
+  const clamp = (s: Score) =>
+    setCaret((c) => ({
+      ...c,
+      measure: Math.min(c.measure, s.measures.length - 1),
+      part: s.parts.some((p) => p.id === c.part) ? c.part : s.parts[0]!.id,
+      index: -1,
+    }));
+  const undo = () => {
+    const prev = history?.past.at(-1);
+    if (!history || !prev) return;
+    setHistory({
+      past: history.past.slice(0, -1),
+      now: prev,
+      future: [history.now, ...history.future],
+    });
+    clamp(prev);
+  };
+  const redo = () => {
+    const next = history?.future[0];
+    if (!history || !next) return;
+    setHistory({
+      past: [...history.past, history.now],
+      now: next,
+      future: history.future.slice(1),
+    });
+    clamp(next);
+  };
+
+  const selected = score ? getElements(score, caret)[caret.index] : undefined;
+  const instrument = score?.parts.find((p) => p.id === caret.part)?.instrument ?? 'piano';
+  const keyNow = contexts[caret.measure]?.key ?? 'C';
+
+  const apply = (r: EditResult, sound = false) => {
+    setMessage(r.error ?? null);
+    if (r.error) return;
+    commit(r.score);
+    setCaret(r.caret);
+    const e = sound ? getElements(r.score, r.caret)[r.caret.index] : undefined;
+    if (e?.pitches.length) void player.preview(e.pitches.map(pitchToMidi), instrument);
+  };
+
+  /** Última nota antes do cursor, para escolher a oitava mais próxima. */
+  const previousPitch = (): Pitch | null => {
+    if (!score) return null;
+    for (let m = caret.measure; m >= 0; m--) {
+      const els = getElements(score, { ...caret, measure: m });
+      const upTo = m === caret.measure ? caret.index : els.length - 1;
+      for (let i = upTo; i >= 0; i--) if (els[i]?.pitches[0]) return els[i]!.pitches[0]!;
+    }
+    const clef = score.parts.find((p) => p.id === caret.part)?.clef;
+    return clef === 'bass' ? stepToPitch(3 * 7 + 1) : null;
+  };
+
+  const enterPitch = (pitch: Pitch) => {
+    if (!score) return;
+    if (chordMode && selected?.pitches.length) {
+      const midi = pitchToMidi(pitch);
+      const has = selected.pitches.some((p) => pitchToMidi(p) === midi);
+      const pitches = has
+        ? selected.pitches.filter((p) => pitchToMidi(p) !== midi)
+        : [...selected.pitches, pitch].sort((a, b) => pitchToMidi(a) - pitchToMidi(b));
+      if (pitches.length)
+        apply(
+          updateElement(score, caret, (e) => ({ ...e, pitches })),
+          true,
+        );
+      return;
+    }
+    if (!inserting && selected)
+      apply(
+        updateElement(score, caret, (e) => ({ ...e, pitches: [pitch] })),
+        true,
+      );
+    else apply(insertElement(score, caret, { pitches: [pitch], base, dots }), true);
+  };
+  const enterRest = () => {
+    if (!score) return;
+    if (!inserting && selected)
+      apply(updateElement(score, caret, (e) => ({ ...e, pitches: [], tie: false })));
+    else apply(insertElement(score, caret, { pitches: [], base, dots }));
+  };
+  const chooseBase = (b: NoteBase) => {
+    setBase(b);
+    if (!inserting && selected && score)
+      apply(updateElement(score, caret, (e) => ({ ...e, base: b })));
+  };
+  const toggleDot = () => {
+    const next = (!inserting && selected ? selected.dots : dots) ? 0 : 1;
+    setDots(next);
+    if (!inserting && selected && score)
+      apply(updateElement(score, caret, (e) => ({ ...e, dots: next })));
+  };
+  const setAccidental = (acc: number) => {
+    if (score)
+      apply(
+        updateElement(score, caret, (e) => ({
+          ...e,
+          pitches: e.pitches.map((p) => ({ ...p, acc })),
+        })),
+        true,
+      );
+  };
+  const shiftPitch = (steps: number) => {
+    if (!score) return;
+    apply(
+      updateElement(score, caret, (e) => ({
+        ...e,
+        pitches: e.pitches.map((p) => {
+          const moved = stepToPitch(Math.max(0, Math.min(62, pitchToStep(p) + steps)));
+          return { ...moved, acc: steps % 7 ? keyAccidental(keyNow, moved.letter) : p.acc };
+        }),
+      })),
+      true,
+    );
+  };
+  const move = (dir: 1 | -1) => {
+    if (score) setCaret(moveCaret(score, caret, dir));
+  };
+  const patch = (p: Partial<ScoreMeasure>) => {
+    if (score) commit(patchMeasure(score, caret.measure, p));
+  };
+
+  const togglePlay = () => {
+    if (!score) return;
+    if (player.isPlaying()) {
+      player.pause();
+      sheet.current?.setCursor(null);
+      return;
+    }
+    const timeline = buildTimeline(score);
+    player.setCountIn(false);
+    player.setVolumes({ parts: {}, click: 0, audio: 0 });
+    player.setScore(
+      timeline,
+      bpmTimeMap(score, timeline, bpm),
+      Object.fromEntries(score.parts.map((p) => [p.id, p.instrument])),
+    );
+    const from = timeline.bars.find((b) => b.measure === caret.measure);
+    player.seekTick(from?.start ?? 0);
+    void player.play();
+  };
+  useEffect(() => {
+    if (!playing || !score) return;
+    const timeline = buildTimeline(score);
+    let frame = 0;
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      const tick = Math.max(0, player.getTick());
+      const b = timeline.bars.findLast((x) => x.start <= tick);
+      if (b) sheet.current?.setCursor({ measure: b.measure, tick: tick - b.start });
+    };
+    draw();
+    const api = sheet.current;
+    return () => {
+      cancelAnimationFrame(frame);
+      api?.setCursor(null);
+    };
+  }, [playing, player, score]);
+
+  const save = async () => {
+    if (!score || !song) return;
+    await saveSong(db, { id: song.id, bpm, score: stringifyScore({ ...score, bpm: score.bpm }) });
+    leaving.current = true;
+    setDirty(false);
+    navigate(`/partitura/${song.id}`, { replace: true });
+  };
+
+  const applyJson = (text: string) => {
+    const r = parseScore(text);
+    setJsonIssues(r.issues);
+    if (!r.score) return;
+    commit(r.score);
+    clamp(r.score);
+    if (!song?.bpm || !song.score) setBpm(Math.round(r.score.bpm));
+    setJson(null);
+    setMessage(
+      r.issues.length
+        ? `Partitura carregada com ${r.issues.length} ponto(s) para conferir.`
+        : 'Partitura carregada sem problemas.',
+    );
+  };
+
+  // ------------------------------------------------------------ teclado
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod) {
+        if (k === 's') void save();
+        else if (k === 'z' && !e.shiftKey) undo();
+        else if (k === 'y' || (k === 'z' && e.shiftKey)) redo();
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (/^[a-g]$/.test(k))
+        enterPitch(pitchFromLetter(k.toUpperCase() as PitchLetter, keyNow, previousPitch()));
+      else if (/^[1-6]$/.test(k)) chooseBase(NOTE_BASES[Number(k) - 1]!);
+      else if (k === 'r' || k === '0') enterRest();
+      else if (k === '.') toggleDot();
+      else if (k === 'arrowup') shiftPitch(e.shiftKey ? 7 : 1);
+      else if (k === 'arrowdown') shiftPitch(e.shiftKey ? -7 : -1);
+      else if (k === 'arrowleft') move(-1);
+      else if (k === 'arrowright') move(1);
+      else if ((k === 'backspace' || k === 'delete') && score) apply(removeElement(score, caret));
+      else if (k === '#') setAccidental(1);
+      else if (k === '-') setAccidental(-1);
+      else if (k === '=') setAccidental(0);
+      else if (k === ' ' && tag !== 'BUTTON') togglePlay();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // ------------------------------------------------------------ render
+  if (song === undefined) return null;
+  if (!song || !score) return <p className="p-8">Música não encontrada.</p>;
+
+  const measure = score.measures[caret.measure]!;
+  const part = score.parts.find((p) => p.id === caret.part) ?? score.parts[0]!;
+  const voiceCount = parseVoices(measure.notes[part.id]).voices.length;
+  const verses = lyricVerses(measure.lyrics?.[part.id]);
+  const activeBase = !inserting && selected ? selected.base : base;
+  const activeDots = !inserting && selected ? selected.dots : dots;
+  const goTo = (m: number) => setCaret({ ...caret, measure: m, index: -1 });
+  const flag = (k: keyof ScoreMeasure, label: string) => (
+    <label key={k} className="flex min-h-11 items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        checked={!!measure[k]}
+        onChange={(e) => patch({ [k]: e.target.checked })}
+        className="size-5 accent-(--accent)"
+      />
+      {label}
+    </label>
+  );
+
+  return (
+    <div className="flex h-full flex-col bg-bg">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)]">
+        <IconButton label="Voltar" onClick={() => navigate(-1)}>
+          <ArrowLeft className="size-5" />
+        </IconButton>
+        <h1 className="min-w-0 flex-1 truncate font-semibold">{song.title}</h1>
+        <IconButton label="Desfazer" disabled={!history?.past.length} onClick={undo}>
+          <Undo2 className="size-5" />
+        </IconButton>
+        <IconButton label="Refazer" disabled={!history?.future.length} onClick={redo}>
+          <Redo2 className="size-5" />
+        </IconButton>
+        <IconButton
+          label={playing ? 'Pausar' : 'Ouvir a partir deste compasso'}
+          onClick={togglePlay}
+        >
+          {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
+        </IconButton>
+        <Button variant="primary" onClick={() => void save()}>
+          <Save className="size-4" aria-hidden />
+          Salvar
+        </Button>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto px-1 py-2 md:px-6">
+        <ScoreSheet
+          ref={sheet}
+          score={score}
+          selected={{
+            measure: caret.measure,
+            note: caret.index >= 0 ? { ...caret } : null,
+          }}
+          onPick={(p) => {
+            setCaret({
+              measure: p.measure,
+              part: p.part,
+              voice: p.note?.voice ?? 0,
+              index: p.note?.index ?? getElements(score, { ...caret, ...p, voice: 0 }).length - 1,
+            });
+            setInserting(!p.note);
+          }}
+        />
+        <div className="p-3">
+          <Button
+            onClick={() => {
+              commit(insertMeasure(score, score.measures.length - 1));
+              goTo(score.measures.length);
+            }}
+          >
+            <Plus className="size-4" aria-hidden />
+            Compasso no fim
+          </Button>
+        </div>
+      </main>
+
+      <section
+        aria-label="Ferramentas"
+        className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="mx-auto max-w-5xl px-3">
+          <div className="flex items-center gap-1 py-1" role="tablist">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  setOpen(true);
+                }}
+                className={`min-h-10 rounded-lg px-2 text-sm whitespace-nowrap sm:px-3 ${tab === t.id ? 'bg-surface-2 font-medium' : 'text-muted'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+            <span className="flex-1" />
+            {issues.length > 0 && (
+              <button
+                type="button"
+                title="Compassos para conferir"
+                onClick={() => {
+                  setTab('json');
+                  setOpen(true);
+                }}
+                className="flex min-h-10 items-center gap-1 px-2 text-sm text-danger"
+              >
+                <TriangleAlert className="size-4" aria-hidden />
+                {issues.length}
+              </button>
+            )}
+            <IconButton
+              label={open ? 'Recolher ferramentas' : 'Abrir ferramentas'}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? <ChevronDown className="size-5" /> : <ChevronUp className="size-5" />}
+            </IconButton>
+          </div>
+
+          {message && (
+            <p role="status" className="pb-1 text-sm text-muted">
+              {message}
+            </p>
+          )}
+
+          {open && (
+            <div className="max-h-[48vh] overflow-y-auto pb-3">
+              {tab === 'notas' && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Key
+                      label="Inserir notas novas"
+                      on={inserting}
+                      onClick={() => setInserting(true)}
+                    >
+                      Inserir
+                    </Key>
+                    <Key
+                      label="Trocar a nota selecionada"
+                      on={!inserting}
+                      onClick={() => setInserting(false)}
+                    >
+                      Editar
+                    </Key>
+                    <span className="mx-1 h-8 border-l border-border" />
+                    {NOTE_BASES.map((b, i) => (
+                      <Key
+                        key={b}
+                        label={`${BASE_NAME[b]} (tecla ${i + 1})`}
+                        on={activeBase === b}
+                        onClick={() => chooseBase(b)}
+                      >
+                        <Glyph>{GLYPH[b]}</Glyph>
+                      </Key>
+                    ))}
+                    <Key label="Ponto de aumento (tecla .)" on={activeDots > 0} onClick={toggleDot}>
+                      <Glyph>{'\uE1E7'}</Glyph>
+                    </Key>
+                    <Key label="Pausa (tecla R)" onClick={enterRest}>
+                      Pausa
+                    </Key>
+                    <Key
+                      label="Tercina com a figura escolhida"
+                      onClick={() => apply(insertTuplet(score, caret, base))}
+                    >
+                      Tercina
+                    </Key>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Key label="Bemol" disabled={!selected} onClick={() => setAccidental(-1)}>
+                      <Glyph>{'\uE260'}</Glyph>
+                    </Key>
+                    <Key label="Bequadro" disabled={!selected} onClick={() => setAccidental(0)}>
+                      <Glyph>{'\uE261'}</Glyph>
+                    </Key>
+                    <Key label="Sustenido" disabled={!selected} onClick={() => setAccidental(1)}>
+                      <Glyph>{'\uE262'}</Glyph>
+                    </Key>
+                    <Key
+                      label="Ligar à próxima nota igual"
+                      on={!!selected?.tie}
+                      disabled={!selected?.pitches.length}
+                      onClick={() =>
+                        apply(updateElement(score, caret, (e) => ({ ...e, tie: !e.tie })))
+                      }
+                    >
+                      Ligar
+                    </Key>
+                    <Key
+                      label="As próximas notas entram no mesmo acorde"
+                      on={chordMode}
+                      onClick={() => setChordMode(!chordMode)}
+                    >
+                      Acorde
+                    </Key>
+                    <Key
+                      label="Subir (seta para cima)"
+                      disabled={!selected}
+                      onClick={() => shiftPitch(1)}
+                    >
+                      ↑
+                    </Key>
+                    <Key
+                      label="Descer (seta para baixo)"
+                      disabled={!selected}
+                      onClick={() => shiftPitch(-1)}
+                    >
+                      ↓
+                    </Key>
+                    <Key label="Nota anterior" onClick={() => move(-1)}>
+                      ←
+                    </Key>
+                    <Key label="Próxima nota" onClick={() => move(1)}>
+                      →
+                    </Key>
+                    <Key label="Apagar" onClick={() => apply(removeElement(score, caret))}>
+                      <Delete className="size-5" />
+                    </Key>
+                    <div className="w-32 shrink-0">
+                      <Select
+                        aria-label="Voz"
+                        value={caret.voice}
+                        onChange={(e) =>
+                          setCaret({ ...caret, voice: Number(e.target.value), index: -1 })
+                        }
+                      >
+                        <option value={0}>1ª voz</option>
+                        <option value={1}>2ª voz{voiceCount > 1 ? '' : ' (vazia)'}</option>
+                      </Select>
+                    </div>
+                    {score.parts.length > 1 && (
+                      <div className="w-32 shrink-0">
+                        <Select
+                          aria-label="Parte"
+                          value={part.id}
+                          onChange={(e) =>
+                            setCaret({ ...caret, part: e.target.value, voice: 0, index: -1 })
+                          }
+                        >
+                          {score.parts.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    )}
+                    <span className="text-sm text-muted">Compasso {caret.measure + 1}</span>
+                  </div>
+                  <Piano
+                    center={part.clef === 'bass' ? 48 : 67}
+                    onPress={(midi) => enterPitch(pitchFromMidi(midi, keyNow))}
+                  />
+                </div>
+              )}
+
+              {tab === 'compasso' && (
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm">Compasso {caret.measure + 1}</strong>
+                    <Button
+                      onClick={() => {
+                        commit(insertMeasure(score, caret.measure));
+                        goTo(caret.measure + 1);
+                      }}
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      Inserir depois
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        commit(insertMeasure(score, caret.measure, true));
+                        goTo(caret.measure + 1);
+                      }}
+                    >
+                      <Copy className="size-4" aria-hidden />
+                      Duplicar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() => {
+                        const next = deleteMeasure(score, caret.measure);
+                        commit(next);
+                        clamp(next);
+                      }}
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                      Excluir
+                    </Button>
+                  </div>
+                  <div
+                    key={`${caret.measure}|${part.id}`}
+                    className="grid grid-cols-2 gap-3 md:grid-cols-4"
+                  >
+                    <div className="col-span-2">
+                      <Field label="Cifras (acorde@tempo)">
+                        <CommitInput
+                          value={measure.chords ?? ''}
+                          placeholder="G@1 D/F#@3"
+                          onCommit={(chords) => patch({ chords })}
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Seção">
+                      <CommitInput
+                        value={measure.section ?? ''}
+                        placeholder="Refrão"
+                        onCommit={(section) => patch({ section })}
+                      />
+                    </Field>
+                    <Field label="Casa de repetição">
+                      <CommitInput
+                        value={measure.ending ?? ''}
+                        placeholder="1, 2 ou 1,2"
+                        onCommit={(v) =>
+                          !v || /^\d+(\s*,\s*\d+)*$/.test(v)
+                            ? patch({ ending: v.replace(/\s/g, '') })
+                            : setMessage('Casa inválida: use 1, 2 ou 1,2.')
+                        }
+                      />
+                    </Field>
+                    <Field label="Muda o compasso para">
+                      <CommitInput
+                        value={measure.time ?? ''}
+                        placeholder={`${contexts[caret.measure]!.time.num}/${contexts[caret.measure]!.time.den}`}
+                        onCommit={(time) =>
+                          !time || parseTime(time)
+                            ? patch({ time })
+                            : setMessage('Fórmula inválida: use, por exemplo, 3/4.')
+                        }
+                      />
+                    </Field>
+                    <Field label="Muda o tom para">
+                      <CommitInput
+                        value={measure.key ?? ''}
+                        placeholder={keyNow}
+                        onCommit={(key) =>
+                          !key || parseKey(key)
+                            ? patch({ key })
+                            : setMessage('Tom inválido: use, por exemplo, G ou F#m.')
+                        }
+                      />
+                    </Field>
+                    <Field label="Muda o BPM para">
+                      <CommitInput
+                        inputMode="numeric"
+                        value={measure.bpm ? String(measure.bpm) : ''}
+                        placeholder={String(contexts[caret.measure]!.bpm)}
+                        onCommit={(v) => {
+                          const n = Number(v);
+                          if (!v) patch({ bpm: undefined });
+                          else if (n >= 20 && n <= 400) patch({ bpm: n });
+                          else setMessage('BPM deve ficar entre 20 e 400.');
+                        }}
+                      />
+                    </Field>
+                    <Field label="Salto">
+                      <Select
+                        value={measure.jump ?? ''}
+                        onChange={(e) =>
+                          patch({ jump: (e.target.value || undefined) as ScoreJump })
+                        }
+                      >
+                        <option value="">Nenhum</option>
+                        {SCORE_JUMPS.map((j) => (
+                          <option key={j}>{j}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <div className="col-span-2 md:col-span-4">
+                      <Field
+                        label={`Letra${score.parts.length > 1 ? ` (${part.name})` : ''}: uma sílaba por nota, hífen no fim liga, _ prolonga; uma estrofe por linha`}
+                      >
+                        <Textarea
+                          rows={Math.max(2, verses.length)}
+                          defaultValue={verses.join('\n')}
+                          onBlur={(e) => {
+                            const lines = e.target.value.split('\n').map((l) => l.trim());
+                            while (lines.length && !lines.at(-1)) lines.pop();
+                            if (lines.join('\n') === verses.join('\n')) return;
+                            const lyrics = { ...measure.lyrics };
+                            if (lines.length)
+                              lyrics[part.id] = lines.length > 1 ? lines : lines[0]!;
+                            else delete lyrics[part.id];
+                            patch({ lyrics: Object.keys(lyrics).length ? lyrics : undefined });
+                          }}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-x-5">
+                    {flag('partial', 'Incompleto (anacruse)')}
+                    {flag('repeatStart', 'Início de repetição')}
+                    {flag('repeatEnd', 'Fim de repetição')}
+                    {flag('segno', 'Segno')}
+                    {flag('toCoda', 'Ao Coda')}
+                    {flag('coda', 'Coda')}
+                    {flag('fine', 'Fine')}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'partitura' && (
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <Field label="BPM da música">
+                      <CommitInput
+                        inputMode="numeric"
+                        value={String(bpm)}
+                        onCommit={(v) => {
+                          const n = Math.round(Number(v));
+                          if (n >= 20 && n <= 400) {
+                            setBpm(n);
+                            setDirty(true);
+                          } else setMessage('BPM deve ficar entre 20 e 400.');
+                        }}
+                      />
+                    </Field>
+                    <Field label="O BPM conta">
+                      <Select
+                        value={score.beatUnit ?? ''}
+                        onChange={(e) => {
+                          const { beatUnit: _b, ...rest } = score;
+                          const unit = e.target.value as BeatUnit | '';
+                          commit(unit ? { ...rest, beatUnit: unit } : rest);
+                        }}
+                      >
+                        <option value="">Automático</option>
+                        {BEAT_UNITS.map((b) => (
+                          <option key={b} value={b}>
+                            {BEAT_NAME[b]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="Tom">
+                      <CommitInput
+                        value={score.key}
+                        onCommit={(key) =>
+                          parseKey(key)
+                            ? commit({ ...score, key })
+                            : setMessage('Tom inválido: use, por exemplo, G ou F#m.')
+                        }
+                      />
+                    </Field>
+                    <Field label="Fórmula de compasso">
+                      <CommitInput
+                        value={score.time}
+                        onCommit={(time) =>
+                          parseTime(time)
+                            ? commit({ ...score, time })
+                            : setMessage('Fórmula inválida: use, por exemplo, 3/4.')
+                        }
+                      />
+                    </Field>
+                  </div>
+                  {score.parts.map((p) => {
+                    const change = (x: Partial<typeof p>) =>
+                      commit({
+                        ...score,
+                        parts: score.parts.map((q) => (q.id === p.id ? { ...q, ...x } : q)),
+                      });
+                    return (
+                      <div key={p.id} className="flex flex-wrap items-end gap-2">
+                        <div className="min-w-32 flex-1">
+                          <Field label="Parte">
+                            <CommitInput
+                              value={p.name}
+                              onCommit={(name) => name && change({ name })}
+                            />
+                          </Field>
+                        </div>
+                        <Field label="Clave">
+                          <Select
+                            value={p.clef}
+                            onChange={(e) => change({ clef: e.target.value as ScoreClef })}
+                          >
+                            {SCORE_CLEFS.map((c) => (
+                              <option key={c} value={c}>
+                                {CLEF_NAME[c]}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="Som">
+                          <Select
+                            value={p.instrument}
+                            onChange={(e) =>
+                              change({ instrument: e.target.value as ScoreInstrument })
+                            }
+                          >
+                            {SCORE_INSTRUMENTS.map((c) => (
+                              <option key={c} value={c}>
+                                {INSTRUMENT_NAME[c]}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <IconButton
+                          label={`Remover ${p.name}`}
+                          disabled={score.parts.length < 2}
+                          onClick={() => {
+                            const next = removePart(score, p.id);
+                            commit(next);
+                            clamp(next);
+                          }}
+                        >
+                          <Trash2 className="size-5" />
+                        </IconButton>
+                      </div>
+                    );
+                  })}
+                  <div>
+                    <Button
+                      onClick={() =>
+                        commit(
+                          addPart(score, {
+                            name: 'Mão esquerda',
+                            clef: 'bass',
+                            instrument: 'piano',
+                          }),
+                        )
+                      }
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      Adicionar pauta
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {tab === 'json' && (
+                <div className="flex flex-col gap-3">
+                  <p className="text-sm text-muted">
+                    Para converter um PDF: copie as instruções, cole numa IA que leia arquivos junto
+                    com o PDF e traga a resposta para cá. Depois confira ouvindo.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      onClick={() =>
+                        navigator.clipboard.writeText(aiTemplate).then(
+                          () => setMessage('Instruções copiadas. Cole na IA junto com o PDF.'),
+                          () =>
+                            platform().saveFile(
+                              'partitura-instrucoes-ia.md',
+                              new Blob([aiTemplate], { type: 'text/markdown' }),
+                            ),
+                        )
+                      }
+                    >
+                      <ClipboardCopy className="size-4" aria-hidden />
+                      Copiar instruções para IA
+                    </Button>
+                    <Button
+                      onClick={async () => {
+                        const file = await platform().openFile(['.json', '.txt']);
+                        if (file) applyJson(await file.text());
+                      }}
+                    >
+                      <FileUp className="size-4" aria-hidden />
+                      Abrir arquivo
+                    </Button>
+                    <Button disabled={json === null} onClick={() => applyJson(json!)}>
+                      Aplicar JSON
+                    </Button>
+                  </div>
+                  <Issues
+                    issues={jsonIssues.some((i) => i.level === 'error') ? jsonIssues : issues}
+                    onGo={goTo}
+                  />
+                  <Textarea
+                    aria-label="JSON da partitura"
+                    rows={8}
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                    value={json ?? stringifyScore(score)}
+                    onChange={(e) => setJson(e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

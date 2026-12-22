@@ -22,6 +22,13 @@
       "when": 1795376410582,
       "tag": "0002_contas_e_administracao",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797949509759,
+      "tag": "0003_partituras",
+      "breakpoints": true
     }
   ]
 }

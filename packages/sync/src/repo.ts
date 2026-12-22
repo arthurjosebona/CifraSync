@@ -17,7 +17,7 @@ import type {
 import Dexie from 'dexie';
 import { generateKeyBetween } from 'fractional-indexing';
 
-import type { CifraDB, LocalSong, Mutation, SyncedTable } from './db';
+import type { CifraDB, LocalSong, Mutation, Playback, SyncedTable } from './db';
 import { uuidv7 } from './ids';
 import { matchesQuery, songWords, tokens } from './search';
 
@@ -140,6 +140,7 @@ export async function saveSong(db: CifraDB, input: SongInput): Promise<Song> {
       scrollSpeed: null,
       content: '',
       chordPrefs: {},
+      score: null,
       notes: '',
     };
     const { id: _id, ...fields } = input;
@@ -157,9 +158,10 @@ function stripLocal(s: LocalSong | Song): Song {
 }
 
 export async function deleteSong(db: CifraDB, id: string): Promise<void> {
-  await db.transaction('rw', db.songs, db.outbox, db.meta, async () => {
+  await db.transaction('rw', db.songs, db.playbacks, db.outbox, db.meta, async () => {
     const s = await db.songs.get(id);
     if (!s || s.deleted) return;
+    await db.playbacks.delete(id);
     const row = await stamp(db, { ...stripLocal(s), deleted: true });
     await db.songs.put({ ...row, _words: [] });
     await enqueue(db, 'songs', 'delete', row as unknown as Row);
@@ -198,6 +200,22 @@ export async function listSongs(db: CifraDB, filter: SongFilter = {}): Promise<S
   return rows
     .map(stripLocal)
     .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }));
+}
+
+// ---------------------------------------------------------------------------
+// Playback (só neste aparelho)
+// ---------------------------------------------------------------------------
+
+export async function getPlayback(db: CifraDB, songId: string): Promise<Playback | undefined> {
+  return db.playbacks.get(songId);
+}
+
+export async function savePlayback(db: CifraDB, playback: Playback): Promise<void> {
+  await db.playbacks.put(playback);
+}
+
+export async function deletePlayback(db: CifraDB, songId: string): Promise<void> {
+  await db.playbacks.delete(songId);
 }
 
 // ---------------------------------------------------------------------------

@@ -38,9 +38,17 @@ type Batch = { table: SyncTableName; rows: Row[] };
 function mergeBatches(batches: Batch[], limit: number, cursor: number) {
   const all = batches.flatMap((b) => b.rows.map((row) => ({ table: b.table, row })));
   all.sort((a, b) => a.row.seq - b.row.seq);
-  const taken = all.slice(0, limit);
+  // corta também pelo tamanho: partituras e letras longas não podem estourar a resposta
+  let chars = 0;
+  let end = 0;
+  while (end < all.length && end < limit) {
+    chars += JSON.stringify(all[end]!.row).length;
+    if (end > 0 && chars > LIMITS.syncMaxChars) break;
+    end++;
+  }
+  const taken = all.slice(0, end);
   const anyFull = batches.some((b) => b.rows.length >= limit);
-  const hasMore = all.length > limit || anyFull;
+  const hasMore = all.length > end || anyFull;
   const next = taken.length ? taken[taken.length - 1]!.row.seq : cursor;
   return { taken, hasMore, next };
 }

@@ -8,3 +8,6 @@ export * from './song-transform';
 export * from './chordpro';
 export * from './instruments';
 export * from './voicings';
+export * from './score';
+export * from './score-timeline';
+export * from './score-transpose';
