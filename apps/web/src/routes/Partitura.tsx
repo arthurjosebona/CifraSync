@@ -161,11 +161,11 @@ export default function Partitura() {
     player.listen(setPlaying, setError);
     return () => player.dispose();
   }, [player]);
-  const blob = audio?.data;
+  const bytes = audio?.data;
   const audioType = audio?.type;
   useEffect(() => {
-    player.setPlayback(withAudio && blob ? new Blob([blob], { type: audioType }) : null);
-  }, [player, withAudio, blob, audioType]);
+    player.setPlayback(withAudio && bytes ? new Blob([bytes], { type: audioType }) : null);
+  }, [player, withAudio, bytes, audioType]);
   useEffect(() => {
     if (timeline && map && score)
       player.setScore(
@@ -173,7 +173,7 @@ export default function Partitura() {
         map,
         Object.fromEntries(score.parts.map((p) => [p.id, p.instrument])),
       );
-  }, [player, timeline, map, score, withAudio, blob]);
+  }, [player, timeline, map, score, withAudio, bytes]);
   useEffect(() => {
     player.setRate(sync ? 1 : rate);
     player.setCountIn(prefs.countIn && !sync);
@@ -256,7 +256,7 @@ export default function Partitura() {
         name: file.name,
         type,
         // copia o conteúdo: no Android a referência ao arquivo original pode expirar
-        data: new Blob([await file.arrayBuffer()], { type }),
+        data: await file.arrayBuffer(),
       });
       setUsePlaybackAudio(true);
       setError(null);
@@ -555,7 +555,10 @@ export default function Partitura() {
       )}
 
       {sync ? (
-        <footer className="shrink-0 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer
+          data-bottom-bar
+          className="shrink-0 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        >
           <div className="mx-auto flex max-w-2xl flex-col gap-2">
             <p className="text-center text-sm text-muted">
               {!playing.playing
@@ -612,7 +615,10 @@ export default function Partitura() {
           </div>
         </footer>
       ) : (
-        <footer className="shrink-0 border-t border-border bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <footer
+          data-bottom-bar
+          className="shrink-0 border-t border-border bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        >
           <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <IconButton label="Voltar ao começo" onClick={() => player.stop()}>
               <SkipBack className="size-5" />

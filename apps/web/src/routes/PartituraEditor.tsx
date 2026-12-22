@@ -565,7 +565,10 @@ export default function PartituraEditor() {
 
   return (
     <div className="flex h-full flex-col bg-bg">
-      <header className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)]">
+      <header
+        data-bottom-bar
+        className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)]"
+      >
         <IconButton label="Voltar" onClick={() => navigate(-1)}>
           <ArrowLeft className="size-5" />
         </IconButton>

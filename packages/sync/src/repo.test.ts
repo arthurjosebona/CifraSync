@@ -224,7 +224,7 @@ describe('partitura e playback', () => {
       songId: s.id,
       name: 'hino.mp3',
       type: 'audio/mpeg',
-      data: new Blob(['abc']),
+      data: new TextEncoder().encode('abc').buffer,
     });
     expect((await getPlayback(db, s.id))!.name).toBe('hino.mp3');
     expect(await pendingCount(db)).toBe(1); // só a música vai para a fila

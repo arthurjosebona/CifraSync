@@ -301,3 +301,9 @@ body {
   font-size: 1.4rem;
   line-height: 1;
 }
+
+/* telas com controles no rodapé: os avisos do app vão para baixo do cabeçalho, sem cobrir os botões */
+body:has([data-bottom-bar]) .app-notice {
+  top: calc(4rem + env(safe-area-inset-top));
+  bottom: auto;
+}

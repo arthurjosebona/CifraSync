@@ -25,7 +25,8 @@ export interface Playback {
   songId: string;
   name: string;
   type: string;
-  data: Blob;
+  /** Bytes, e não Blob: o WebKit (iPhone e app Linux) pode falhar ao guardar Blob no IndexedDB. */
+  data: ArrayBuffer;
   /** Sincronia própria, usada quando a música é de outra pessoa (não dá para editar a dela). */
   sync?: { bar: number; time: number }[];
 }
