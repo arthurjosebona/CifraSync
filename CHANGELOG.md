@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.9.0](https://github.com/arthurjosebona/CifraSync/compare/v0.8.0...v0.9.0) (2026-12-22)
+
+### Funcionalidades
+
+* **partituras:** música é cifra ou partitura e setas trocam de música no repertório ([#36](https://github.com/arthurjosebona/CifraSync/issues/36)) ([4a00ef1](https://github.com/arthurjosebona/CifraSync/commit/4a00ef12292d2a63bd101ca40ba9930a1752f5f3))
+
 ## [0.8.0](https://github.com/arthurjosebona/CifraSync/compare/v0.7.0...v0.8.0) (2026-12-22)
 
 ### Funcionalidades
