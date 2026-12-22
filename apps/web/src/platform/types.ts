@@ -28,5 +28,7 @@ export interface Platform {
   tokenStore: TokenStore;
   saveFile(name: string, data: Blob): Promise<void>;
   openFile(accept: string[]): Promise<File | null>;
+  /** Vários arquivos de uma vez; lista vazia se a pessoa cancelar. */
+  openFiles(accept: string[]): Promise<File[]>;
   checkForUpdate(): Promise<UpdateInfo | null>;
 }

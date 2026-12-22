@@ -6,7 +6,7 @@ Organizador de **cifras e repertórios** com **teleprompter de palco**, para mú
 
 ## Funcionalidades
 
-- **Músicas e cifras:** cole a cifra (acordes em cima, letra embaixo) e ela é formatada sozinha; destaque de refrão em 3 variações e 2ª voz; tablaturas, solos e anotações; transposição rápida com ♯/♭ pelo tom; capotraste; diagramas para violão/guitarra, cavaco/banjo e ukulele, destro ou canhoto; importação/exportação em `.txt` e ChordPro.
+- **Músicas e cifras:** cole a cifra (acordes em cima, letra embaixo) e ela é formatada sozinha; destaque de refrão em 3 variações e 2ª voz; tablaturas, solos e anotações; transposição rápida com ♯/♭ pelo tom; capotraste; diagramas para violão/guitarra, cavaco/banjo e ukulele, destro ou canhoto; importação/exportação em `.txt` e ChordPro, com [importação em massa](docs/specs/04-importacao-em-massa/SPEC.md) de músicas e repertórios.
 - **Partituras tocáveis:** partitura que toca no BPM da música, com cursor, metrônomo e transposição; playback em áudio sincronizado com os compassos; editor no próprio app e [template para converter PDF com IA](apps/web/src/content/partitura-template-ia.md).
 - **Repertórios e grupos:** setlists com tom por música e momentos ("Intervalo"); grupos que compartilham repertórios sincronizados, com convite pelo nome de usuário e papéis (dono, editor, membro).
 - **Palco:** tela cheia que não apaga; paginação por toque, teclado ou pedal; rolagem automática por velocidade ou pela duração; modo híbrido (rolar à mão sem desligar a automática); coluna de acordes; fonte, cores, tema escuro e layout personalizáveis por conta ou por aparelho.

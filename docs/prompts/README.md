@@ -26,3 +26,4 @@ Registro dos pedidos feitos à IA, em ordem, para manter a rastreabilidade de co
 | [0011](0011-primeiro-deploy-e-hotfix.md) | 2026-11-22 | Implementação | 01-mvp | Primeiro deploy, release 0.3.0 e hotfix 0.3.1 das rotas da API |
 | [0012](0012-contas-sem-email-e-admin.md) | 2026-11-22 | SPEC → implementação | 02-contas-e-administracao | Cadastro sem e-mail, troca de senha e administração |
 | [0013](0013-partituras.md) | 2026-12-22 | SPEC → implementação | 03-partituras | Partituras tocáveis, playback sincronizado, editor e template para IA |
+| [0014](0014-importacao-em-massa.md) | 2026-12-22 | SPEC → implementação | 04-importacao-em-massa | Importação de várias músicas e repertórios de uma vez |

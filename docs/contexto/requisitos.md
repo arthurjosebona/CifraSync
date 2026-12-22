@@ -20,7 +20,7 @@ Requisitos numerados (`RF-xx`) para serem citados nas tasks e nos commits/PRs. P
 | RF-10 | **Dicionário de acordes** para **violão/guitarra, cavaco/banjo e ukulele**, várias posições por acorde, escolha da posição preferida por música | P0 (violão) / P1 (demais) |
 | RF-11 | Diagramas em modo **destro ou canhoto** | P0 |
 | RF-12 | Busca/filtro na biblioteca por título, artista, tom, estilo e trecho da letra (local, funciona offline) | P0 |
-| RF-13 | Importar/exportar música em `.txt` (cifra) e `.cho` (ChordPro); backup completo em JSON | P1 |
+| RF-13 | Importar/exportar música em `.txt` (cifra) e `.cho` (ChordPro); importação em massa; backup completo em JSON | P1 |
 
 ### 2. Repertórios e grupos
 

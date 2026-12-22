@@ -16,6 +16,11 @@ let fullscreen = false;
 let store: Promise<Store> | null = null;
 const getStore = () => (store ??= load('sessao.json', { autoSave: true, defaults: {} }));
 
+async function readPath(path: string): Promise<File> {
+  const bytes = await readFile(path);
+  return new File([bytes], path.split(/[\\/]/).pop() ?? 'arquivo');
+}
+
 export const desktopPlatform: Platform = {
   kind: 'desktop',
   async keepAwake(on) {
@@ -53,9 +58,12 @@ export const desktopPlatform: Platform = {
     const extensions = accept.map((a) => a.replace(/^\./, ''));
     const path = await open({ multiple: false, filters: [{ name: 'Arquivos', extensions }] });
     if (!path || Array.isArray(path)) return null;
-    const bytes = await readFile(path);
-    const name = path.split(/[\\/]/).pop() ?? 'arquivo';
-    return new File([bytes], name);
+    return readPath(path);
+  },
+  async openFiles(accept) {
+    const extensions = accept.map((a) => a.replace(/^\./, ''));
+    const paths = await open({ multiple: true, filters: [{ name: 'Arquivos', extensions }] });
+    return Promise.all((paths ?? []).map(readPath));
   },
   async checkForUpdate() {
     try {

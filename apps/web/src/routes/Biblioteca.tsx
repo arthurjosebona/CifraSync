@@ -5,8 +5,6 @@ import { Link, useNavigate } from 'react-router';
 import { Empty, Page } from '../components/Page';
 import { Button, Input, Select } from '../components/ui';
 import { useSongs } from '../lib/data';
-import { importSongFile } from '../lib/transfer';
-import { platform } from '../platform';
 
 type Order = 'title' | 'artist' | 'recent';
 
@@ -53,23 +51,8 @@ export default function Biblioteca() {
       actions={
         <>
           <Button
-            title="Importar arquivo .txt (cifra), .cho (ChordPro) ou .json (partitura)"
-            onClick={async () => {
-              const file = await platform().openFile([
-                '.txt',
-                '.cho',
-                '.chordpro',
-                '.pro',
-                '.json',
-              ]);
-              if (!file) return;
-              try {
-                const song = await importSongFile(file);
-                navigate(`/musicas/${song.id}`);
-              } catch (e) {
-                alert(e instanceof Error ? e.message : 'Não foi possível importar o arquivo.');
-              }
-            }}
+            title="Importar uma ou várias músicas e repertórios"
+            onClick={() => navigate('/importar')}
           >
             <FileUp className="size-4" aria-hidden />
             Importar
@@ -133,7 +116,11 @@ export default function Biblioteca() {
           <Link to="/musicas/nova" className="text-accent underline">
             Cadastre a primeira
           </Link>{' '}
-          colando a cifra no editor.
+          colando a cifra no editor, ou{' '}
+          <Link to="/importar" className="text-accent underline">
+            importe várias de uma vez
+          </Link>
+          .
         </Empty>
       ) : songs.length === 0 ? (
         <Empty>Nenhuma música encontrada com esses filtros.</Empty>
