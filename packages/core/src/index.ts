@@ -6,6 +6,7 @@ export * from './song';
 export * from './format';
 export * from './song-transform';
 export * from './chordpro';
+export * from './batch';
 export * from './instruments';
 export * from './voicings';
 export * from './score';

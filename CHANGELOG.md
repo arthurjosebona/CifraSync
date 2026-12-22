@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.8.0](https://github.com/arthurjosebona/CifraSync/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+### Funcionalidades
+
+* **web:** importação em massa de músicas e repertórios ([#33](https://github.com/arthurjosebona/CifraSync/issues/33)) ([f42723e](https://github.com/arthurjosebona/CifraSync/commit/f42723ece9f13c87278ce610b8b4822dfb7ddae4))
+
 ## [0.7.0](https://github.com/arthurjosebona/CifraSync/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 ### Funcionalidades

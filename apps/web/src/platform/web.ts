@@ -25,6 +25,18 @@ if (typeof document !== 'undefined') {
 
 const TOKEN_KEY = 'cifrasync:token';
 
+function pickFiles(accept: string[], multiple: boolean): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = multiple;
+    input.accept = accept.join(',');
+    input.onchange = () => resolve([...(input.files ?? [])]);
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
+
 export const webPlatform: Platform = {
   kind: 'web',
   async keepAwake(on) {
@@ -69,16 +81,8 @@ export const webPlatform: Platform = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
-  openFile(accept) {
-    return new Promise((resolve) => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = accept.join(',');
-      input.onchange = () => resolve(input.files?.[0] ?? null);
-      input.oncancel = () => resolve(null);
-      input.click();
-    });
-  },
+  openFile: async (accept) => (await pickFiles(accept, false))[0] ?? null,
+  openFiles: (accept) => pickFiles(accept, true),
   async checkForUpdate() {
     // na web o service worker cuida da atualização (UpdatePrompt)
     return null;
