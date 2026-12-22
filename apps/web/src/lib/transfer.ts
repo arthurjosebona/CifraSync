@@ -20,6 +20,7 @@ import {
   listSongs,
   saveSetlist,
   saveSong,
+  type SongInput,
 } from '@cifrasync/sync';
 
 import { platform } from '../platform';
@@ -46,39 +47,58 @@ function titleFromFile(name: string): string {
   );
 }
 
+/** Lê o texto do arquivo; o Bloco de Notas antigo salva em Windows-1252, não em UTF-8. */
+export async function readTextFile(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
 /**
- * Importa um arquivo de música: cifra (.txt), ChordPro (.cho/.chordpro/.pro) ou partitura
- * tocável (.json). Devolve a música criada.
+ * Lê uma música: cifra (.txt), ChordPro (.cho/.chordpro/.pro) ou partitura tocável (.json).
+ * Não grava nada.
  */
-export async function importSongFile(file: File): Promise<Song> {
-  const text = await file.text();
-  if (/\.json$/i.test(file.name)) {
+export function readSongText(fileName: string, text: string): SongInput & { title: string } {
+  if (/\.json$/i.test(fileName)) {
+    if (/"format"\s*:\s*"cifrasync-backup"/.test(text.slice(0, 500)))
+      throw new Error('é um backup. Restaure em Configurações → Backup.');
     const { score, issues } = parseScore(text);
     if (!score) throw new Error(issues[0]!.message);
     const key = parseKey(score.key);
-    return saveSong(db, {
-      title: (score.title || titleFromFile(file.name)).slice(0, 200),
+    return {
+      title: (score.title || titleFromFile(fileName)).slice(0, 200),
       artist: score.artist.slice(0, 200),
       key: key ? formatKey(key) : null,
       bpm: Math.round(score.bpm),
       score: stringifyScore(score),
-    });
+    };
   }
+  if (!text.trim()) throw new Error('o arquivo está vazio.');
+  if (text.length > 100_000) throw new Error('texto grande demais para uma música só.');
   const isChordPro =
-    /\.(cho|chordpro|chopro|pro|crd)$/i.test(file.name) || /^\s*\{(t|title)\s*:/m.test(text);
+    /\.(cho|chordpro|chopro|pro|crd)$/i.test(fileName) || /^\s*\{(t|title)\s*:/m.test(text);
   if (isChordPro) {
     const { text: content, meta } = fromChordPro(text);
     const key = meta.key ? parseKey(meta.key) : null;
-    return saveSong(db, {
-      title: meta.title || titleFromFile(file.name),
-      artist: meta.artist ?? '',
+    return {
+      title: (meta.title || titleFromFile(fileName)).slice(0, 200),
+      artist: (meta.artist ?? '').slice(0, 200),
       key: key ? formatKey(key) : null,
       capo: meta.capo && meta.capo >= 0 && meta.capo <= 11 ? meta.capo : 0,
       content,
-    });
+    };
   }
-  const { text: content } = autoFormat(text);
-  return saveSong(db, { title: titleFromFile(file.name), content });
+  const { text: content, report } = autoFormat(text);
+  const key = report.key ? parseKey(report.key) : null;
+  return {
+    title: titleFromFile(fileName).slice(0, 200),
+    ...(key ? { key: formatKey(key) } : {}),
+    content,
+  };
 }
 
 export async function exportSongText(song: Song): Promise<void> {

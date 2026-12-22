@@ -45,9 +45,9 @@ function silentWav(seconds: number): Buffer {
 }
 
 async function importScore(page: Page, score: object = SCORE): Promise<string> {
-  await page.goto('/');
+  await page.goto('/importar');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar' }).click();
+  await page.getByRole('button', { name: 'Escolher arquivos' }).click();
   await (
     await chooser
   ).setFiles({

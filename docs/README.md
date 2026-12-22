@@ -31,6 +31,7 @@ Uma pasta numerada por feature, seguindo os templates de [`processo/sdd/template
 | [01-mvp](specs/01-mvp/SPEC.md) | Produto inicial (MVP multiplataforma) | Implementado · [PLAN](specs/01-mvp/PLAN.md) · [TASKS](specs/01-mvp/TASKS.md) · [verificação](specs/01-mvp/VERIFICACAO.md) · [ajustes até a v1.0](specs/01-mvp/AJUSTES.md) |
 | [02-contas-e-administracao](specs/02-contas-e-administracao/SPEC.md) | Cadastro sem e-mail, troca de senha e administração | Implementado · [PLAN](specs/02-contas-e-administracao/PLAN.md) · [TASKS](specs/02-contas-e-administracao/TASKS.md) |
 | [03-partituras](specs/03-partituras/SPEC.md) | Partituras tocáveis com playback, editor e conversão por IA | Implementado · [PLAN](specs/03-partituras/PLAN.md) · [TASKS](specs/03-partituras/TASKS.md) |
+| [04-importacao-em-massa](specs/04-importacao-em-massa/SPEC.md) | Importação de várias músicas e repertórios de uma vez | Implementado |
 
 ## `prompts/`
 

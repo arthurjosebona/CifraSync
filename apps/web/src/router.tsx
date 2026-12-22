@@ -20,6 +20,7 @@ export const router = createBrowserRouter([
       { path: 'musicas/nova', element: page(() => import('./routes/Editor')) },
       { path: 'musicas/:id', element: page(() => import('./routes/Musica')) },
       { path: 'musicas/:id/editar', element: page(() => import('./routes/Editor')) },
+      { path: 'importar', element: page(() => import('./routes/Importar')) },
       { path: 'repertorios', element: page(() => import('./routes/Repertorios')) },
       { path: 'repertorios/:id', element: page(() => import('./routes/Repertorio')) },
       { path: 'grupos', element: page(() => import('./routes/Grupos')) },

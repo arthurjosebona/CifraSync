@@ -93,6 +93,7 @@ export const androidPlatform: Platform = {
     await Share.share({ title: name, url: written.uri, dialogTitle: 'Salvar ou enviar' });
   },
   openFile: (accept) => webPlatform.openFile(accept),
+  openFiles: (accept) => webPlatform.openFiles(accept),
   async checkForUpdate() {
     try {
       const [{ version }, res] = await Promise.all([App.getInfo(), fetch(RELEASES_API)]);
