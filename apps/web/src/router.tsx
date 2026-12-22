@@ -31,7 +31,11 @@ export const router = createBrowserRouter([
       { path: '*', element: page(() => import('./routes/NaoEncontrado')) },
     ],
   },
+  // página pública de downloads, para compartilhar com a banda
+  { path: 'baixar', element: page(() => import('./routes/Baixar')) },
   // o palco fica fora do layout: tela cheia, sem navegação
   { path: 'palco/musica/:id', element: page(() => import('./routes/Palco')) },
   { path: 'palco/repertorio/:id', element: page(() => import('./routes/Palco')) },
+  { path: 'partitura/:id', element: page(() => import('./routes/Partitura')) },
+  { path: 'partitura/:id/editar', element: page(() => import('./routes/PartituraEditor')) },
 ]);

@@ -1,0 +1,15 @@
+# TASKS — Partituras tocáveis
+
+Implementa o [PLAN](PLAN.md). Branch: `feature/partituras`.
+
+- [x] **P1** — Formato: leitura, validação, escrita, linha do tempo e transposição no `core`, com testes.
+- [x] **P2** — Coluna `score`, migration `0003`, conflito e corte de lotes por tamanho, com testes.
+- [x] **P3** — Playback local no IndexedDB.
+- [x] **P4** — Desenho da partitura (VexFlow) com cursor e seleção.
+- [x] **P5** — Motor de som e tela de tocar.
+- [x] **P6** — Sincronizar com o playback.
+- [x] **P7** — Editor.
+- [x] **P8** — Template para IA, importação e exportação.
+- [x] **P9** — Entradas na música, na biblioteca e no palco; testes e2e.
+- [ ] **P10** 👤 — Converter um PDF real com o template e conferir de ouvido.
+- [ ] **P11** 👤 — Testar som e sincronia no Android e no desktop, com fone Bluetooth também.

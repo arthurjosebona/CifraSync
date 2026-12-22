@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 
+import { LIMITS } from './limits';
+
 export const Id = z.string().uuid();
 export type Id = z.infer<typeof Id>;
 
@@ -49,6 +51,11 @@ export const Song = SyncColumns.extend({
   /** Texto da cifra com marcações (ver docs/contexto/dominio-musical.md). */
   content: z.string().max(100_000),
   chordPrefs: ChordPrefs,
+  /**
+   * Partitura tocável em JSON (ver docs/specs/03-partituras/SPEC.md); null = sem partitura.
+   * O padrão cobre envios de apps anteriores a este campo.
+   */
+  score: z.string().max(LIMITS.scoreMaxChars).nullable().default(null),
   notes: z.string().max(5_000),
 });
 export type Song = z.infer<typeof Song>;

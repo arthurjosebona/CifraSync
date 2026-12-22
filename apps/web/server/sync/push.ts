@@ -3,7 +3,7 @@
  *
  * - Idempotente: o id da mutação (mid) fica registrado e o reenvio devolve o mesmo resultado.
  * - Controle por `version`: base igual à atual → aplica; diferente → conflito.
- * - Conflito em letra de música: ninguém perde texto — fica a versão do servidor e a do
+ * - Conflito em letra ou partitura de música: ninguém perde texto — fica a versão do servidor e a do
  *   aparelho vira uma "cópia de conflito". Nos demais casos vale a última escrita.
  */
 import { LIMITS } from '@cifrasync/shared';
@@ -122,7 +122,7 @@ async function applyOne(
       m.table === 'songs' &&
       !existing.deleted &&
       !next.deleted &&
-      existing.content !== next.content;
+      (existing.content !== next.content || existing.score !== next.score);
     if (contentDiverged) {
       const copyId = crypto.randomUUID();
       await tx.insert(table).values({

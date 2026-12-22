@@ -6,6 +6,9 @@ export const LIMITS = {
   usernameSearchMaxResults: 10,
   pullPageSize: 500,
   pushBatchSize: 200,
+  /** Tamanho aproximado de um envio ou de uma página do pull (a Vercel aceita até 4,5 MB). */
+  syncMaxChars: 2_000_000,
+  scoreMaxChars: 300_000,
 } as const;
 
 /** Intervalos de sincronização em milissegundos (ADR 0005). */

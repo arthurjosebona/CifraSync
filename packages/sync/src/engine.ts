@@ -189,8 +189,14 @@ export class SyncEngine {
   private async pushAll() {
     const deviceId = await getDeviceId(this.db);
     for (;;) {
-      const batch = await this.db.outbox.orderBy('localSeq').limit(LIMITS.pushBatchSize).toArray();
-      if (!batch.length) return;
+      const queue = await this.db.outbox.orderBy('localSeq').limit(LIMITS.pushBatchSize).toArray();
+      if (!queue.length) return;
+      // corta pelo tamanho: um lote de partituras não pode passar do limite da requisição
+      let chars = 0;
+      const batch = queue.filter((m, i) => {
+        chars += JSON.stringify(m.data).length;
+        return i === 0 || chars <= LIMITS.syncMaxChars;
+      });
       await this.db.outbox.bulkUpdate(
         batch.map((m) => ({ key: m.localSeq!, changes: { inFlight: true } })),
       );
@@ -264,6 +270,7 @@ export class SyncEngine {
       this.db.outbox,
       this.db.meta,
       this.db.profiles,
+      this.db.playbacks,
       ...TABLES.map((t) => this.db.table(t)),
     ];
     await this.db.transaction('rw', tables, async () => {
@@ -283,6 +290,8 @@ export class SyncEngine {
             continue;
           }
           await table.put(toLocal(t, row));
+          // música excluída em outro aparelho: o áudio daqui não serve mais
+          if (t === 'songs' && row.deleted) await this.db.playbacks.delete(row.id);
         }
       }
       if (res.profiles.length) await this.db.profiles.bulkPut(res.profiles);
@@ -320,7 +329,10 @@ export class SyncEngine {
         const song = await this.db.songs.get(it.songId);
         if (!song || song.ownerId === userId) continue;
         const usedElsewhere = await this.db.setlistItems.where('songId').equals(it.songId).count();
-        if (!usedElsewhere) await this.db.songs.delete(it.songId);
+        if (!usedElsewhere) {
+          await this.db.songs.delete(it.songId);
+          await this.db.playbacks.delete(it.songId);
+        }
       }
     }
   }
