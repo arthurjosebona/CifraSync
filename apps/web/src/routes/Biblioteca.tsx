@@ -1,4 +1,4 @@
-import { FileUp, MoreVertical, Plus, Search } from 'lucide-react';
+import { FileMusic, FileUp, MoreVertical, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -53,12 +53,22 @@ export default function Biblioteca() {
       actions={
         <>
           <Button
-            title="Importar arquivo .txt (cifra) ou .cho (ChordPro)"
+            title="Importar arquivo .txt (cifra), .cho (ChordPro) ou .json (partitura)"
             onClick={async () => {
-              const file = await platform().openFile(['.txt', '.cho', '.chordpro', '.pro']);
+              const file = await platform().openFile([
+                '.txt',
+                '.cho',
+                '.chordpro',
+                '.pro',
+                '.json',
+              ]);
               if (!file) return;
-              const song = await importSongFile(file);
-              navigate(`/musicas/${song.id}`);
+              try {
+                const song = await importSongFile(file);
+                navigate(`/musicas/${song.id}`);
+              } catch (e) {
+                alert(e instanceof Error ? e.message : 'Não foi possível importar o arquivo.');
+              }
             }}
           >
             <FileUp className="size-4" aria-hidden />
@@ -132,7 +142,7 @@ export default function Biblioteca() {
           {songs.map((s) => (
             <li key={s.id} className="flex items-stretch">
               <Link
-                to={`/palco/musica/${s.id}`}
+                to={s.score && !s.content.trim() ? `/partitura/${s.id}` : `/palco/musica/${s.id}`}
                 title="Tocar"
                 className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 hover:bg-surface-2"
               >
@@ -142,6 +152,9 @@ export default function Biblioteca() {
                     {[s.artist, s.style].filter(Boolean).join(' · ') || 'Sem artista'}
                   </div>
                 </div>
+                {s.score && (
+                  <FileMusic className="size-4 shrink-0 text-muted" aria-label="Tem partitura" />
+                )}
                 {s.key && (
                   <span className="shrink-0 rounded-md bg-surface-2 px-2 py-1 font-mono text-xs font-semibold text-accent">
                     {s.key}

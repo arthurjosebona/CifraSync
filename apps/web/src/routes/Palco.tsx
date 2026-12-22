@@ -1,6 +1,6 @@
 import type { Song } from '@cifrasync/shared';
 import { saveSong, updateSetlistItem } from '@cifrasync/sync';
-import { Check, LogOut, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Check, FileMusic, LogOut, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
@@ -37,6 +37,9 @@ function semitoneLabel(n: number) {
   const abs = Math.abs(n);
   return `${n > 0 ? '+' : '−'}${abs} ${abs === 1 ? 'semitom' : 'semitons'}`;
 }
+
+/** Música em que o palco estava ao abrir a partitura: na volta, o repertório continua nela. */
+let resume: { path: string; index: number } | null = null;
 
 export default function Palco() {
   const { id } = useParams();
@@ -81,7 +84,10 @@ export default function Palco() {
     return out;
   }, [isSetlist, single, items, songs]);
 
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => (resume?.path === pathname ? resume.index : 0));
+  useEffect(() => {
+    resume = null;
+  }, []);
   const [startAtEnd, setStartAtEnd] = useState(false);
   // o índice nunca passa do fim da fila (ex.: música removida do repertório pelo sync)
   const current = Math.max(0, Math.min(index, entries.length - 1));
@@ -186,6 +192,12 @@ export default function Palco() {
     void platform().setFullscreen(false);
     navigate(-1);
   }, [navigate]);
+
+  const openScore = () => {
+    if (!song) return;
+    resume = { path: pathname, index: current };
+    navigate(`/partitura/${song.id}`, { state: { semitones: st } });
+  };
 
   const changeSpeed = (factor: number) => {
     if (!entry || !song) return;
@@ -372,6 +384,16 @@ export default function Palco() {
           {st !== 0 && ` (${st > 0 ? '+' : ''}${st})`}
         </span>
         {song.capo > 0 && <span>Capo {song.capo}</span>}
+        {song.score && (
+          <button
+            type="button"
+            onClick={openScore}
+            className="-my-2 inline-flex min-h-10 items-center gap-1 self-center rounded-lg bg-white/15 px-3"
+          >
+            <FileMusic className="size-4" aria-hidden />
+            Partitura
+          </button>
+        )}
         {mode === 'paged' && page.total > 1 && (
           <span className="tabular-nums opacity-70">
             {page.current + 1}/{page.total}

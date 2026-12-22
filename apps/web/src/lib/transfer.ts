@@ -4,6 +4,8 @@
  */
 import {
   autoFormat,
+  parseScore,
+  stringifyScore,
   fromChordPro,
   parseKey,
   formatKey,
@@ -44,9 +46,24 @@ function titleFromFile(name: string): string {
   );
 }
 
-/** Importa um arquivo de música (.txt/.cho/.chordpro/.pro). Devolve a música criada. */
+/**
+ * Importa um arquivo de música: cifra (.txt), ChordPro (.cho/.chordpro/.pro) ou partitura
+ * tocável (.json). Devolve a música criada.
+ */
 export async function importSongFile(file: File): Promise<Song> {
   const text = await file.text();
+  if (/\.json$/i.test(file.name)) {
+    const { score, issues } = parseScore(text);
+    if (!score) throw new Error(issues[0]!.message);
+    const key = parseKey(score.key);
+    return saveSong(db, {
+      title: (score.title || titleFromFile(file.name)).slice(0, 200),
+      artist: score.artist.slice(0, 200),
+      key: key ? formatKey(key) : null,
+      bpm: Math.round(score.bpm),
+      score: stringifyScore(score),
+    });
+  }
   const isChordPro =
     /\.(cho|chordpro|chopro|pro|crd)$/i.test(file.name) || /^\s*\{(t|title)\s*:/m.test(text);
   if (isChordPro) {
@@ -79,6 +96,14 @@ export async function exportSongChordPro(song: Song): Promise<void> {
     ...(song.capo ? { capo: song.capo } : {}),
   });
   await platform().saveFile(`${slug(song.title)}.cho`, new Blob([cho], { type: 'text/plain' }));
+}
+
+export async function exportSongScore(song: Song): Promise<void> {
+  if (!song.score) return;
+  await platform().saveFile(
+    `${slug(song.title)}.partitura.json`,
+    new Blob([song.score], { type: 'application/json' }),
+  );
 }
 
 export interface Backup {
@@ -134,6 +159,7 @@ export async function restoreBackup(file: File): Promise<{ songs: number; setlis
       scrollSpeed: s.scrollSpeed,
       content: s.content,
       chordPrefs: s.chordPrefs,
+      score: s.score ?? null,
       notes: s.notes,
     });
     songIds.set(s.id, copy.id);

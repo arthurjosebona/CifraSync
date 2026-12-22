@@ -248,3 +248,62 @@ body {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Partitura
+   --------------------------------------------------------------------------- */
+.score-sheet {
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.score-sheet svg {
+  display: block;
+}
+/* o VexFlow fixa preto nas hastes e barras; aqui elas seguem o tema */
+.score-sheet [stroke='black'] {
+  stroke: currentColor;
+}
+.score-sheet .vf-score-chord {
+  fill: var(--song-chord);
+}
+.score-sheet .vf-score-section {
+  fill: var(--accent);
+}
+.score-sheet .vf-score-number {
+  fill: var(--muted);
+}
+.score-sheet .vf-score-chord *,
+.score-sheet .vf-score-section *,
+.score-sheet .vf-score-number * {
+  fill: inherit;
+}
+.score-sheet .score-playing,
+.score-sheet .score-playing *,
+.score-sheet .score-selected,
+.score-sheet .score-selected * {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.score-cursor {
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+.score-mark {
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.score-glyph {
+  font-family: Bravura;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+/* telas com controles no rodapé: os avisos do app vão para baixo do cabeçalho, sem cobrir os botões */
+body:has([data-bottom-bar]) .app-notice {
+  top: calc(4rem + env(safe-area-inset-top));
+  bottom: auto;
+}

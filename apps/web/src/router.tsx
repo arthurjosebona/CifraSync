@@ -36,4 +36,6 @@ export const router = createBrowserRouter([
   // o palco fica fora do layout: tela cheia, sem navegação
   { path: 'palco/musica/:id', element: page(() => import('./routes/Palco')) },
   { path: 'palco/repertorio/:id', element: page(() => import('./routes/Palco')) },
+  { path: 'partitura/:id', element: page(() => import('./routes/Partitura')) },
+  { path: 'partitura/:id/editar', element: page(() => import('./routes/PartituraEditor')) },
 ]);

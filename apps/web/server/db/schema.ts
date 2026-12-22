@@ -128,6 +128,7 @@ export const songs = pgTable(
     scrollSpeed: real('scroll_speed'),
     content: text('content').notNull().default(''),
     chordPrefs: jsonb('chord_prefs').notNull().default({}),
+    score: text('score'),
     notes: text('notes').notNull().default(''),
   },
   (t) => [index('songs_owner_seq_idx').on(t.ownerId, t.seq)],
