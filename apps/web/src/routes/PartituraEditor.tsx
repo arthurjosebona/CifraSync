@@ -7,6 +7,7 @@ import {
   formatPitch,
   lyricVerses,
   measureContexts,
+  formatKey,
   NOTE_BASES,
   parseKey,
   parseScore,
@@ -483,7 +484,14 @@ export default function PartituraEditor() {
 
   const save = async () => {
     if (!score || !song) return;
-    await saveSong(db, { id: song.id, bpm, score: stringifyScore({ ...score, bpm: score.bpm }) });
+    const key = parseKey(score.key);
+    await saveSong(db, {
+      id: song.id,
+      bpm,
+      // na música só de partitura, o tom dela é o da música (aparece na lista e no repertório)
+      ...(!song.content.trim() && key ? { key: formatKey(key) } : {}),
+      score: stringifyScore({ ...score, bpm: score.bpm }),
+    });
     leaving.current = true;
     setDirty(false);
     navigate(`/partitura/${song.id}`, { replace: true });
@@ -543,6 +551,12 @@ export default function PartituraEditor() {
   // ------------------------------------------------------------ render
   if (song === undefined) return null;
   if (!song || !score) return <p className="p-8">Música não encontrada.</p>;
+  if (!song.score && song.content.trim())
+    return (
+      <p className="p-8">
+        Esta música já tem cifra. Para a partitura, crie outra música em “Nova música”.
+      </p>
+    );
 
   const measure = score.measures[caret.measure]!;
   const part = score.parts.find((p) => p.id === caret.part) ?? score.parts[0]!;

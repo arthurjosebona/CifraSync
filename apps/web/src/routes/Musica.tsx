@@ -21,6 +21,7 @@ import { db, useSetlists, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
 import { exportSongChordPro, exportSongScore, exportSongText } from '../lib/transfer';
 import {
+  isScoreSong,
   keyLabel,
   keyOptions,
   songDisplay,
@@ -68,6 +69,8 @@ export default function Musica() {
   const isMine = !myId || song.ownerId === myId;
   const shift = (n: number) => setSemitones((s) => ((((s + n + 6) % 12) + 12) % 12) - 6);
   const dirty = semitones !== song.transpose;
+  const hasCifra = !!song.content.trim();
+  const isScore = isScoreSong(song);
 
   return (
     <Page
@@ -97,25 +100,55 @@ export default function Musica() {
               Copiar para minha biblioteca
             </Button>
           )}
-          {(song.score || isMine) && (
-            <Button
-              onClick={() =>
-                navigate(song.score ? `/partitura/${song.id}` : `/partitura/${song.id}/editar`, {
-                  state: { semitones },
-                })
-              }
-            >
-              <FileMusic className="size-4" aria-hidden />
-              <span className="max-sm:sr-only">{song.score ? 'Partitura' : 'Criar partitura'}</span>
-            </Button>
-          )}
-          <Button variant="primary" onClick={() => navigate(`/palco/musica/${song.id}`)}>
+          <Button
+            variant="primary"
+            onClick={() =>
+              isScore
+                ? navigate(`/partitura/${song.id}`, { state: { semitones } })
+                : navigate(`/palco/musica/${song.id}`)
+            }
+          >
             <Play className="size-4" aria-hidden />
             Tocar
           </Button>
         </>
       }
     >
+      {song.score && hasCifra && (
+        <div className="mb-4 rounded-xl border border-border bg-surface p-4 text-sm">
+          <p>
+            Esta música tem cifra <strong>e</strong> partitura. Agora é uma ou outra
+            {isMine ? ': escolha qual fica.' : '; no palco aparece a cifra.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={() => navigate(`/partitura/${song.id}`, { state: { semitones } })}>
+              <FileMusic className="size-4" aria-hidden />
+              Ver partitura
+            </Button>
+            {isMine && (
+              <>
+                <Button
+                  onClick={() => {
+                    if (confirm('Ficar só com a cifra? A partitura desta música será apagada.'))
+                      void saveSong(db, { id: song.id, score: null });
+                  }}
+                >
+                  Ficar com a cifra
+                </Button>
+                <Button
+                  onClick={() => {
+                    if (confirm('Ficar só com a partitura? A cifra desta música será apagada.'))
+                      void saveSong(db, { id: song.id, content: '' });
+                  }}
+                >
+                  Ficar com a partitura
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2">
         <span className="px-2 text-sm text-muted">
           Tom <strong className="font-mono text-accent">{keyLabel(display!.soundingKey)}</strong>
@@ -193,8 +226,31 @@ export default function Musica() {
       )}
 
       <div className="rounded-xl border border-border bg-surface p-4 md:p-6">
-        {song.content.trim() ? (
+        {hasCifra ? (
           <SongView doc={display!.doc} />
+        ) : isScore ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <FileMusic className="size-5 text-accent" aria-hidden />
+            <p className="flex-1">Esta música é uma partitura.</p>
+            {isMine && (
+              <Button onClick={() => navigate(`/partitura/${song.id}/editar`)}>
+                <Pencil className="size-4" aria-hidden />
+                Editar partitura
+              </Button>
+            )}
+          </div>
+        ) : isMine ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="w-full text-muted">Sem conteúdo ainda. Esta música vai ser:</p>
+            <Button onClick={() => navigate(`/musicas/${song.id}/editar`)}>
+              <Pencil className="size-4" aria-hidden />
+              Escrever cifra
+            </Button>
+            <Button onClick={() => navigate(`/partitura/${song.id}/editar`)}>
+              <FileMusic className="size-4" aria-hidden />
+              Criar partitura
+            </Button>
+          </div>
         ) : (
           <p className="text-muted">Sem conteúdo ainda.</p>
         )}
@@ -226,32 +282,23 @@ export default function Musica() {
           ))}
         </Select>
         {added && <span className="text-sm text-muted">Adicionada a “{added}”.</span>}
-        <Button onClick={() => void exportSongText(song)} title="Baixar a cifra em texto">
-          <Download className="size-4" aria-hidden />
-          .txt
-        </Button>
-        <Button onClick={() => void exportSongChordPro(song)} title="Baixar em ChordPro">
-          <Download className="size-4" aria-hidden />
-          .cho
-        </Button>
-        {song.score && (
+        {!isScore && (
           <>
-            <Button onClick={() => void exportSongScore(song)} title="Baixar a partitura em JSON">
+            <Button onClick={() => void exportSongText(song)} title="Baixar a cifra em texto">
               <Download className="size-4" aria-hidden />
-              Partitura
+              .txt
             </Button>
-            {isMine && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  if (confirm('Remover a partitura desta música? A cifra continua.'))
-                    void saveSong(db, { id: song.id, score: null });
-                }}
-              >
-                Remover partitura
-              </Button>
-            )}
+            <Button onClick={() => void exportSongChordPro(song)} title="Baixar em ChordPro">
+              <Download className="size-4" aria-hidden />
+              .cho
+            </Button>
           </>
+        )}
+        {song.score && (
+          <Button onClick={() => void exportSongScore(song)} title="Baixar a partitura em JSON">
+            <Download className="size-4" aria-hidden />
+            Partitura
+          </Button>
         )}
         <div className="flex-1" />
         {isMine && (

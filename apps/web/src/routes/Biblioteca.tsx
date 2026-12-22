@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { Empty, Page } from '../components/Page';
 import { Button, Input, Select } from '../components/ui';
 import { useSongs } from '../lib/data';
+import { isScoreSong } from '../lib/music';
 
 type Order = 'title' | 'artist' | 'recent';
 
@@ -129,7 +130,7 @@ export default function Biblioteca() {
           {songs.map((s) => (
             <li key={s.id} className="flex items-stretch">
               <Link
-                to={s.score && !s.content.trim() ? `/partitura/${s.id}` : `/palco/musica/${s.id}`}
+                to={isScoreSong(s) ? `/partitura/${s.id}` : `/palco/musica/${s.id}`}
                 title="Tocar"
                 className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 hover:bg-surface-2"
               >

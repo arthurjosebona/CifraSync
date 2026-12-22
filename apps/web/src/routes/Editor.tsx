@@ -9,6 +9,7 @@ import { Page } from '../components/Page';
 import { SongView } from '../components/SongView';
 import { Button, Field, IconButton, Input, Textarea } from '../components/ui';
 import { db, useSong } from '../lib/data';
+import { isScoreSong } from '../lib/music';
 
 interface Form {
   title: string;
@@ -66,6 +67,7 @@ export default function Editor() {
   const [tab, setTab] = useState<'editar' | 'ver'>('editar');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [kind, setKind] = useState<'cifra' | 'partitura'>('cifra');
   const [newId] = useState(() => uuidv7());
 
   if (existing && existing.id !== loadedId) {
@@ -83,6 +85,7 @@ export default function Editor() {
     });
   }
 
+  const asScore = id ? !!existing && isScoreSong(existing) : kind === 'partitura';
   const doc = useMemo(() => parseSong(form.content), [form.content]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -96,6 +99,12 @@ export default function Editor() {
       setError(`Tom “${form.key}” não reconhecido. Use, por exemplo, G, F#m ou Bb.`);
       return;
     }
+    if (
+      asScore &&
+      form.content.trim() &&
+      !confirm('Salvar como partitura? A cifra que você escreveu será descartada.')
+    )
+      return;
     setSaving(true);
     try {
       const bpm = Number(form.bpm);
@@ -108,10 +117,12 @@ export default function Editor() {
         style: form.style.trim(),
         bpm: form.bpm && Number.isFinite(bpm) ? Math.round(bpm) : null,
         durationSec: parseDuration(form.duration),
-        content: form.content,
+        content: asScore ? '' : form.content,
         notes: form.notes,
       });
-      navigate(`/musicas/${saved.id}`, { replace: true });
+      navigate(!id && asScore ? `/partitura/${saved.id}/editar` : `/musicas/${saved.id}`, {
+        replace: true,
+      });
     } finally {
       setSaving(false);
     }
@@ -206,125 +217,159 @@ export default function Editor() {
         </Field>
       </div>
 
-      <div className="mb-2 flex flex-wrap gap-1">
-        <Button
-          title="Marca o início da música (a parte só com acordes) — insere o título acima da linha do cursor"
-          onClick={() => editor.current?.insertHeader('Introdução')}
+      {!id && (
+        <div
+          role="radiogroup"
+          aria-label="Tipo da música"
+          className="mb-4 inline-flex rounded-lg border border-border p-1"
         >
-          Introdução
-        </Button>
-        {MARKS.slice(0, 3).map((m) => (
-          <Button
-            key={m.label}
-            title={m.title}
-            onClick={() => editor.current?.wrapLines(m.open, m.close)}
-          >
-            {m.label}
-          </Button>
-        ))}
-        <Button
-          title="Selecione um trecho de uma linha, ou linhas inteiras"
-          onClick={() => editor.current?.markVoice2()}
-        >
-          2ª voz
-        </Button>
-        {MARKS.slice(3).map((m) => (
-          <Button
-            key={m.label}
-            title={m.title}
-            onClick={() => editor.current?.wrapLines(m.open, m.close)}
-          >
-            {m.label}
-          </Button>
-        ))}
-        <Button variant="ghost" onClick={() => setReport(editor.current?.formatAll() ?? null)}>
-          <Wand2 className="size-4" aria-hidden />
-          Formatar
-        </Button>
-      </div>
-
-      {report && (
-        <div className="mb-3 rounded-lg border border-border bg-surface p-3 text-sm" role="status">
-          <p>
-            Detectei {report.counts.chords} linha(s) de cifra, {report.counts.lyric} de letra e{' '}
-            {report.counts.tab} de tablatura.
-          </p>
-          {report.unknown.length > 0 && (
-            <p className="mt-1 text-danger">
-              Não reconheci como acorde:{' '}
-              {report.unknown.map((u) => `“${u.token}” (linha ${u.line + 1})`).join(', ')}
-            </p>
-          )}
-          {report.chorusSuggestions.map((s) => (
-            <p key={s.from} className="mt-1">
-              Linhas {s.from + 1}–{s.to + 1} parecem refrão
-              {s.reason === 'repeticao' ? ' (se repetem)' : ''}.{' '}
-              <button
-                type="button"
-                className="text-accent underline"
-                onClick={() => {
-                  editor.current?.wrapLineRange(s.from, s.to, '{refrao:1}', '{/refrao}');
-                  setReport(null);
-                }}
-              >
-                Marcar como Refrão 1
-              </button>
-            </p>
+          {(['cifra', 'partitura'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={kind === k}
+              onClick={() => setKind(k)}
+              className={`min-h-11 rounded-md px-4 text-sm ${kind === k ? 'bg-accent text-accent-contrast' : 'text-muted'}`}
+            >
+              {k === 'cifra' ? 'Cifra' : 'Partitura'}
+            </button>
           ))}
-          <button
-            type="button"
-            className="mt-1 text-muted underline"
-            onClick={() => setReport(null)}
-          >
-            Fechar
-          </button>
         </div>
       )}
 
-      <div className="mb-2 flex gap-1 md:hidden" role="tablist">
-        {(['editar', 'ver'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`min-h-10 flex-1 rounded-lg text-sm ${tab === t ? 'bg-surface-2 font-medium' : 'text-muted'}`}
-          >
-            {t === 'editar' ? 'Editar' : 'Pré-visualizar'}
-          </button>
-        ))}
-      </div>
+      {asScore ? (
+        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+          {id
+            ? 'Esta música é uma partitura: as notas são editadas em “Editar partitura”, na página da música.'
+            : 'Ao salvar, o editor de partitura abre para você escrever as notas ou colar o JSON da IA.'}
+        </p>
+      ) : (
+        <>
+          <div className="mb-2 flex flex-wrap gap-1">
+            <Button
+              title="Marca o início da música (a parte só com acordes) — insere o título acima da linha do cursor"
+              onClick={() => editor.current?.insertHeader('Introdução')}
+            >
+              Introdução
+            </Button>
+            {MARKS.slice(0, 3).map((m) => (
+              <Button
+                key={m.label}
+                title={m.title}
+                onClick={() => editor.current?.wrapLines(m.open, m.close)}
+              >
+                {m.label}
+              </Button>
+            ))}
+            <Button
+              title="Selecione um trecho de uma linha, ou linhas inteiras"
+              onClick={() => editor.current?.markVoice2()}
+            >
+              2ª voz
+            </Button>
+            {MARKS.slice(3).map((m) => (
+              <Button
+                key={m.label}
+                title={m.title}
+                onClick={() => editor.current?.wrapLines(m.open, m.close)}
+              >
+                {m.label}
+              </Button>
+            ))}
+            <Button variant="ghost" onClick={() => setReport(editor.current?.formatAll() ?? null)}>
+              <Wand2 className="size-4" aria-hidden />
+              Formatar
+            </Button>
+          </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className={tab === 'ver' ? 'hidden md:block' : ''}>
-          <CifraEditor
-            ref={editor}
-            value={form.content}
-            onChange={(v) => set('content', v)}
-            onPasteFormatted={(r) => {
-              setReport(r);
-              // "Tom: E" no texto colado preenche o campo Tom, se ainda estiver vazio
-              const pastedKey = r.key;
-              if (pastedKey) setForm((f) => (f.key ? f : { ...f, key: pastedKey }));
-            }}
-            onSave={() => void save()}
-          />
-          <p className="mt-1 text-xs text-muted">
-            Cole a cifra com os acordes na linha de cima e a letra embaixo — a formatação é
-            automática.
-          </p>
-        </div>
-        <div
-          className={`max-h-[75vh] overflow-y-auto rounded-xl border border-border bg-surface p-4 ${tab === 'editar' ? 'hidden md:block' : ''}`}
-        >
-          {form.content.trim() ? (
-            <SongView doc={doc} />
-          ) : (
-            <p className="text-muted">A pré-visualização aparece aqui.</p>
+          {report && (
+            <div
+              className="mb-3 rounded-lg border border-border bg-surface p-3 text-sm"
+              role="status"
+            >
+              <p>
+                Detectei {report.counts.chords} linha(s) de cifra, {report.counts.lyric} de letra e{' '}
+                {report.counts.tab} de tablatura.
+              </p>
+              {report.unknown.length > 0 && (
+                <p className="mt-1 text-danger">
+                  Não reconheci como acorde:{' '}
+                  {report.unknown.map((u) => `“${u.token}” (linha ${u.line + 1})`).join(', ')}
+                </p>
+              )}
+              {report.chorusSuggestions.map((s) => (
+                <p key={s.from} className="mt-1">
+                  Linhas {s.from + 1}–{s.to + 1} parecem refrão
+                  {s.reason === 'repeticao' ? ' (se repetem)' : ''}.{' '}
+                  <button
+                    type="button"
+                    className="text-accent underline"
+                    onClick={() => {
+                      editor.current?.wrapLineRange(s.from, s.to, '{refrao:1}', '{/refrao}');
+                      setReport(null);
+                    }}
+                  >
+                    Marcar como Refrão 1
+                  </button>
+                </p>
+              ))}
+              <button
+                type="button"
+                className="mt-1 text-muted underline"
+                onClick={() => setReport(null)}
+              >
+                Fechar
+              </button>
+            </div>
           )}
-        </div>
-      </div>
+
+          <div className="mb-2 flex gap-1 md:hidden" role="tablist">
+            {(['editar', 'ver'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`min-h-10 flex-1 rounded-lg text-sm ${tab === t ? 'bg-surface-2 font-medium' : 'text-muted'}`}
+              >
+                {t === 'editar' ? 'Editar' : 'Pré-visualizar'}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className={tab === 'ver' ? 'hidden md:block' : ''}>
+              <CifraEditor
+                ref={editor}
+                value={form.content}
+                onChange={(v) => set('content', v)}
+                onPasteFormatted={(r) => {
+                  setReport(r);
+                  // "Tom: E" no texto colado preenche o campo Tom, se ainda estiver vazio
+                  const pastedKey = r.key;
+                  if (pastedKey) setForm((f) => (f.key ? f : { ...f, key: pastedKey }));
+                }}
+                onSave={() => void save()}
+              />
+              <p className="mt-1 text-xs text-muted">
+                Cole a cifra com os acordes na linha de cima e a letra embaixo — a formatação é
+                automática.
+              </p>
+            </div>
+            <div
+              className={`max-h-[75vh] overflow-y-auto rounded-xl border border-border bg-surface p-4 ${tab === 'editar' ? 'hidden md:block' : ''}`}
+            >
+              {form.content.trim() ? (
+                <SongView doc={doc} />
+              ) : (
+                <p className="text-muted">A pré-visualização aparece aqui.</p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="mt-4">
         <Field label="Observações">

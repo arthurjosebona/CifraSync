@@ -7,8 +7,9 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { StageContent, type StageContentApi, type TapZone } from '../components/stage/StageContent';
 import { db, useSetlist, useSetlistItems, useSettings, useSong, useSongs } from '../lib/data';
 import { useMyId } from '../lib/groups';
-import { keyLabel, songDisplay } from '../lib/music';
+import { isScoreSong, keyLabel, songDisplay } from '../lib/music';
 import { platform } from '../platform';
+import { ScoreScreen } from './Partitura';
 
 interface Entry {
   /** Chave única na sessão (o item do repertório ou a própria música). */
@@ -270,8 +271,12 @@ export default function Palco() {
     setSaved(true);
   };
 
+  // a partitura tem o próprio teclado (ScoreScreen)
+  const onScore = !!song && isScoreSong(song);
+
   // ------------------------------------------------------------ teclado e pedais
   useEffect(() => {
+    if (onScore) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       switch (e.key) {
@@ -342,6 +347,29 @@ export default function Palco() {
       </div>
     );
   }
+
+  if (onScore)
+    return (
+      <div className="fixed inset-0">
+        <ScoreScreen
+          key={entry.key}
+          songId={song.id}
+          initialSemitones={st}
+          queue={{
+            index: current,
+            total: entries.length,
+            ...(entry.momentBefore ? { moment: entry.momentBefore } : {}),
+            onNext: () => goTo(current + 1),
+            onPrev: () => goTo(current - 1, true),
+            onExit: exit,
+            onLeave: () => {
+              resume = { path: pathname, index: current };
+            },
+            onSemitones: (n) => setSemitones((s) => ({ ...s, [entry.key]: n })),
+          }}
+        />
+      </div>
+    );
 
   const colors = stage.colors;
   const stageVars = {
