@@ -29,6 +29,8 @@ export interface Playback {
   data: ArrayBuffer;
   /** Sincronia própria, usada quando a música é de outra pessoa (não dá para editar a dela). */
   sync?: { bar: number; time: number }[];
+  /** Andamento constante da sincronia própria. */
+  syncBpm?: number;
 }
 
 export interface SoundFontPreset {

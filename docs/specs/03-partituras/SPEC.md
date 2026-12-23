@@ -14,7 +14,9 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 4. Durante a execução, um cursor segue a música, as notas acendem e a página rola sozinha. Tocar num compasso leva a execução até ele.
 5. Há metrônomo, contagem de entrada, velocidade de estudo (sem mudar o tom), transposição, volumes separados e, com mais de uma pauta, mostrar e silenciar cada uma.
 6. **Playback:** a pessoa escolhe um áudio para a música e o alinha marcando o começo dos compassos enquanto ouve.
-    - Um ponto alinha o começo e segue o BPM; dois ou mais fazem a partitura acompanhar a gravação, mesmo com andamento variável.
+    - **Pelo BPM:** a pessoa digita o BPM da gravação e onde o compasso 1 começa, em segundos ou tocando na hora certa.
+    - **Marcando compassos:** das marcas saem um BPM **inteiro** e constante e o começo que melhor combina com elas, para a partitura não se soltar até o fim. Se o andamento da gravação varia, uma opção faz a partitura seguir cada marca.
+    - O BPM da gravação é guardado na sincronia e não muda com o BPM da música.
     - O ajuste fino desloca todos os pontos em milissegundos.
     - A introdução do áudio toca antes do compasso 1, com a contagem de segundos até a entrada.
 7. O áudio fica **só no aparelho** (não cabe no banco gratuito). Os pontos de sincronia vão com a música. Quem recebe a música de outro membro pode ter a própria sincronia, guardada só no aparelho.

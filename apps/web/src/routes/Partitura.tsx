@@ -5,6 +5,7 @@ import {
   formatKey,
   parseKey,
   parseScore,
+  steadySync,
   stringifyScore,
   syncedTimeMap,
   syncScale,
@@ -35,7 +36,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
 import { MissingSounds, SoundPicker } from '../components/SoundPicker';
-import { Button, IconButton, Select } from '../components/ui';
+import { Button, Field, IconButton, Input, Select } from '../components/ui';
 import { db, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
 import { keyLabel } from '../lib/music';
@@ -56,6 +57,9 @@ const AUDIO_TYPES: Record<string, string> = {
 };
 
 const NO_POINTS: SyncPoint[] = [];
+
+const decimal = (seconds: number) => seconds.toFixed(3).replace('.', ',');
+const number = (text: string) => (text.trim() ? Number(text.trim().replace(',', '.')) : NaN);
 
 function Toggle({
   on,
@@ -165,6 +169,11 @@ export function ScoreScreen({
   const [intro, setIntro] = useState(0);
   /** Modo de sincronizar: pontos já marcados e o próximo compasso a marcar (a partir de 1). */
   const [sync, setSync] = useState<{ points: SyncPoint[]; next: number } | null>(null);
+  /** Gravação sem andamento fixo: guarda cada marca em vez de um BPM inteiro. */
+  const [varies, setVaries] = useState(false);
+  /** Modo de sincronizar pelo BPM: o que está digitado (aceita vírgula). */
+  const [tempo, setTempo] = useState<{ bpm: string; start: string } | null>(null);
+  const syncing = !!sync || !!tempo;
   const sheet = useRef<ScoreSheetApi>(null);
   const scroller = useRef<HTMLElement>(null);
   const inStage = !!queue;
@@ -186,19 +195,25 @@ export function ScoreScreen({
   const withAudio = !!audio && usePlaybackAudio && !practice;
   const sharedPoints = written?.playback?.points;
   const points = (isMine ? sharedPoints : (audio?.sync ?? sharedPoints)) ?? NO_POINTS;
+  /** BPM constante da gravação, se a sincronia foi feita assim: não depende do BPM da música. */
+  const steadyBpm = (!isMine && audio?.sync ? audio.syncBpm : written?.playback?.bpm) ?? null;
+  const mapBpm = withAudio && points.length ? (steadyBpm ?? bpm) : bpm;
   const nominal = useMemo(
-    () => (score && timeline ? bpmTimeMap(score, timeline, bpm) : null),
-    [score, timeline, bpm],
+    () => (score && timeline ? bpmTimeMap(score, timeline, mapBpm) : null),
+    [score, timeline, mapBpm],
   );
   const map = useMemo(
     () => (nominal && timeline && withAudio ? syncedTimeMap(nominal, timeline, points) : nominal),
     [nominal, timeline, withAudio, points],
   );
-  /** Andamento da gravação, medido pelos pontos de sincronia. */
-  const recordedBpm =
-    audio && nominal && timeline && points.length > 1
-      ? bpm / syncScale(nominal, timeline, points)
-      : null;
+  /** Andamento da gravação: o informado ou, sem ele, o medido pelos pontos de sincronia. */
+  const recordedBpm = !audio
+    ? null
+    : steadyBpm && points.length
+      ? steadyBpm
+      : nominal && timeline && points.length > 1
+        ? mapBpm / syncScale(nominal, timeline, points)
+        : null;
   const audioBpm = withAudio ? recordedBpm : null;
   // no treino quem manda é o BPM, não a velocidade
   const activeRate = practice ? 1 : rate;
@@ -228,15 +243,15 @@ export function ScoreScreen({
       );
   }, [player, timeline, map, score, withAudio, bytes]);
   useEffect(() => {
-    player.setRate(sync ? 1 : activeRate);
-    player.setCountIn(prefs.countIn && !sync ? 1 : 0);
-    const guide = guideOn && !sync ? prefs.guideVolume : 0;
+    player.setRate(syncing ? 1 : activeRate);
+    player.setCountIn(prefs.countIn && !syncing ? 1 : 0);
+    const guide = guideOn && !syncing ? prefs.guideVolume : 0;
     player.setVolumes({
       parts: Object.fromEntries((written?.parts ?? []).map((p) => [p.id, muted[p.id] ? 0 : guide])),
-      click: metronomeOn && !sync ? prefs.clickVolume : 0,
+      click: metronomeOn && !syncing ? prefs.clickVolume : 0,
       audio: prefs.playbackVolume,
     });
-  }, [player, prefs, activeRate, guideOn, metronomeOn, sync, muted, written]);
+  }, [player, prefs, activeRate, guideOn, metronomeOn, syncing, muted, written]);
 
   useEffect(() => {
     if (inStage) return; // o palco já cuida da tela ligada
@@ -245,7 +260,7 @@ export function ScoreScreen({
   }, [inStage]);
 
   // cursor a cada quadro, lendo a posição que se ouve
-  const syncNext = sync?.next;
+  const syncNext = tempo ? 1 : sync?.next;
   useEffect(() => {
     if (!timeline) return;
     let frame = 0;
@@ -296,7 +311,7 @@ export function ScoreScreen({
   };
 
   // ------------------------------------------------------------ playback e sincronia
-  const savePoints = async (next: SyncPoint[]) => {
+  const savePoints = async (next: SyncPoint[], steady: number | null) => {
     if (!written || !song) return;
     const rounded = next.map((p) => ({ bar: p.bar, time: Math.round(p.time * 1000) / 1000 }));
     if (isMine) {
@@ -304,11 +319,16 @@ export function ScoreScreen({
         id: song.id,
         score: stringifyScore({
           ...written,
-          playback: { points: rounded, ...(audio ? { file: audio.name } : {}) },
+          playback: {
+            points: rounded,
+            ...(steady ? { bpm: steady } : {}),
+            ...(audio ? { file: audio.name } : {}),
+          },
         }),
       });
     } else if (audio) {
-      await savePlayback(db, { ...audio, sync: rounded });
+      const { syncBpm: _old, ...rest } = audio;
+      await savePlayback(db, { ...rest, sync: rounded, ...(steady ? { syncBpm: steady } : {}) });
     }
   };
 
@@ -337,6 +357,41 @@ export function ScoreScreen({
     }
   };
 
+  /** Troca as marcas por um BPM inteiro e o começo que melhor combina com elas. */
+  const saveSteady = async (marks: SyncPoint[]) => {
+    const steady = score && timeline && steadySync(score, timeline, marks);
+    if (steady) await savePoints([{ bar: 1, time: steady.start }], steady.bpm);
+    // uma marca só: não há o que medir, vale o BPM da música
+    else await savePoints(marks, Math.round(savedBpm));
+  };
+
+  const startTempo = () => {
+    player.stop();
+    setRate(1);
+    setPanel(null);
+    const first = steadyBpm ? points[0] : undefined;
+    setTempo({
+      bpm: String(Math.round(recordedBpm ?? savedBpm)),
+      start: first ? decimal(first.time) : '',
+    });
+  };
+  const tempoBpm = tempo ? number(tempo.bpm) : NaN;
+  const tempoStart = tempo ? number(tempo.start) : NaN;
+  const tempoOk = tempoBpm >= MIN_BPM && tempoBpm <= MAX_BPM && Number.isFinite(tempoStart);
+  const markStart = () => {
+    if (tempo && player.isPlaying()) setTempo({ ...tempo, start: decimal(player.getMediaTime()) });
+  };
+  const endTempo = async (save: boolean) => {
+    if (save && !tempoOk) return;
+    player.stop();
+    if (save) {
+      await savePoints([{ bar: 1, time: tempoStart }], tempoBpm);
+      // volta para o painel: é lá que se confere e se faz o ajuste fino
+      setPanel('playback');
+    }
+    setTempo(null);
+  };
+
   const startSync = () => {
     player.stop();
     setRate(1);
@@ -351,11 +406,15 @@ export function ScoreScreen({
   };
   const endSync = async (save: boolean) => {
     player.stop();
-    if (save && sync?.points.length) await savePoints(sync.points);
+    if (save && sync?.points.length)
+      await (varies ? savePoints(sync.points, null) : saveSteady(sync.points));
     setSync(null);
   };
   const nudge = (ms: number) =>
-    void savePoints(points.map((p) => ({ ...p, time: p.time + ms / 1000 })));
+    void savePoints(
+      points.map((p) => ({ ...p, time: p.time + ms / 1000 })),
+      steadyBpm,
+    );
 
   /** Rola a partitura; na ponta, passa para a música vizinha (pedal que manda ↓ e ↑). */
   const scrollOrSkip = (dir: 1 | -1) => {
@@ -374,13 +433,14 @@ export function ScoreScreen({
       const tag = (e.target as HTMLElement)?.tagName;
       const onRange = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'range';
       if (tag === 'SELECT' || onRange || e.ctrlKey || e.metaKey) return;
-      if (tag === 'INPUT' && (!queue || e.key === ' ')) return;
-      if (e.key === ' ' || (sync && e.key === 'Enter')) {
+      if (tag === 'INPUT' && (!queue || syncing || e.key === ' ')) return;
+      if (e.key === ' ' || (syncing && e.key === 'Enter')) {
         e.preventDefault();
         if (e.repeat) return;
-        if (sync && player.isPlaying()) markBar();
+        if (tempo && player.isPlaying()) markStart();
+        else if (sync && player.isPlaying()) markBar();
         else toggle();
-      } else if (sync) return;
+      } else if (syncing) return;
       else if (queue && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
         scrollOrSkip(e.key === 'ArrowDown' ? 1 : -1);
@@ -432,7 +492,7 @@ export function ScoreScreen({
         <IconButton label={queue ? 'Sair do palco' : 'Voltar'} onClick={exit}>
           {queue ? <X className="size-5" /> : <ArrowLeft className="size-5" />}
         </IconButton>
-        {queue && queue.total > 1 && !sync && (
+        {queue && queue.total > 1 && !syncing && (
           <div className="flex shrink-0 items-center">
             <IconButton
               label="Música anterior"
@@ -481,7 +541,7 @@ export function ScoreScreen({
             })}
           </Select>
         </div>
-        {isMine && !sync && (
+        {isMine && !syncing && (
           <IconButton
             label="Editar partitura"
             onClick={() => {
@@ -505,7 +565,7 @@ export function ScoreScreen({
           zoom={prefs.zoom}
           parts={visible.length ? visible : score.parts.map((p) => p.id)}
           onPick={(p) => {
-            if (sync) return;
+            if (syncing) return;
             // compasso repetido: prefere a passagem mais perto de onde a música está
             const all = timeline.bars
               .map((b, i) => ({ i, b }))
@@ -523,7 +583,7 @@ export function ScoreScreen({
         </p>
       )}
 
-      {missing.length > 0 && !queue && !sync && panel !== 'mix' && !playing.playing && (
+      {missing.length > 0 && !queue && !syncing && panel !== 'mix' && !playing.playing && (
         <div className="shrink-0 border-t border-border bg-surface px-4 py-2">
           <div className="mx-auto max-w-2xl">
             <MissingSounds missing={missing} />
@@ -670,14 +730,27 @@ export function ScoreScreen({
                 <p className="text-muted">
                   {points.length === 0
                     ? 'Ainda não sincronizado: a partitura começa junto com o áudio e segue o BPM da música.'
-                    : points.length === 1
-                      ? `Compasso ${points[0]!.bar} em ${points[0]!.time.toFixed(2)} s, seguindo o BPM da música.`
-                      : `${points.length} compassos marcados · a gravação está em cerca de ${audioBpm?.toFixed(1)} BPM.`}
+                    : steadyBpm
+                      ? `Gravação em ${steadyBpm.toLocaleString('pt-BR')} BPM fixos · compasso 1 em ${decimal(points[0]!.time)} s.`
+                      : points.length === 1
+                        ? `Compasso ${points[0]!.bar} em ${points[0]!.time.toFixed(2)} s, seguindo o BPM da música.`
+                        : `${points.length} compassos marcados · andamento variável, em média ${Math.round(recordedBpm ?? bpm)} BPM.`}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="primary" onClick={startSync} disabled={!usePlaybackAudio}>
-                    {points.length ? 'Sincronizar de novo' : 'Sincronizar'}
+                  <Button variant="primary" onClick={startTempo} disabled={!usePlaybackAudio}>
+                    {steadyBpm ? 'Mudar BPM e começo' : 'Informar BPM e começo'}
                   </Button>
+                  <Button onClick={startSync} disabled={!usePlaybackAudio}>
+                    Marcar compassos
+                  </Button>
+                  {!steadyBpm && points.length > 1 && (
+                    <Button
+                      title="Troca as marcas por um andamento constante"
+                      onClick={() => void saveSteady(points)}
+                    >
+                      Fixar em {score && steadySync(score, timeline, points)?.bpm} BPM
+                    </Button>
+                  )}
                   {audioBpm && isMine && Math.round(audioBpm) !== savedBpm && (
                     <Button
                       onClick={() => {
@@ -726,7 +799,72 @@ export function ScoreScreen({
         </section>
       )}
 
-      {sync ? (
+      {tempo ? (
+        <footer
+          data-bottom-bar
+          className="shrink-0 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        >
+          <form
+            className="mx-auto flex max-w-2xl flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void endTempo(true);
+            }}
+          >
+            <p className="text-center text-sm text-muted">
+              Digite o BPM da gravação e diga onde o compasso 1 começa: em segundos ou tocando no
+              botão na hora certa.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="BPM da gravação">
+                <Input
+                  inputMode="decimal"
+                  value={tempo.bpm}
+                  onChange={(e) => setTempo({ ...tempo, bpm: e.target.value })}
+                />
+              </Field>
+              <Field label="Compasso 1 começa em (segundos)">
+                <Input
+                  inputMode="decimal"
+                  placeholder="Ex.: 0 ou 6,5"
+                  value={tempo.start}
+                  onChange={(e) => setTempo({ ...tempo, start: e.target.value })}
+                />
+              </Field>
+            </div>
+            {playing.playing ? (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  // no toque, não ao soltar: a precisão do ponto depende disso
+                  e.preventDefault();
+                  markStart();
+                }}
+                className="min-h-20 rounded-2xl bg-accent text-lg font-semibold text-accent-contrast active:opacity-80"
+              >
+                Começa aqui
+              </button>
+            ) : (
+              <Button className="min-h-14" onClick={toggle}>
+                <Play className="size-5" aria-hidden />
+                Tocar o áudio para marcar
+              </Button>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {playing.playing && (
+                <Button onClick={() => player.stop()}>
+                  <SkipBack className="size-4" aria-hidden />
+                  Voltar ao início
+                </Button>
+              )}
+              <Button onClick={() => void endTempo(false)}>Cancelar</Button>
+              <Button type="submit" variant="primary" disabled={!tempoOk}>
+                Salvar
+              </Button>
+            </div>
+          </form>
+        </footer>
+      ) : sync ? (
         <footer
           data-bottom-bar
           className="shrink-0 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
@@ -737,7 +875,7 @@ export function ScoreScreen({
                 ? 'Dê o play e toque no botão exatamente no começo de cada compasso (ou use a barra de espaço).'
                 : sync.next > bars
                   ? 'Todos os compassos marcados. Salve para terminar.'
-                  : 'Um toque já alinha o começo. Marque mais compassos para seguir as variações de andamento.'}
+                  : 'Marque alguns compassos: quanto mais longe um do outro, melhor. O BPM é arredondado ao salvar.'}
             </p>
             {playing.playing ? (
               <button
@@ -758,6 +896,15 @@ export function ScoreScreen({
                 Tocar o áudio
               </Button>
             )}
+            <label className="flex min-h-11 items-center justify-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={varies}
+                onChange={(e) => setVaries(e.target.checked)}
+                className="size-5 accent-(--accent)"
+              />
+              O andamento da gravação varia (seguir cada marca, sem BPM fixo)
+            </label>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button
                 disabled={!sync.points.length}
