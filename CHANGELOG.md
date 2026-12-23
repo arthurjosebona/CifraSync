@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.10.0](https://github.com/arthurjosebona/CifraSync/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+### Funcionalidades
+
+* **partituras:** modo treino, seleção no editor e gravação por teclado ou instrumento ([#39](https://github.com/arthurjosebona/CifraSync/issues/39)) ([daefc41](https://github.com/arthurjosebona/CifraSync/commit/daefc41ea111be2eb21dd37b6bf18aaa77fb4d51))
+
+### Correções
+
+* **grupos:** mostra o nome dos integrantes para quem lidera ([#40](https://github.com/arthurjosebona/CifraSync/issues/40)) ([02e4181](https://github.com/arthurjosebona/CifraSync/commit/02e418142cb2babb15dcc6138e0cd0a0d309cc56))
+
 ## [0.9.0](https://github.com/arthurjosebona/CifraSync/compare/v0.8.0...v0.9.0) (2026-12-22)
 
 ### Funcionalidades
