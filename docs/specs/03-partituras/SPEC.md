@@ -22,9 +22,35 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 9. **IA:** o app tem as instruções prontas para copiar, usar com o PDF numa IA e colar a resposta de volta. Ao receber o JSON, aponta o que não entendeu e os compassos cuja soma não fecha.
 10. Dá para importar (.json) e exportar a partitura. O backup inclui as partituras, mas não os áudios.
 11. **No repertório**, a partitura toca dentro do palco: ← e → (e Page Up/Page Down) trocam de música; ↑ e ↓ rolam a partitura e, na ponta, trocam de música. Fora do repertório, ← e → andam pelos compassos.
-12. **Sons de arquivo:** a pessoa adiciona um SoundFont (.sf2 ou .sf3) e escolhe um som dele para cada parte, com busca em português e amostra ao tocar.
+12. **Treino:** um botão toca só a partitura e o metrônomo, sem o playback, num BPM próprio.
+    - Começa em 70% do BPM alvo e sobe ou desce de 1 em 1 ou de 5 em 5, também durante a execução. O alvo é o andamento da gravação, se ela tem dois ou mais compassos marcados, ou o BPM da música.
+    - O BPM do treino fica guardado no aparelho, por música, e nunca altera o BPM da música nem a sincronia.
+    - Ao chegar no alvo, o app oferece tocar com o playback.
+13. **Seleção no editor:** várias notas da mesma voz podem ser selecionadas, copiadas, recortadas, coladas, apagadas e alteradas de uma vez (atalhos abaixo). Colar escreve por cima e, se passar da barra, continua ligado no compasso seguinte. Cifras e letra não são copiadas.
+14. **Gravação:** a pessoa escolhe um BPM só para gravar (começa em 60% do da música), ouve a contagem e toca pelo teclado do computador ou pelo piano da tela, segurando cada tecla pelo tempo da nota.
+    - As notas saem com a figura do compasso (segurar um compasso inteiro dá semibreve em 4/4 e mínima pontuada em 6/8) e ligadas quando passam da barra.
+    - Só são trocados os compassos do primeiro ao último com nota tocada, na voz escolhida. Desfazer volta tudo de uma vez.
+    - A menor figura é escolhida antes (semínima, colcheia ou semicolcheia). Quiálteras não são reconhecidas.
+15. **Escuta do instrumento:** a gravação também pode vir de um microfone, cabo ou interface, **uma nota por vez** (acordes não são reconhecidos).
+    - A pessoa vê a nota ouvida e quanto ela está fora, escolhe a entrada de som e pode descontar o atraso de um fone Bluetooth.
+    - **Afinação do instrumento:** segurando algumas notas, o app guarda o desvio de cada uma e desconta na gravação, mesmo acima de um quarto de tom. Se o nome sair errado, dá para corrigir.
+    - O som é analisado no próprio aparelho: não é gravado nem enviado. A afinação fica só no aparelho.
+    - No app para Linux, a escuta depende do suporte do WebKitGTK e pode não estar disponível; nesse caso o app avisa.
+16. **Sons de arquivo:** a pessoa adiciona um SoundFont (.sf2 ou .sf3) e escolhe um som dele para cada parte, com busca em português e amostra ao tocar.
     - O arquivo fica **só no aparelho**. A escolha vai com a música e a conta lembra quais arquivos usa.
     - Num aparelho sem o arquivo, o app diz qual falta e toca com o som próprio mais parecido.
+
+### Atalhos do editor
+
+| Atalho | O que faz |
+|---|---|
+| Shift+clique, Shift+← → | Seleciona do cursor até ali |
+| Ctrl+clique | Põe ou tira uma nota da seleção |
+| Ctrl+A · Esc | Seleciona a voz inteira · desfaz a seleção |
+| Ctrl+C · Ctrl+X · Ctrl+V | Copia · recorta (deixa pausas) · cola |
+| Del | Troca por pausa, sem tirar o resto do lugar; numa pausa, apaga |
+| Backspace | Apaga e fecha o espaço |
+| Ctrl+Z · Ctrl+Y · Ctrl+S | Desfaz · refaz · salva |
 
 ## Formato
 

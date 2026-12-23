@@ -110,7 +110,7 @@ export class ScorePlayer {
   private map: TimeMap = { ticks: [0, 1], times: [0, 1] };
   private instruments = new Map<string, ScoreInstrument>();
   private volumes = { parts: {} as Record<string, number>, click: 0, audio: 1 };
-  private countIn = false;
+  private countIn = 0;
   private rate = 1;
 
   private audio: HTMLAudioElement | null = null;
@@ -192,8 +192,9 @@ export class ScorePlayer {
     this.applySamplerVolumes();
   }
 
-  setCountIn(on: boolean) {
-    this.countIn = on;
+  /** Compassos de contagem antes de começar (0 = sem contagem). */
+  setCountIn(bars: number) {
+    this.countIn = bars;
   }
 
   setRate(rate: number) {
@@ -218,16 +219,30 @@ export class ScorePlayer {
     return Math.max(score, audio);
   }
 
-  /** Posição que se OUVE agora, em segundos de mídia (desconta o atraso da saída de som). */
-  getMediaTime(): number {
+  /**
+   * Posição que se OUVE agora, em segundos de mídia (desconta o atraso da saída de som).
+   * `agoMs`: a posição de instantes atrás, para teclas tratadas com atraso.
+   */
+  getMediaTime(agoMs = 0): number {
     if (!this.playing || !this.ctx) return this.position;
     const latency = (this.ctx.outputLatency || this.ctx.baseLatency || 0) * this.rate;
-    return Math.max(this.position, this.mediaNow() - latency);
+    return Math.max(this.position, this.mediaNow() - latency - (agoMs / 1000) * this.rate);
   }
 
   /** Posição na partitura. Negativa enquanto toca a introdução do playback. */
-  getTick(): number {
-    return timeToTick(this.map, this.getMediaTime());
+  getTick(agoMs = 0): number {
+    return timeToTick(this.map, this.getMediaTime(agoMs));
+  }
+
+  /** Contexto de áudio do player, para a escuta usar o mesmo relógio. */
+  context(): AudioContext {
+    return this.ensureContext();
+  }
+
+  /** Posição que se OUVIA num instante do relógio de áudio. */
+  getTickAt(contextTime: number): number {
+    const elapsed = this.ctx ? this.ctx.currentTime - contextTime : 0;
+    return this.getTick(elapsed * 1000);
   }
 
   /** Segundos até o compasso 1 (introdução do playback); 0 depois disso. */
@@ -304,6 +319,39 @@ export class ScorePlayer {
     this.anchorCtx = this.ctx.currentTime + 0.05;
     this.anchorMedia = time;
     this.seekPointers();
+  }
+
+  /** Nota que soa enquanto a tecla está apertada. Devolve a função que a solta. */
+  hold(midi: number, instrument: ScoreInstrument, sound?: SoundSource): () => void {
+    const ctx = this.ensureContext();
+    void ctx.resume();
+    if (sound) {
+      const release = this.sampler?.hold(sound.key, midi);
+      if (release) return release;
+      // a tecla não espera: esta nota sai com o som do app e as próximas com o do arquivo
+      void this.preparePreview(sound);
+    }
+    const t = TIMBRES[instrument];
+    const now = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(t.level, now + t.attack);
+    if (t.decay)
+      gain.gain.setTargetAtTime(t.level * 0.08, now + t.attack, t.decay * 2 ** ((60 - midi) / 24));
+    gain.connect(this.master);
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(this.wave(instrument));
+    osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    osc.connect(gain);
+    osc.start(now);
+    osc.onended = () => gain.disconnect();
+    return () => {
+      if (ctx.state === 'closed') return;
+      const end = ctx.currentTime;
+      gain.gain.cancelScheduledValues(end);
+      gain.gain.setTargetAtTime(0, end, t.release / 3);
+      osc.stop(end + t.release * 2);
+    };
   }
 
   /** Amostra curta: notas juntas (editor) ou uma após a outra, a cada `step` segundos. */
@@ -432,9 +480,10 @@ export class ScorePlayer {
     const beats = Math.max(1, Math.round((bar.time.num * 4 * 5040) / bar.time.den / beat));
     const seconds =
       (tickToTime(this.map, bar.start + beat) - tickToTime(this.map, bar.start)) / this.rate;
-    for (let i = 0; i < beats; i++)
-      this.click(ctx.currentTime + 0.08 + i * seconds, i === 0, this.master);
-    return beats * seconds;
+    const total = beats * this.countIn;
+    for (let i = 0; i < total; i++)
+      this.click(ctx.currentTime + 0.08 + i * seconds, i % beats === 0, this.master);
+    return total * seconds;
   }
 
   private tick() {

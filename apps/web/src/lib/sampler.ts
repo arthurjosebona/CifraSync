@@ -131,6 +131,13 @@ export class Sampler {
     this.synth.noteOff(PREVIEW_CHANNEL, midi, { time: end });
   }
 
+  /** Nota que soa até ser solta; null se este som não é o da amostra carregada. */
+  hold(key: string, midi: number): (() => void) | null {
+    if (this.previewKey !== key) return null;
+    this.synth.noteOn(PREVIEW_CHANNEL, midi, VELOCITY);
+    return () => this.synth.noteOff(PREVIEW_CHANNEL, midi);
+  }
+
   destroy() {
     this.synth.destroy();
   }
