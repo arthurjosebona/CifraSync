@@ -63,7 +63,9 @@ export function Textarea({
 }
 
 export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={`${field} ${className}`} {...props} />;
+  // `w-full` vence `w-auto` no CSS gerado: sem isto o seletor tomaria a linha toda
+  const base = /(^|\s)w-/.test(className) ? field.replace('w-full ', 'shrink-0 ') : field;
+  return <select className={`${base} ${className}`} {...props} />;
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
