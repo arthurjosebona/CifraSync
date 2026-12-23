@@ -66,11 +66,21 @@ export const StageSettings = z.object({
 });
 export type StageSettings = z.infer<typeof StageSettings>;
 
+/** Arquivo de sons (SoundFont) que a conta usa. O arquivo em si fica só em cada aparelho. */
+export const SoundFontRef = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(200),
+  size: z.number().int().nonnegative(),
+});
+export type SoundFontRef = z.infer<typeof SoundFontRef>;
+
 export const AppSettings = z.object({
   theme: z.enum(['light', 'dark', 'system']).default('system'),
   stage: StageSettings.default(StageSettings.parse({})),
   /** Posição preferida por acorde, padrão da conta (cada música pode sobrescrever). */
   chordPrefs: ChordPrefs.default({}),
+  // lista estragada vira vazia, em vez de derrubar as outras configurações
+  soundfonts: z.array(SoundFontRef).default([]).catch([]),
 });
 export type AppSettings = z.infer<typeof AppSettings>;
 

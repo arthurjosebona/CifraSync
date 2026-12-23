@@ -1,20 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CifraDB } from './db';
+import { clearAccountData } from './engine';
 import { uuidv7 } from './ids';
 import {
   addSetlistItem,
   deleteSetlist,
   deleteSong,
+  deleteSoundFont,
   duplicateSetlist,
   getCurrentUserId,
   getDeviceId,
   getPlayback,
   getSettingsRows,
   getSong,
+  getSoundFontData,
   listSetlistItems,
   listSetlists,
   listSongs,
+  listSoundFonts,
   moveSetlistItem,
   pendingCount,
   removeSetlistItem,
@@ -22,6 +26,7 @@ import {
   saveSetlist,
   saveSettings,
   saveSong,
+  saveSoundFont,
 } from './repo';
 import { matchesQuery, normalize, songWords } from './search';
 
@@ -205,6 +210,29 @@ describe('consultas reativas (liveQuery)', () => {
       expect(seen).toContain('dark');
       await base.delete();
     }
+  });
+});
+
+describe('arquivos de sons', () => {
+  const font = {
+    id: 'f1',
+    name: 'Pacote.sf2',
+    size: 3,
+    presets: [{ key: '0:0:0', name: 'Piano' }],
+  };
+
+  it('ficam só no aparelho e continuam depois de sair da conta', async () => {
+    await saveSong(db, { title: 'Hino' });
+    await saveSoundFont(db, font, new Uint8Array([1, 2, 3]).buffer);
+    expect(await pendingCount(db)).toBe(1); // só a música vai para a fila
+    await clearAccountData(db);
+    expect(await db.songs.count()).toBe(0);
+    expect(await listSoundFonts(db)).toEqual([font]);
+    expect((await getSoundFontData(db, 'f1'))!.byteLength).toBe(3);
+
+    await deleteSoundFont(db, 'f1');
+    expect(await listSoundFonts(db)).toEqual([]);
+    expect(await getSoundFontData(db, 'f1')).toBeNull();
   });
 });
 

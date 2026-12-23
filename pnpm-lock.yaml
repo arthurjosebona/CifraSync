@@ -383,6 +383,12 @@ importers:
       react-router:
         specifier: ^8.5.2
         version: 8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      spessasynth_core:
+        specifier: 4.4.16
+        version: 4.4.16
+      spessasynth_lib:
+        specifier: 4.4.13
+        version: 4.4.13
       vexflow:
         specifier: ^5.12.0
         version: 5.12.0
@@ -3376,6 +3382,9 @@ packages:
       picomatch:
         optional: true
 
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+
   figures@6.1.0:
     resolution: {integrity: sha512-d+l3qxjSesT4V7v2fh+QnmFnUWv9lSpjarhShNTgBOfA0ttejbQUAlHLitbjkoRiDulW0OPoQPYIGhIC8ohejg==}
     engines: {node: '>=18'}
@@ -4456,9 +4465,19 @@ packages:
     resolution: {integrity: sha512-d8EqvL+k/SOXCreS/SUzg2ciyHqBBLcN/yuRjFsbvVhHTE2pgei7oAhmPM7kWFbkX6OSMQfUq4KbkF3au9lhYQ==}
     engines: {node: '>= 12'}
 
+  spessasynth_core@4.4.16:
+    resolution: {integrity: sha512-2/wq9pcn5ER2/wQxVThX6ARBjL3saMR5SSSD5pGyf5huU/ywbqTRpMWTpNgAtnLtR81OebBQRmInHQZWU2dsSg==}
+
+  spessasynth_lib@4.4.13:
+    resolution: {integrity: sha512-8VYCqSBAsX10dq92P/RtaEgJgHkfpnYjz9M5AI/nWrYUotCEpDFj8rolKzGQ50eNmMOSoeCFs+FjsLNcIay1Tg==}
+
   split2@4.2.0:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
+
+  stb-vorbis@0.0.8:
+    resolution: {integrity: sha512-Ie2aMUt/su9FkfDefNy0Zmbx1U3/UO8MQU0vpdPfrymgGL4DaWXt17aT6KX7ZjrpLHicij4x+e3pTtGQEP3duw==}
+    engines: {node: '>=18'}
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
@@ -7794,6 +7813,8 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.3: {}
+
   figures@6.1.0:
     dependencies:
       is-unicode-supported: 2.1.0
@@ -8854,7 +8875,18 @@ snapshots:
 
   source-map@0.8.0: {}
 
+  spessasynth_core@4.4.16:
+    dependencies:
+      fflate: 0.8.3
+      stb-vorbis: 0.0.8
+
+  spessasynth_lib@4.4.13:
+    dependencies:
+      spessasynth_core: 4.4.16
+
   split2@4.2.0: {}
+
+  stb-vorbis@0.0.8: {}
 
   std-env@4.3.0: {}
 

@@ -22,6 +22,9 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 9. **IA:** o app tem as instruções prontas para copiar, usar com o PDF numa IA e colar a resposta de volta. Ao receber o JSON, aponta o que não entendeu e os compassos cuja soma não fecha.
 10. Dá para importar (.json) e exportar a partitura. O backup inclui as partituras, mas não os áudios.
 11. **No repertório**, a partitura toca dentro do palco: ← e → (e Page Up/Page Down) trocam de música; ↑ e ↓ rolam a partitura e, na ponta, trocam de música. Fora do repertório, ← e → andam pelos compassos.
+12. **Sons de arquivo:** a pessoa adiciona um SoundFont (.sf2 ou .sf3) e escolhe um som dele para cada parte, com busca em português e amostra ao tocar.
+    - O arquivo fica **só no aparelho**. A escolha vai com a música e a conta lembra quais arquivos usa.
+    - Num aparelho sem o arquivo, o app diz qual falta e toca com o som próprio mais parecido.
 
 ## Formato
 
@@ -39,4 +42,5 @@ A referência completa, com exemplos, é o próprio [template para IA](../../../
 - Uma partitura com repetição toca na ordem certa e na duração que o BPM manda.
 - Depois de sincronizar, a partitura entra no compasso 1 junto com o áudio, e isso continua após recarregar.
 - App antigo que edita a música não apaga a partitura.
+- Adicionar o mesmo SoundFont em outro aparelho traz de volta os sons escolhidos, sem escolher de novo.
 - Edição simultânea da partitura em dois aparelhos gera cópia de conflito, sem perda.

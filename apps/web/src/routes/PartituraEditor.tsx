@@ -16,7 +16,6 @@ import {
   pitchToMidi,
   pitchToStep,
   SCORE_CLEFS,
-  SCORE_INSTRUMENTS,
   SCORE_JUMPS,
   stepToPitch,
   stringifyScore,
@@ -26,7 +25,6 @@ import {
   type PitchLetter,
   type Score,
   type ScoreClef,
-  type ScoreInstrument,
   type ScoreIssue,
   type ScoreJump,
   type ScoreMeasure,
@@ -35,6 +33,7 @@ import { saveSong } from '@cifrasync/sync';
 import {
   ArrowLeft,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   ClipboardCopy,
   Copy,
@@ -53,6 +52,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 
 import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
+import { MissingSounds, SoundPicker } from '../components/SoundPicker';
 import { Button, Field, IconButton, Input, Select, Textarea } from '../components/ui';
 import aiTemplate from '../content/partitura-template-ia.md?raw';
 import { db, useSong } from '../lib/data';
@@ -75,6 +75,8 @@ import {
   type EditResult,
 } from '../lib/score-edit';
 import { ScorePlayer } from '../lib/score-player';
+import { soundName } from '../lib/sound-catalog';
+import { soundSource, useScoreSounds } from '../lib/soundfont';
 import { platform } from '../platform';
 
 /** Símbolos da fonte musical (Bravura/SMuFL), a mesma do desenho da partitura. */
@@ -100,14 +102,6 @@ const CLEF_NAME: Record<ScoreClef, string> = {
   bass: 'Fá',
   alto: 'Dó (3ª linha)',
   tenor: 'Dó (4ª linha)',
-};
-const INSTRUMENT_NAME: Record<ScoreInstrument, string> = {
-  piano: 'Piano',
-  organ: 'Órgão',
-  strings: 'Cordas',
-  flute: 'Flauta',
-  guitar: 'Violão',
-  bass: 'Baixo',
 };
 const BEAT_NAME: Record<BeatUnit, string> = {
   '2': 'Mínima',
@@ -275,6 +269,8 @@ export default function PartituraEditor() {
   const [jsonIssues, setJsonIssues] = useState<ScoreIssue[]>([]);
   const [playing, setPlaying] = useState(false);
   const [player] = useState(() => new ScorePlayer());
+  /** Parte cujo som está sendo escolhido. */
+  const [soundOf, setSoundOf] = useState<string | null>(null);
   const sheet = useRef<ScoreSheetApi>(null);
   const leaving = useRef(false);
 
@@ -296,7 +292,7 @@ export default function PartituraEditor() {
   const score = history?.now;
 
   useEffect(() => {
-    player.listen((s) => setPlaying(s.playing));
+    player.listen((s) => setPlaying(s.playing), setMessage);
     return () => player.dispose();
   }, [player]);
 
@@ -352,7 +348,8 @@ export default function PartituraEditor() {
   };
 
   const selected = score ? getElements(score, caret)[caret.index] : undefined;
-  const instrument = score?.parts.find((p) => p.id === caret.part)?.instrument ?? 'piano';
+  const { fonts, missing } = useScoreSounds(player, score?.parts);
+  const picking = score?.parts.find((p) => p.id === soundOf);
   const keyNow = contexts[caret.measure]?.key ?? 'C';
 
   const apply = (r: EditResult, sound = false) => {
@@ -361,7 +358,13 @@ export default function PartituraEditor() {
     commit(r.score);
     setCaret(r.caret);
     const e = sound ? getElements(r.score, r.caret)[r.caret.index] : undefined;
-    if (e?.pitches.length) void player.preview(e.pitches.map(pitchToMidi), instrument);
+    if (!e?.pitches.length) return;
+    const p = r.score.parts.find((x) => x.id === r.caret.part);
+    void player.preview(
+      e.pitches.map(pitchToMidi),
+      p?.instrument ?? 'piano',
+      p?.sound && soundSource(p.sound, fonts),
+    );
   };
 
   /** Última nota antes do cursor, para escolher a oitava mais próxima. */
@@ -1017,6 +1020,21 @@ export default function PartituraEditor() {
                       />
                     </Field>
                   </div>
+                  {picking && (
+                    <SoundPicker
+                      part={picking}
+                      player={player}
+                      onChange={({ instrument, sound }) =>
+                        commit({
+                          ...score,
+                          parts: score.parts.map((q) =>
+                            q.id === picking.id ? { ...q, instrument, sound } : q,
+                          ),
+                        })
+                      }
+                      onClose={() => setSoundOf(null)}
+                    />
+                  )}
                   {score.parts.map((p) => {
                     const change = (x: Partial<typeof p>) =>
                       commit({
@@ -1046,18 +1064,14 @@ export default function PartituraEditor() {
                           </Select>
                         </Field>
                         <Field label="Som">
-                          <Select
-                            value={p.instrument}
-                            onChange={(e) =>
-                              change({ instrument: e.target.value as ScoreInstrument })
-                            }
+                          <Button
+                            className="max-w-48"
+                            aria-label={`Som de ${p.name}: ${soundName(p)}`}
+                            onClick={() => setSoundOf(p.id)}
                           >
-                            {SCORE_INSTRUMENTS.map((c) => (
-                              <option key={c} value={c}>
-                                {INSTRUMENT_NAME[c]}
-                              </option>
-                            ))}
-                          </Select>
+                            <span className="truncate">{soundName(p)}</span>
+                            <ChevronRight className="size-4 shrink-0" aria-hidden />
+                          </Button>
                         </Field>
                         <IconButton
                           label={`Remover ${p.name}`}
@@ -1073,6 +1087,7 @@ export default function PartituraEditor() {
                       </div>
                     );
                   })}
+                  <MissingSounds missing={missing} />
                   <div>
                     <Button
                       onClick={() =>

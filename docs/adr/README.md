@@ -30,3 +30,4 @@ Modelo:
 | [0007](0007-versionamento-git-flow.md) | Git flow desde o início e commit-and-tag-version | Aceita |
 | [0008](0008-decisoes-em-aberto-da-spec.md) | Decisões dos pontos em aberto da SPEC do MVP | Aceita |
 | [0009](0009-partitura-json-e-vexflow.md) | Partitura em JSON próprio, desenhada com VexFlow | Proposta |
+| [0010](0010-sons-de-soundfont.md) | Sons de arquivos SoundFont, guardados só no aparelho | Proposta |

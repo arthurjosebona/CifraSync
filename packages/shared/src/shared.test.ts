@@ -33,6 +33,12 @@ describe('configurações', () => {
     expect(MAX_FONT_SIZE).toBe(34);
   });
 
+  it('lista de arquivos de sons estragada não derruba o resto', () => {
+    expect(parseAppSettings({}).soundfonts).toEqual([]);
+    const s = parseAppSettings({ theme: 'dark', soundfonts: [{ id: 1 }] });
+    expect(s).toMatchObject({ theme: 'dark', soundfonts: [] });
+  });
+
   it('dados inválidos voltam ao padrão', () => {
     expect(parseAppSettings({ stage: { fontSize: 'grande' } })).toEqual(AppSettings.parse({}));
     expect(parseAppSettings(null).stage).toEqual(StageSettings.parse({}));

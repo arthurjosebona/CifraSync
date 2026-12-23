@@ -28,3 +28,4 @@ Registro dos pedidos feitos à IA, em ordem, para manter a rastreabilidade de co
 | [0013](0013-partituras.md) | 2026-12-22 | SPEC → implementação | 03-partituras | Partituras tocáveis, playback sincronizado, editor e template para IA |
 | [0014](0014-importacao-em-massa.md) | 2026-12-22 | SPEC → implementação | 04-importacao-em-massa | Importação de várias músicas e repertórios de uma vez |
 | [0015](0015-partitura-no-repertorio.md) | 2026-12-22 | SPEC → implementação | 03-partituras | Música é cifra ou partitura; setas trocam de música no repertório |
+| [0016](0016-sons-soundfont.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Sons de arquivos SoundFont, com o arquivo só no aparelho |

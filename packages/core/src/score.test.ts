@@ -196,6 +196,30 @@ describe('sincronia com o playback', () => {
   });
 });
 
+describe('som de arquivo', () => {
+  const sound = { file: 'abc', fileName: 'Pacote.sf2', preset: '0:0:21', name: 'Acordeon' };
+  const withSound = (s: unknown) => ({
+    parts: [{ id: 'melodia', instrument: 'organ', sound: s }],
+    measures: [{ notes: 'C4/1' }],
+  });
+
+  it('vai e volta no JSON e sobrevive à transposição', () => {
+    const { score, issues } = parseScore(withSound(sound));
+    expect(issues).toEqual([]);
+    expect(score!.parts[0]).toMatchObject({ instrument: 'organ', sound });
+    const again = parseScore(stringifyScore(transposeScore(score!, 2))).score!;
+    expect(again.parts[0]!.sound).toEqual(sound);
+  });
+
+  it('referência inválida é ignorada e fica o som do app', () => {
+    for (const bad of [null, 'x', {}, { ...sound, preset: '21' }, { ...sound, file: '' }]) {
+      const part = parseScore(withSound(bad)).score!.parts[0]!;
+      expect(part.instrument).toBe('organ');
+      expect(part).not.toHaveProperty('sound');
+    }
+  });
+});
+
 describe('transposição', () => {
   it('mantém o desenho e usa a grafia do novo tom', () => {
     const score = withMeasures([{ ...mel('G4/4 B4/4 D5/4 F#5/4'), chords: 'G@1 D/F#@3' }], {

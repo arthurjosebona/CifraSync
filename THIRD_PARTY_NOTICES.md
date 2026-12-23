@@ -2,6 +2,10 @@
 
 O CifraSync inclui dados e código dos projetos abaixo.
 
+## spessasynth_lib e spessasynth_core
+
+Leitura e reprodução de arquivos SoundFont, de https://github.com/spessasus/spessasynth_lib e https://github.com/spessasus/spessasynth_core. Copyright Spessasus, licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.
+
 ## @tombatossals/chords-db
 
 Posições de acordes de violão/guitarra e ukulele em `packages/core/src/data/`, geradas por `packages/core/scripts/build-chord-data.mjs` a partir de https://github.com/tombatossals/chords-db.
