@@ -14,3 +14,5 @@ Implementa o [PLAN](PLAN.md). Branch: `feature/partituras`.
 - [ ] **P10** 👤 — Converter um PDF real com o template e conferir de ouvido.
 - [ ] **P11** 👤 — Testar som e sincronia no Android e no desktop, com fone Bluetooth também.
 - [x] **P12** — Música é cifra ou partitura; partitura dentro do palco no repertório ([prompt 0015](../../prompts/0015-partitura-no-repertorio.md)).
+- [x] **P13** — Sons de arquivos SoundFont ([prompt 0019](../../prompts/0019-sons-soundfont.md), [ADR 0010](../../adr/0010-sons-de-soundfont.md)).
+- [ ] **P14** 👤 — Testar com um SoundFont real, de ouvido, no navegador, no Android e no desktop.

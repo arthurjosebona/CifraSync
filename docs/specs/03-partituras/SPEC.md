@@ -36,6 +36,9 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
     - **Afinação do instrumento:** segurando algumas notas, o app guarda o desvio de cada uma e desconta na gravação, mesmo acima de um quarto de tom. Se o nome sair errado, dá para corrigir.
     - O som é analisado no próprio aparelho: não é gravado nem enviado. A afinação fica só no aparelho.
     - No app para Linux, a escuta depende do suporte do WebKitGTK e pode não estar disponível; nesse caso o app avisa.
+16. **Sons de arquivo:** a pessoa adiciona um SoundFont (.sf2 ou .sf3) e escolhe um som dele para cada parte, com busca em português e amostra ao tocar.
+    - O arquivo fica **só no aparelho**. A escolha vai com a música e a conta lembra quais arquivos usa.
+    - Num aparelho sem o arquivo, o app diz qual falta e toca com o som próprio mais parecido.
 
 ### Atalhos do editor
 
@@ -65,4 +68,5 @@ A referência completa, com exemplos, é o próprio [template para IA](../../../
 - Uma partitura com repetição toca na ordem certa e na duração que o BPM manda.
 - Depois de sincronizar, a partitura entra no compasso 1 junto com o áudio, e isso continua após recarregar.
 - App antigo que edita a música não apaga a partitura.
+- Adicionar o mesmo SoundFont em outro aparelho traz de volta os sons escolhidos, sem escolher de novo.
 - Edição simultânea da partitura em dois aparelhos gera cópia de conflito, sem perda.

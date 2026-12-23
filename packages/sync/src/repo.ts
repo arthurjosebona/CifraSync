@@ -17,7 +17,7 @@ import type {
 import Dexie from 'dexie';
 import { generateKeyBetween } from 'fractional-indexing';
 
-import type { CifraDB, LocalSong, Mutation, Playback, SyncedTable } from './db';
+import type { CifraDB, LocalSong, Mutation, Playback, SoundFont, SyncedTable } from './db';
 import { uuidv7 } from './ids';
 import { matchesQuery, songWords, tokens } from './search';
 
@@ -216,6 +216,37 @@ export async function savePlayback(db: CifraDB, playback: Playback): Promise<voi
 
 export async function deletePlayback(db: CifraDB, songId: string): Promise<void> {
   await db.playbacks.delete(songId);
+}
+
+// ---------------------------------------------------------------------------
+// Arquivos de sons (só neste aparelho)
+// ---------------------------------------------------------------------------
+
+export async function listSoundFonts(db: CifraDB): Promise<SoundFont[]> {
+  const rows = await db.soundfonts.toArray();
+  return rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+}
+
+export async function getSoundFontData(db: CifraDB, id: string): Promise<ArrayBuffer | null> {
+  return (await db.soundfontData.get(id))?.data ?? null;
+}
+
+export async function saveSoundFont(
+  db: CifraDB,
+  font: SoundFont,
+  data: ArrayBuffer,
+): Promise<void> {
+  await db.transaction('rw', db.soundfonts, db.soundfontData, async () => {
+    await db.soundfontData.put({ id: font.id, data });
+    await db.soundfonts.put(font);
+  });
+}
+
+export async function deleteSoundFont(db: CifraDB, id: string): Promise<void> {
+  await db.transaction('rw', db.soundfonts, db.soundfontData, async () => {
+    await db.soundfonts.delete(id);
+    await db.soundfontData.delete(id);
+  });
 }
 
 // ---------------------------------------------------------------------------

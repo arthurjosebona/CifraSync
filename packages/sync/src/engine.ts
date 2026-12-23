@@ -89,11 +89,15 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
   );
 }
 
-/** Ao sair da conta, os dados deste aparelho são apagados (continuam no servidor). */
+/**
+ * Ao sair da conta, os dados deste aparelho são apagados (continuam no servidor). Os arquivos de
+ * sons ficam: não são dados da conta e não há de onde baixá-los de novo.
+ */
 export async function clearAccountData(db: CifraDB): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     const deviceId = await metaGet<string>(db, 'deviceId');
-    for (const t of db.tables) await t.clear();
+    for (const t of db.tables)
+      if (t !== db.table('soundfonts') && t !== db.table('soundfontData')) await t.clear();
     if (deviceId) await db.meta.put({ key: 'deviceId', value: deviceId });
   });
 }

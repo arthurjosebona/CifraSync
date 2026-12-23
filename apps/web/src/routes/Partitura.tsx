@@ -34,12 +34,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
+import { MissingSounds, SoundPicker } from '../components/SoundPicker';
 import { Button, IconButton, Select } from '../components/ui';
 import { db, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
 import { keyLabel } from '../lib/music';
 import { ScorePlayer } from '../lib/score-player';
 import { MAX_BPM, MIN_BPM, practiceBpm, savePracticeBpm, useScorePrefs } from '../lib/score-prefs';
+import { soundName } from '../lib/sound-catalog';
+import { useScoreSounds } from '../lib/soundfont';
 import { platform } from '../platform';
 
 const AUDIO_TYPES: Record<string, string> = {
@@ -144,6 +147,8 @@ export function ScoreScreen({
   const [playing, setPlaying] = useState({ playing: false, counting: false });
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<'mix' | 'playback' | null>(null);
+  /** Parte cujo som está sendo escolhido. */
+  const [soundOf, setSoundOf] = useState<string | null>(null);
   const [rate, setRate] = useState(1);
   const [bpmNow, setBpmNow] = useState<number | null>(null);
   const [semitonesNow, setSemitones] = useState<number | null>(initialSemitones);
@@ -208,6 +213,7 @@ export function ScoreScreen({
     player.listen(setPlaying, setError);
     return () => player.dispose();
   }, [player]);
+  const { missing } = useScoreSounds(player, written?.parts);
   const bytes = audio?.data;
   const audioType = audio?.type;
   useEffect(() => {
@@ -415,6 +421,7 @@ export function ScoreScreen({
       </div>
     );
 
+  const picking = isMine ? written.parts.find((p) => p.id === soundOf) : undefined;
   const visible = score.parts.filter((p) => !hidden[p.id]).map((p) => p.id);
   const soundingKey = parseKey(score.key);
   const bars = timeline.bars.length;
@@ -516,6 +523,30 @@ export function ScoreScreen({
         </p>
       )}
 
+      {missing.length > 0 && !queue && !sync && panel !== 'mix' && !playing.playing && (
+        <div className="shrink-0 border-t border-border bg-surface px-4 py-2">
+          <div className="mx-auto max-w-2xl">
+            <MissingSounds missing={missing} />
+          </div>
+        </div>
+      )}
+
+      {picking && (
+        <SoundPicker
+          part={picking}
+          player={player}
+          onChange={({ instrument, sound }) => {
+            const parts = written.parts.map((p) => {
+              if (p.id !== picking.id) return p;
+              const { sound: _s, ...rest } = p;
+              return { ...rest, instrument, ...(sound ? { sound } : {}) };
+            });
+            void saveSong(db, { id: song.id, score: stringifyScore({ ...written, parts }) });
+          }}
+          onClose={() => setSoundOf(null)}
+        />
+      )}
+
       {panel && (
         <section
           aria-label={panel === 'mix' ? 'Ajustes' : 'Playback'}
@@ -568,6 +599,26 @@ export function ScoreScreen({
                   />
                   Contar um compasso antes de começar
                 </label>
+                {score.parts.map((p) => (
+                  <div key={p.id} className="flex min-h-11 items-center gap-3 text-sm">
+                    <span className="w-28 shrink-0 truncate text-muted">
+                      {score.parts.length > 1 ? `Som: ${p.name}` : 'Som'}
+                    </span>
+                    {isMine ? (
+                      <Button
+                        className="min-w-0"
+                        aria-label={`Som de ${p.name}: ${soundName(p)}`}
+                        onClick={() => setSoundOf(p.id)}
+                      >
+                        <span className="truncate">{soundName(p)}</span>
+                        <ChevronRight className="size-4 shrink-0" aria-hidden />
+                      </Button>
+                    ) : (
+                      <span className="truncate">{soundName(p)}</span>
+                    )}
+                  </div>
+                ))}
+                <MissingSounds missing={missing} />
                 {score.parts.length > 1 &&
                   score.parts.map((p) => (
                     <div key={p.id} className="flex min-h-11 items-center gap-4 text-sm">
