@@ -31,6 +31,29 @@ export interface Playback {
   sync?: { bar: number; time: number }[];
 }
 
+export interface SoundFontPreset {
+  /** "banco:sub-banco:programa" */
+  key: string;
+  name: string;
+}
+
+/**
+ * Arquivo de sons (SoundFont) deste aparelho. Os bytes ficam em outra tabela, para as listas da
+ * tela não carregarem dezenas de MB.
+ */
+export interface SoundFont {
+  /** Impressão digital do conteúdo: o mesmo arquivo tem o mesmo id em qualquer aparelho. */
+  id: string;
+  name: string;
+  size: number;
+  presets: SoundFontPreset[];
+}
+
+export interface SoundFontData {
+  id: string;
+  data: ArrayBuffer;
+}
+
 export type SyncedTable =
   | 'songs'
   | 'setlists'
@@ -72,6 +95,8 @@ export class CifraDB extends Dexie {
   userSettings!: EntityTable<UserSettings, 'id'>;
   profiles!: EntityTable<Profile, 'id'>;
   playbacks!: EntityTable<Playback, 'songId'>;
+  soundfonts!: EntityTable<SoundFont, 'id'>;
+  soundfontData!: EntityTable<SoundFontData, 'id'>;
   outbox!: EntityTable<Mutation, 'localSeq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -90,6 +115,7 @@ export class CifraDB extends Dexie {
       meta: 'key',
     });
     this.version(2).stores({ playbacks: 'songId' });
+    this.version(3).stores({ soundfonts: 'id', soundfontData: 'id' });
   }
 }
 

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import type { NoteEvent } from '../../lib/pitch';
 import { getElements, type Caret } from '../../lib/score-edit';
-import type { ScorePlayer } from '../../lib/score-player';
+import type { ScorePlayer, SoundSource } from '../../lib/score-player';
 import { MAX_BPM, MIN_BPM } from '../../lib/score-prefs';
 import { recordingScore, transcribe, type RecordedNote } from '../../lib/score-record';
 import { Button, Field, IconButton, Select } from '../ui';
@@ -71,6 +71,7 @@ export function RecordPanel({
   player,
   counting,
   sheet,
+  sound,
   onLive,
   onDone,
 }: {
@@ -80,6 +81,8 @@ export function RecordPanel({
   player: ScorePlayer;
   counting: boolean;
   sheet: RefObject<ScoreSheetApi | null>;
+  /** Som de arquivo da parte que está sendo gravada. */
+  sound?: SoundSource | undefined;
   /** Partitura provisória durante a gravação; `null` quando termina. */
   onLive: (score: Score | null) => void;
   onDone: (score: Score, caret: Caret, message: string) => void;
@@ -112,7 +115,7 @@ export function RecordPanel({
   const press = (id: string, midi: number, timeStamp: number) => {
     if (sounding.current.has(id)) return;
     session.current?.open.set(id, { midi, start: player.getTick(ago(timeStamp)) });
-    sounding.current.set(id, { midi, stop: player.hold(midi, instrument) });
+    sounding.current.set(id, { midi, stop: player.hold(midi, instrument, sound) });
     showHeld();
   };
   const release = (id: string, timeStamp: number) => {

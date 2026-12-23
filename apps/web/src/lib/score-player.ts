@@ -1,5 +1,6 @@
 /**
- * Toca a partitura (sintetizador próprio, sem samples, funciona offline) e o playback juntos.
+ * Toca a partitura e o playback juntos. As notas saem do sintetizador próprio (leve, sempre
+ * disponível) ou de um arquivo SoundFont do usuário (sampler.ts), parte por parte.
  *
  * Um relógio só: a posição é medida em segundos de "mídia". Sem playback, são os segundos da
  * partitura no BPM. Com playback, são os segundos do áudio, e o relógio é corrigido aos poucos
@@ -14,6 +15,14 @@ import {
   type Timeline,
   type TimeMap,
 } from '@cifrasync/core';
+
+import type { Sampler } from './sampler';
+
+/** Som de um arquivo SoundFont, carregado só quando for tocar. */
+export interface SoundSource {
+  key: string;
+  load: () => Promise<ArrayBuffer>;
+}
 
 interface Voice {
   gain: GainNode;
@@ -69,6 +78,8 @@ export interface PlayerState {
   counting: boolean;
 }
 
+/** Arquivo lento ou travado não pode segurar o play: passa disso, toca com o som do app. */
+const SOUND_TIMEOUT_MS = 6000;
 const TICK_MS = 25;
 const LOOKAHEAD = 0.15;
 /** Com a aba oculta, o navegador só acorda o timer uma vez por segundo. */
@@ -85,6 +96,15 @@ export class ScorePlayer {
   private waves = new Map<ScoreInstrument, PeriodicWave>();
   private partGains = new Map<string, GainNode>();
   private voices = new Set<Voice>();
+
+  private sounds = new Map<string, SoundSource>();
+  private sampler: Sampler | null = null;
+  /** Fila: um carregamento de som por vez. */
+  private preparing: Promise<void> = Promise.resolve();
+  private previewId = 0;
+  /** Muda a cada parada, para cancelar um play que ainda está carregando os sons. */
+  private startId = 0;
+  private starting = false;
 
   private timeline: Timeline | null = null;
   private map: TimeMap = { ticks: [0, 1], times: [0, 1] };
@@ -129,6 +149,14 @@ export class ScorePlayer {
       );
   }
 
+  /** Sons de arquivo por parte; as outras usam o instrumento do app. */
+  setSounds(sounds: Map<string, SoundSource>) {
+    this.sounds = sounds;
+    // adianta a leitura do arquivo, para o play sair na hora
+    for (const s of sounds.values()) s.load().catch(() => undefined);
+    if (this.playing) void this.prepareSounds();
+  }
+
   setPlayback(data: Blob | null) {
     this.pause();
     this.audio?.removeAttribute('src');
@@ -161,6 +189,7 @@ export class ScorePlayer {
     this.clickGain.gain.setTargetAtTime(v.click, now, 0.02);
     this.audioGain.gain.setTargetAtTime(v.audio, now, 0.02);
     for (const [id, g] of this.partGains) g.gain.setTargetAtTime(v.parts[id] ?? 1, now, 0.02);
+    this.applySamplerVolumes();
   }
 
   /** Compassos de contagem antes de começar (0 = sem contagem). */
@@ -226,11 +255,21 @@ export class ScorePlayer {
   }
 
   async play() {
-    if (this.playing || !this.timeline) return;
+    if (this.playing || this.starting || !this.timeline) return;
     const ctx = this.ensureContext();
-    // dentro do toque do usuário: Safari e Android só liberam o som assim
-    await ctx.resume();
-    if (this.playing) return;
+    const id = ++this.startId;
+    this.starting = true;
+    try {
+      // dentro do toque do usuário: Safari e Android só liberam o som assim
+      await ctx.resume();
+      await Promise.race([
+        this.prepareSounds(),
+        new Promise((resolve) => setTimeout(resolve, SOUND_TIMEOUT_MS)),
+      ]);
+    } finally {
+      this.starting = false;
+    }
+    if (this.playing || id !== this.startId || !this.timeline) return;
     if (this.position >= this.endPosition() - 0.05) this.position = this.startPosition();
     this.playing = true;
     this.startAt = this.position;
@@ -249,6 +288,7 @@ export class ScorePlayer {
   }
 
   pause() {
+    this.startId++;
     if (!this.playing) return;
     this.position = Math.max(this.startAt, this.getMediaTime());
     this.halt();
@@ -256,6 +296,7 @@ export class ScorePlayer {
 
   /** Volta ao começo. */
   stop() {
+    this.startId++;
     if (this.playing) this.halt();
     this.position = this.startPosition();
   }
@@ -281,9 +322,15 @@ export class ScorePlayer {
   }
 
   /** Nota que soa enquanto a tecla está apertada. Devolve a função que a solta. */
-  hold(midi: number, instrument: ScoreInstrument): () => void {
+  hold(midi: number, instrument: ScoreInstrument, sound?: SoundSource): () => void {
     const ctx = this.ensureContext();
     void ctx.resume();
+    if (sound) {
+      const release = this.sampler?.hold(sound.key, midi);
+      if (release) return release;
+      // a tecla não espera: esta nota sai com o som do app e as próximas com o do arquivo
+      void this.preparePreview(sound);
+    }
     const t = TIMBRES[instrument];
     const now = ctx.currentTime;
     const gain = ctx.createGain();
@@ -307,17 +354,30 @@ export class ScorePlayer {
     };
   }
 
-  /** Som curto de uma nota (editor). */
-  async preview(midis: number[], instrument: ScoreInstrument) {
+  /** Amostra curta: notas juntas (editor) ou uma após a outra, a cada `step` segundos. */
+  async preview(midis: number[], instrument: ScoreInstrument, sound?: SoundSource, step = 0) {
+    const id = ++this.previewId;
     const ctx = this.ensureContext();
     await ctx.resume();
-    for (const m of midis) this.note(m, instrument, ctx.currentTime + 0.01, 0.35, this.master);
+    const sampler = sound ? await this.preparePreview(sound) : null;
+    // enquanto carregava, a pessoa já pediu outra amostra (ou saiu da tela)
+    if (id !== this.previewId || this.ctx !== ctx) return;
+    const from = ctx.currentTime + 0.01;
+    midis.forEach((m, i) => {
+      const start = from + i * step;
+      const seconds = step ? step * 1.5 : 0.35;
+      if (sampler) sampler.preview(m, start, start + seconds);
+      else this.note(m, instrument, start, seconds, this.master);
+    });
   }
 
   dispose() {
     this.setPlayback(null);
     this.onState = () => undefined;
     this.onError = () => undefined;
+    this.previewId++;
+    this.sampler?.destroy();
+    this.sampler = null;
     void this.ctx?.close();
     this.ctx = null;
     this.partGains.clear();
@@ -325,6 +385,54 @@ export class ScorePlayer {
   }
 
   // ------------------------------------------------------------ interno
+
+  /** Roda um passo de carregamento depois dos anteriores; false se não deu certo. */
+  private withSampler(work: (s: Sampler) => Promise<void>): Promise<boolean> {
+    const ctx = this.ctx;
+    const run = this.preparing.then(async () => {
+      if (!ctx || this.ctx !== ctx) return false;
+      try {
+        if (!this.sampler) {
+          const { Sampler } = await import('./sampler');
+          const created = await Sampler.create(ctx, this.master);
+          if (this.ctx !== ctx) return false;
+          this.sampler = created;
+        }
+        await work(this.sampler);
+        return this.ctx === ctx;
+      } catch {
+        if (this.ctx === ctx)
+          this.onError('Não foi possível usar o som do arquivo. Tocando com o som do app.');
+        return false;
+      }
+    });
+    this.preparing = run.then(() => undefined);
+    return run;
+  }
+
+  private async prepareSounds() {
+    const ready = () =>
+      [...this.sounds].every(([part, s]) => this.sampler?.has(part, s.key) ?? false);
+    if (ready()) return;
+    await this.withSampler(async (sampler) => {
+      if (ready()) return;
+      const parts = await Promise.all(
+        [...this.sounds].map(async ([part, s]) => ({ part, key: s.key, data: await s.load() })),
+      );
+      await sampler.setParts(parts);
+      this.applySamplerVolumes();
+    });
+  }
+
+  private async preparePreview(sound: SoundSource): Promise<Sampler | null> {
+    const ok = await this.withSampler(async (s) => s.loadPreview(sound.key, await sound.load()));
+    return ok ? this.sampler : null;
+  }
+
+  private applySamplerVolumes() {
+    for (const part of this.sounds.keys())
+      this.sampler?.setVolume(part, this.volumes.parts[part] ?? 1);
+  }
 
   private halt() {
     this.playing = false;
@@ -397,6 +505,11 @@ export class ScorePlayer {
       const when = this.ctxTimeOf(at);
       if (when < ctx.currentTime - 0.08) continue;
       const seconds = (tickToTime(this.map, n.start + n.duration) - at) / this.rate;
+      if (this.sampler?.has(n.part, this.sounds.get(n.part)?.key)) {
+        const start = Math.max(when, ctx.currentTime);
+        this.sampler.note(n.part, n.midi, start, start + Math.max(0.05, seconds - 0.02));
+        continue;
+      }
       this.note(
         n.midi,
         this.instruments.get(n.part) ?? 'piano',
@@ -405,6 +518,7 @@ export class ScorePlayer {
         this.partGain(n.part),
       );
     }
+    this.sampler?.release(this.ctxTimeOf(horizon));
     for (; this.nextClick < timeline.clicks.length; this.nextClick++) {
       const c = timeline.clicks[this.nextClick]!;
       const at = tickToTime(this.map, c.tick);
@@ -541,6 +655,7 @@ export class ScorePlayer {
   }
 
   private silence() {
+    this.sampler?.silence();
     const now = this.ctx?.currentTime ?? 0;
     for (const v of this.voices) {
       v.gain.gain.cancelScheduledValues(now);

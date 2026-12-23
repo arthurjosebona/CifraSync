@@ -14,6 +14,7 @@ import { AccountSection } from '../components/AccountSection';
 import { BackupSection } from '../components/BackupSection';
 import { Page } from '../components/Page';
 import { SongView } from '../components/SongView';
+import { SoundsSection } from '../components/SoundsSection';
 import { Button, Field, Select } from '../components/ui';
 import { useSettings } from '../lib/data';
 import { replaceSettings, updateSettings } from '../lib/settings';
@@ -419,6 +420,7 @@ export default function Configuracoes() {
           </Button>
         </div>
 
+        <SoundsSection />
         <BackupSection />
         <AboutSection />
       </div>

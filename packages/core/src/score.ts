@@ -32,11 +32,26 @@ export type ScoreJump = (typeof SCORE_JUMPS)[number];
 export const BEAT_UNITS = ['2', '2.', '4', '4.', '8'] as const;
 export type BeatUnit = (typeof BEAT_UNITS)[number];
 
+/**
+ * Som de um arquivo SoundFont. O arquivo fica só no aparelho; aqui vai o suficiente para achá-lo
+ * de novo (ou pedir por ele) em outro aparelho.
+ */
+export interface ScoreSound {
+  /** Impressão digital do arquivo. */
+  file: string;
+  fileName: string;
+  /** "banco:sub-banco:programa" dentro do arquivo. */
+  preset: string;
+  name: string;
+}
+
 export interface ScorePart {
   id: string;
   name: string;
   clef: ScoreClef;
+  /** Som do próprio app; também é a reserva quando o arquivo de `sound` não está no aparelho. */
   instrument: ScoreInstrument;
+  sound?: ScoreSound;
 }
 
 export interface ScoreMeasure {
@@ -372,6 +387,20 @@ function extractJson(text: string): string {
   return from >= 0 && to > from ? text.slice(from, to + 1) : text;
 }
 
+function parseSound(v: unknown): ScoreSound | null {
+  if (!isObj(v)) return null;
+  const text = (x: unknown) => str(x).slice(0, 200);
+  const file = text(v.file);
+  const preset = text(v.preset);
+  if (!file || !/^\d+:\d+:\d+$/.test(preset)) return null;
+  return {
+    file,
+    fileName: text(v.fileName) || 'arquivo de sons',
+    preset,
+    name: text(v.name) || preset,
+  };
+}
+
 export interface ParsedScore {
   /** null só quando não dá para aproveitar nada. */
   score: Score | null;
@@ -426,11 +455,13 @@ export function parseScore(input: unknown): ParsedScore {
     const instrument = SCORE_INSTRUMENTS.find((c) => c === p.instrument);
     if (p.instrument !== undefined && !instrument)
       add('warning', `Instrumento "${str(p.instrument)}" não existe: a parte vai soar como piano.`);
+    const sound = parseSound(p.sound);
     parts.push({
       id,
       name: str(p.name) || id,
       clef: clef ?? 'treble',
       instrument: instrument ?? 'piano',
+      ...(sound ? { sound } : {}),
     });
   }
   if (!parts.length)
