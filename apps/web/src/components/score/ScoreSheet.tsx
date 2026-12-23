@@ -21,6 +21,9 @@ export interface SheetPick {
   measure: number;
   part: string;
   note: NoteRef | null;
+  shift: boolean;
+  /** Ctrl no Windows e Linux, ⌘ no Mac. */
+  ctrl: boolean;
 }
 
 interface Props {
@@ -29,6 +32,8 @@ interface Props {
   /** Partes visíveis (padrão: todas). */
   parts?: string[];
   selected?: { measure: number; note: NoteRef | null } | null;
+  /** Notas de uma seleção múltipla. */
+  multi?: NoteRef[] | undefined;
   onPick?: (pick: SheetPick) => void;
   ref?: Ref<ScoreSheetApi>;
 }
@@ -39,7 +44,7 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return p;
 }
 
-export function ScoreSheet({ score, zoom = 1, parts, selected, onPick, ref }: Props) {
+export function ScoreSheet({ score, zoom = 1, parts, selected, multi, onPick, ref }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
@@ -114,6 +119,19 @@ export function ScoreSheet({ score, zoom = 1, parts, selected, onPick, ref }: Pr
     return () => el?.classList.remove('score-selected');
   }, [selected, score, width, zoom, partsKey, fonts]);
 
+  useLayoutEffect(() => {
+    if (!multi?.length) return;
+    const key = (n: NoteRef) => `${n.part}|${n.voice}|${n.measure}|${n.index}`;
+    const chosen = new Set(multi.map(key));
+    const els = (layout.current?.notes ?? []).flatMap((n) =>
+      n.el && chosen.has(key(n)) ? [n.el] : [],
+    );
+    for (const el of els) el.classList.add('score-multi');
+    return () => {
+      for (const el of els) el.classList.remove('score-multi');
+    };
+  }, [multi, score, width, zoom, partsKey, fonts]);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -186,6 +204,8 @@ export function ScoreSheet({ score, zoom = 1, parts, selected, onPick, ref }: Pr
       measure,
       part,
       note: near ? { measure, part, voice: near.voice, index: near.index } : null,
+      shift: e.shiftKey,
+      ctrl: e.ctrlKey || e.metaKey,
     });
   };
 

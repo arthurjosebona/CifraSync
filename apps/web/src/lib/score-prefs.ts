@@ -35,6 +35,34 @@ function read(): ScorePrefs {
   }
 }
 
+const PRACTICE_KEY = 'cifrasync:treino';
+export const MIN_BPM = 20;
+export const MAX_BPM = 400;
+
+function readPractice(): Record<string, unknown> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(PRACTICE_KEY) ?? '{}');
+    return saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** BPM em que o treino desta música parou; na primeira vez, 70% do BPM dela. */
+export function practiceBpm(songId: string, target: number): number {
+  const saved = readPractice()[songId];
+  if (typeof saved === 'number' && saved >= MIN_BPM && saved <= MAX_BPM) return saved;
+  return Math.max(MIN_BPM, Math.round((target * 0.7) / 5) * 5);
+}
+
+export function savePracticeBpm(songId: string, bpm: number) {
+  try {
+    localStorage.setItem(PRACTICE_KEY, JSON.stringify({ ...readPractice(), [songId]: bpm }));
+  } catch {
+    // sem armazenamento: vale só enquanto a tela estiver aberta
+  }
+}
+
 export function useScorePrefs() {
   const [prefs, setPrefs] = useState(read);
   const update = useCallback((patch: Partial<ScorePrefs>) => {

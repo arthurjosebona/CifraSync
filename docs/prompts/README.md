@@ -28,3 +28,6 @@ Registro dos pedidos feitos à IA, em ordem, para manter a rastreabilidade de co
 | [0013](0013-partituras.md) | 2026-12-22 | SPEC → implementação | 03-partituras | Partituras tocáveis, playback sincronizado, editor e template para IA |
 | [0014](0014-importacao-em-massa.md) | 2026-12-22 | SPEC → implementação | 04-importacao-em-massa | Importação de várias músicas e repertórios de uma vez |
 | [0015](0015-partitura-no-repertorio.md) | 2026-12-22 | SPEC → implementação | 03-partituras | Música é cifra ou partitura; setas trocam de música no repertório |
+| [0016](0016-modo-treino.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Modo treino: partitura e metrônomo em BPM próprio, sem playback |
+| [0017](0017-selecao-e-gravacao.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Seleção, copiar e colar no editor; gravação pelo teclado |
+| [0018](0018-escuta-do-instrumento.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Gravação ouvindo o instrumento, com afinação própria |

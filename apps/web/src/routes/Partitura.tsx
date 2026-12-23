@@ -18,6 +18,7 @@ import {
   AudioLines,
   ChevronLeft,
   ChevronRight,
+  Dumbbell,
   Music2,
   Pause,
   Pencil,
@@ -38,7 +39,7 @@ import { db, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
 import { keyLabel } from '../lib/music';
 import { ScorePlayer } from '../lib/score-player';
-import { useScorePrefs } from '../lib/score-prefs';
+import { MAX_BPM, MIN_BPM, practiceBpm, savePracticeBpm, useScorePrefs } from '../lib/score-prefs';
 import { platform } from '../platform';
 
 const AUDIO_TYPES: Record<string, string> = {
@@ -147,6 +148,12 @@ export function ScoreScreen({
   const [bpmNow, setBpmNow] = useState<number | null>(null);
   const [semitonesNow, setSemitones] = useState<number | null>(initialSemitones);
   const [usePlaybackAudio, setUsePlaybackAudio] = useState(true);
+  /** Modo treino: só partitura e metrônomo, num BPM próprio que não altera o da música. */
+  const [practice, setPractice] = useState<{
+    bpm: number;
+    guide: boolean;
+    metronome: boolean;
+  } | null>(null);
   const [muted, setMuted] = useState<Record<string, boolean>>({});
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [bar, setBar] = useState(0);
@@ -168,9 +175,10 @@ export function ScoreScreen({
   );
   const timeline = useMemo(() => (score ? buildTimeline(score) : null), [score]);
   const savedBpm = song?.bpm ?? written?.bpm ?? 90;
-  const bpm = bpmNow ?? savedBpm;
+  const songBpm = bpmNow ?? savedBpm;
+  const bpm = practice?.bpm ?? songBpm;
 
-  const withAudio = !!audio && usePlaybackAudio;
+  const withAudio = !!audio && usePlaybackAudio && !practice;
   const sharedPoints = written?.playback?.points;
   const points = (isMine ? sharedPoints : (audio?.sync ?? sharedPoints)) ?? NO_POINTS;
   const nominal = useMemo(
@@ -181,11 +189,19 @@ export function ScoreScreen({
     () => (nominal && timeline && withAudio ? syncedTimeMap(nominal, timeline, points) : nominal),
     [nominal, timeline, withAudio, points],
   );
-  const audioBpm =
-    withAudio && nominal && timeline && points.length > 1
+  /** Andamento da gravação, medido pelos pontos de sincronia. */
+  const recordedBpm =
+    audio && nominal && timeline && points.length > 1
       ? bpm / syncScale(nominal, timeline, points)
       : null;
-  const shownBpm = (audioBpm ?? bpm) * rate;
+  const audioBpm = withAudio ? recordedBpm : null;
+  // no treino quem manda é o BPM, não a velocidade
+  const activeRate = practice ? 1 : rate;
+  const shownBpm = (audioBpm ?? bpm) * activeRate;
+  /** Aonde o treino quer chegar: o andamento em que a música toca com o playback. */
+  const targetBpm = Math.round(recordedBpm ?? songBpm);
+  const guideOn = practice ? practice.guide : prefs.guide;
+  const metronomeOn = practice ? practice.metronome : prefs.metronome;
 
   // ------------------------------------------------------------ player
   useEffect(() => {
@@ -206,15 +222,15 @@ export function ScoreScreen({
       );
   }, [player, timeline, map, score, withAudio, bytes]);
   useEffect(() => {
-    player.setRate(sync ? 1 : rate);
-    player.setCountIn(prefs.countIn && !sync);
-    const guide = prefs.guide && !sync ? prefs.guideVolume : 0;
+    player.setRate(sync ? 1 : activeRate);
+    player.setCountIn(prefs.countIn && !sync ? 1 : 0);
+    const guide = guideOn && !sync ? prefs.guideVolume : 0;
     player.setVolumes({
       parts: Object.fromEntries((written?.parts ?? []).map((p) => [p.id, muted[p.id] ? 0 : guide])),
-      click: prefs.metronome && !sync ? prefs.clickVolume : 0,
+      click: metronomeOn && !sync ? prefs.clickVolume : 0,
       audio: prefs.playbackVolume,
     });
-  }, [player, prefs, rate, sync, muted, written]);
+  }, [player, prefs, activeRate, guideOn, metronomeOn, sync, muted, written]);
 
   useEffect(() => {
     if (inStage) return; // o palco já cuida da tela ligada
@@ -253,6 +269,24 @@ export function ScoreScreen({
   const goToBar = (i: number) => {
     const target = timeline?.bars[Math.max(0, Math.min(i, timeline.bars.length - 1))];
     if (target) player.seekTick(target.start);
+  };
+
+  // ------------------------------------------------------------ treino
+  const startPractice = () => {
+    if (!id) return;
+    player.stop();
+    setPanel(null);
+    setPractice({ bpm: practiceBpm(id, targetBpm), guide: true, metronome: true });
+  };
+  const endPractice = () => {
+    player.stop();
+    setPractice(null);
+  };
+  const changePracticeBpm = (delta: number) => {
+    if (!practice || !id) return;
+    const next = Math.max(MIN_BPM, Math.min(MAX_BPM, practice.bpm + delta));
+    setPractice({ ...practice, bpm: next });
+    savePracticeBpm(id, next);
   };
 
   // ------------------------------------------------------------ playback e sincronia
@@ -731,27 +765,59 @@ export function ScoreScreen({
             </span>
 
             <div className="flex items-center">
+              {practice && (
+                <IconButton label="Diminuir 5 BPM" onClick={() => changePracticeBpm(-5)}>
+                  −5
+                </IconButton>
+              )}
               {!audioBpm && (
                 <IconButton
                   label="Diminuir BPM"
-                  onClick={() => setBpmNow(Math.max(20, Math.round(bpm) - 1))}
+                  onClick={() =>
+                    practice
+                      ? changePracticeBpm(-1)
+                      : setBpmNow(Math.max(MIN_BPM, Math.round(bpm) - 1))
+                  }
                 >
                   −
                 </IconButton>
               )}
               <span className="min-w-20 text-center text-sm tabular-nums">
-                <strong>{Math.round(shownBpm)}</strong> <span className="text-muted">BPM</span>
+                <strong>{Math.round(shownBpm)}</strong>{' '}
+                <span className="text-muted">{practice ? `de ${targetBpm} BPM` : 'BPM'}</span>
               </span>
               {!audioBpm && (
                 <IconButton
                   label="Aumentar BPM"
-                  onClick={() => setBpmNow(Math.min(400, Math.round(bpm) + 1))}
+                  onClick={() =>
+                    practice
+                      ? changePracticeBpm(1)
+                      : setBpmNow(Math.min(MAX_BPM, Math.round(bpm) + 1))
+                  }
                 >
                   +
                 </IconButton>
               )}
+              {practice && (
+                <IconButton label="Aumentar 5 BPM" onClick={() => changePracticeBpm(5)}>
+                  +5
+                </IconButton>
+              )}
             </div>
-            {bpm !== savedBpm && isMine && (
+            {practice && audio && practice.bpm >= targetBpm && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  endPractice();
+                  setUsePlaybackAudio(true);
+                  setRate(1);
+                }}
+              >
+                <AudioLines className="size-4" aria-hidden />
+                Tocar com playback
+              </Button>
+            )}
+            {!practice && bpm !== savedBpm && isMine && (
               <Button
                 onClick={() => {
                   void saveSong(db, { id: song.id, bpm }).then(() => setBpmNow(null));
@@ -760,45 +826,66 @@ export function ScoreScreen({
                 Salvar BPM
               </Button>
             )}
-            <div className="w-24 shrink-0">
-              <Select
-                aria-label="Velocidade"
-                title="Velocidade para estudar (não muda o tom)"
-                value={rate}
-                onChange={(e) => {
-                  setRate(Number(e.target.value));
-                  if (queue) e.target.blur();
-                }}
-              >
-                {[0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.2].map((r) => (
-                  <option key={r} value={r}>
-                    {Math.round(r * 100)}%
-                  </option>
-                ))}
-              </Select>
-            </div>
+            {!practice && (
+              <div className="w-24 shrink-0">
+                <Select
+                  aria-label="Velocidade"
+                  title="Velocidade para estudar (não muda o tom)"
+                  value={rate}
+                  onChange={(e) => {
+                    setRate(Number(e.target.value));
+                    if (queue) e.target.blur();
+                  }}
+                >
+                  {[0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.2].map((r) => (
+                    <option key={r} value={r}>
+                      {Math.round(r * 100)}%
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div className="flex items-center gap-1">
               <Toggle
-                on={prefs.guide}
+                on={guideOn}
                 label="Som da partitura"
-                onClick={() => setPrefs({ guide: !prefs.guide })}
+                onClick={() =>
+                  practice
+                    ? setPractice({ ...practice, guide: !guideOn })
+                    : setPrefs({ guide: !guideOn })
+                }
               >
                 <Music2 className="size-5" />
               </Toggle>
               <Toggle
-                on={prefs.metronome}
+                on={metronomeOn}
                 label="Metrônomo"
-                onClick={() => setPrefs({ metronome: !prefs.metronome })}
+                onClick={() =>
+                  practice
+                    ? setPractice({ ...practice, metronome: !metronomeOn })
+                    : setPrefs({ metronome: !metronomeOn })
+                }
               >
                 <Timer className="size-5" />
               </Toggle>
               <Button
-                aria-expanded={panel === 'playback'}
-                onClick={() => setPanel(panel === 'playback' ? null : 'playback')}
+                variant={practice ? 'primary' : undefined}
+                aria-pressed={!!practice}
+                title="Só partitura e metrônomo, no BPM que você escolher, sem o playback"
+                onClick={practice ? endPractice : startPractice}
               >
-                <AudioLines className={`size-4 ${withAudio ? 'text-accent' : ''}`} aria-hidden />
-                Playback
+                <Dumbbell className="size-4" aria-hidden />
+                Treino
               </Button>
+              {!practice && (
+                <Button
+                  aria-expanded={panel === 'playback'}
+                  onClick={() => setPanel(panel === 'playback' ? null : 'playback')}
+                >
+                  <AudioLines className={`size-4 ${withAudio ? 'text-accent' : ''}`} aria-hidden />
+                  Playback
+                </Button>
+              )}
               <IconButton
                 label="Ajustes"
                 aria-expanded={panel === 'mix'}
