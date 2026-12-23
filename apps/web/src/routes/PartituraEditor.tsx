@@ -4,7 +4,6 @@ import {
   buildTimeline,
   checkScore,
   emptyScore,
-  formatPitch,
   lyricVerses,
   measureContexts,
   formatKey,
@@ -26,6 +25,7 @@ import {
   type PitchLetter,
   type Score,
   type ScoreClef,
+  type ScoreElement,
   type ScoreInstrument,
   type ScoreIssue,
   type ScoreJump,
@@ -36,6 +36,7 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  ClipboardPaste,
   ClipboardCopy,
   Copy,
   Delete,
@@ -45,6 +46,7 @@ import {
   Plus,
   Redo2,
   Save,
+  Scissors,
   Trash2,
   TriangleAlert,
   Undo2,
@@ -52,12 +54,15 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 
-import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
+import { Piano } from '../components/score/Piano';
+import { RecordPanel } from '../components/score/RecordPanel';
+import { ScoreSheet, type ScoreSheetApi, type SheetPick } from '../components/score/ScoreSheet';
 import { Button, Field, IconButton, Input, Select, Textarea } from '../components/ui';
 import aiTemplate from '../content/partitura-template-ia.md?raw';
 import { db, useSong } from '../lib/data';
 import {
   addPart,
+  copyElements,
   deleteMeasure,
   getElements,
   insertElement,
@@ -65,14 +70,23 @@ import {
   insertTuplet,
   keyAccidental,
   moveCaret,
+  pasteElements,
   patchMeasure,
   pitchFromLetter,
   pitchFromMidi,
+  rangeBetween,
+  readClipboard,
   removeElement,
+  removeElements,
   removePart,
+  samePos,
+  silenceElements,
   updateElement,
+  updateElements,
+  writeClipboard,
   type Caret,
   type EditResult,
+  type NotePos,
 } from '../lib/score-edit';
 import { ScorePlayer } from '../lib/score-player';
 import { platform } from '../platform';
@@ -117,9 +131,10 @@ const BEAT_NAME: Record<BeatUnit, string> = {
   '8': 'Colcheia',
 };
 
-type Tab = 'notas' | 'compasso' | 'partitura' | 'json';
+type Tab = 'notas' | 'gravar' | 'compasso' | 'partitura' | 'json';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notas', label: 'Notas' },
+  { id: 'gravar', label: 'Gravar' },
   { id: 'compasso', label: 'Compasso' },
   { id: 'partitura', label: 'Partitura' },
   { id: 'json', label: 'JSON / IA' },
@@ -189,50 +204,6 @@ function CommitInput({
   );
 }
 
-/** Teclado de piano de dó2 a dó7, para tocar com o dedo ou o mouse. */
-function Piano({ center, onPress }: { center: number; onPress: (midi: number) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const whites = useMemo(
-    () =>
-      Array.from({ length: 61 }, (_, i) => 36 + i).filter(
-        (m) => ![1, 3, 6, 8, 10].includes(m % 12),
-      ),
-    [],
-  );
-  const W = 40;
-  useEffect(() => {
-    const el = box.current;
-    if (el) el.scrollLeft = whites.findIndex((m) => m >= center) * W - el.clientWidth / 2;
-    // só ao abrir ou trocar de clave: rolar a cada nota atrapalharia quem está digitando
-  }, [center, whites]);
-  return (
-    <div ref={box} className="overflow-x-auto rounded-lg border border-border">
-      <div className="relative flex h-28" style={{ width: whites.length * W }}>
-        {whites.map((m, i) => (
-          <div key={m} className="relative" style={{ width: W }}>
-            <button
-              type="button"
-              aria-label={formatPitch(pitchFromMidi(m, 'C'))}
-              onClick={() => onPress(m)}
-              className="flex h-full w-full items-end justify-center border-r border-neutral-300 bg-white pb-1 text-[10px] text-neutral-500 active:bg-amber-200"
-            >
-              {m % 12 === 0 ? `C${m / 12 - 1}` : ''}
-            </button>
-            {i < whites.length - 1 && [0, 2, 5, 7, 9].includes(m % 12) && (
-              <button
-                type="button"
-                aria-label={formatPitch(pitchFromMidi(m + 1, 'G'))}
-                onClick={() => onPress(m + 1)}
-                className="absolute top-0 right-0 z-10 h-16 w-7 translate-x-1/2 rounded-b-md bg-neutral-900 active:bg-amber-600"
-              />
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Issues({ issues, onGo }: { issues: ScoreIssue[]; onGo: (measure: number) => void }) {
   if (!issues.length) return null;
   return (
@@ -264,6 +235,10 @@ export default function PartituraEditor() {
   const [bpm, setBpm] = useState(90);
   const [dirty, setDirty] = useState(false);
   const [caret, setCaret] = useState<Caret>({ measure: 0, part: 'melodia', voice: 0, index: -1 });
+  /** Seleção de várias notas (na pauta e voz do cursor), com o ponto de onde ela partiu. */
+  const [multi, setMulti] = useState<{ anchor: NotePos; items: NotePos[] } | null>(null);
+  /** Para tela de toque: cada toque estende a seleção, como o Shift+clique. */
+  const [selecting, setSelecting] = useState(false);
   const [inserting, setInserting] = useState(true);
   const [base, setBase] = useState<NoteBase>(4);
   const [dots, setDots] = useState(0);
@@ -274,6 +249,9 @@ export default function PartituraEditor() {
   const [json, setJson] = useState<string | null>(null);
   const [jsonIssues, setJsonIssues] = useState<ScoreIssue[]>([]);
   const [playing, setPlaying] = useState(false);
+  const [counting, setCounting] = useState(false);
+  /** O que aparece enquanto uma gravação está em andamento. */
+  const [live, setLive] = useState<Score | null>(null);
   const [player] = useState(() => new ScorePlayer());
   const sheet = useRef<ScoreSheetApi>(null);
   const leaving = useRef(false);
@@ -296,7 +274,10 @@ export default function PartituraEditor() {
   const score = history?.now;
 
   useEffect(() => {
-    player.listen((s) => setPlaying(s.playing));
+    player.listen((s) => {
+      setPlaying(s.playing);
+      setCounting(s.counting);
+    });
     return () => player.dispose();
   }, [player]);
 
@@ -314,6 +295,10 @@ export default function PartituraEditor() {
   }, [blocker]);
 
   const issues = useMemo(() => (score ? checkScore(score) : []), [score]);
+  const marked = useMemo(
+    () => multi?.items.map((p) => ({ ...p, part: caret.part, voice: caret.voice })),
+    [multi, caret.part, caret.voice],
+  );
   const contexts = useMemo(() => (score ? measureContexts(score) : []), [score]);
 
   // ------------------------------------------------------------ edição
@@ -322,14 +307,22 @@ export default function PartituraEditor() {
     player.stop();
     setHistory({ past: [...history.past.slice(-99), history.now], now: next, future: [] });
     setDirty(true);
+    setMulti(null);
   };
-  const clamp = (s: Score) =>
+  /** Põe o cursor num lugar e desfaz a seleção múltipla. */
+  const place = (c: Caret) => {
+    setCaret(c);
+    setMulti(null);
+  };
+  const clamp = (s: Score) => {
+    setMulti(null);
     setCaret((c) => ({
       ...c,
       measure: Math.min(c.measure, s.measures.length - 1),
       part: s.parts.some((p) => p.id === c.part) ? c.part : s.parts[0]!.id,
       index: -1,
     }));
+  };
   const undo = () => {
     const prev = history?.past.at(-1);
     if (!history || !prev) return;
@@ -359,9 +352,92 @@ export default function PartituraEditor() {
     setMessage(r.error ?? null);
     if (r.error) return;
     commit(r.score);
-    setCaret(r.caret);
+    place(r.caret);
     const e = sound ? getElements(r.score, r.caret)[r.caret.index] : undefined;
     if (e?.pitches.length) void player.preview(e.pitches.map(pitchToMidi), instrument);
+  };
+
+  /** Muda a nota do cursor ou, havendo seleção múltipla, todas as notas dela. */
+  const change = (fn: (e: ScoreElement) => ScoreElement, sound = false) => {
+    if (!score) return;
+    if (!multi) return apply(updateElement(score, caret, fn), sound);
+    apply(updateElements(score, caret, multi.items, fn));
+    setMulti(multi);
+  };
+  const items: NotePos[] = multi?.items ?? (selected ? [caret] : []);
+  const select = (anchor: NotePos, list: NotePos[], at: NotePos) => {
+    const sorted = [...list].sort((a, b) => a.measure - b.measure || a.index - b.index);
+    setCaret({ ...caret, measure: at.measure, index: at.index });
+    setMulti(sorted.length ? { anchor, items: sorted } : null);
+    setInserting(false);
+  };
+  const extendTo = (at: NotePos) => {
+    if (!score) return;
+    const anchor = multi?.anchor ?? { measure: caret.measure, index: caret.index };
+    select(anchor, rangeBetween(score, caret, anchor, at), at);
+  };
+  const selectAll = () => {
+    if (!score) return;
+    const measure = score.measures.length - 1;
+    const first = { measure: 0, index: 0 };
+    const last = { measure, index: getElements(score, { ...caret, measure }).length - 1 };
+    select(first, rangeBetween(score, caret, first, last), last);
+  };
+  const pick = (p: SheetPick) => {
+    if (!score || live) return;
+    const voice = p.note?.voice ?? 0;
+    const sameLine = p.part === caret.part && (!p.note || voice === caret.voice);
+    if ((p.shift || selecting) && sameLine) {
+      const end = getElements(score, { ...caret, measure: p.measure }).length - 1;
+      extendTo({ measure: p.measure, index: p.note?.index ?? end });
+      return;
+    }
+    if (p.ctrl && sameLine && p.note) {
+      const at = { measure: p.measure, index: p.note.index };
+      const rest = items.filter((x) => !samePos(x, at));
+      const list = rest.length < items.length ? rest : [...items, at];
+      // tirou esta da seleção: o cursor fica numa que continua marcada
+      select(at, list, list.includes(at) ? at : (list.at(-1) ?? at));
+      return;
+    }
+    place({
+      measure: p.measure,
+      part: p.part,
+      voice,
+      index: p.note?.index ?? getElements(score, { ...caret, ...p, voice: 0 }).length - 1,
+    });
+    setInserting(!p.note);
+  };
+
+  const copy = () => {
+    if (!score || !items.length) {
+      setMessage('Selecione as notas para copiar.');
+      return false;
+    }
+    const clip = copyElements(score, caret, items);
+    writeClipboard(clip);
+    setMessage(clip.length === 1 ? '1 figura copiada.' : `${clip.length} figuras copiadas.`);
+    return true;
+  };
+  const cut = () => {
+    if (!score || !copy()) return;
+    // vira pausa: o resto não sai do lugar e colar ali mesmo devolve o que havia
+    apply(silenceElements(score, caret, items));
+    setInserting(false);
+  };
+  const paste = () => {
+    if (!score) return;
+    const at = multi ? { ...caret, ...multi.items[0]! } : caret;
+    const r = pasteElements(score, at, readClipboard(), !!multi || !inserting);
+    apply(r);
+    // colar de novo continua dali
+    if (!r.error) setInserting(true);
+  };
+  const erase = () => {
+    if (score) apply(multi ? removeElements(score, caret, items) : removeElement(score, caret));
+  };
+  const silence = () => {
+    if (score && items.length) apply(silenceElements(score, caret, items));
   };
 
   /** Última nota antes do cursor, para escolher a oitava mais próxima. */
@@ -406,40 +482,30 @@ export default function PartituraEditor() {
   };
   const chooseBase = (b: NoteBase) => {
     setBase(b);
-    if (!inserting && selected && score)
-      apply(updateElement(score, caret, (e) => ({ ...e, base: b })));
+    if (!inserting && selected) change((e) => ({ ...e, base: b }));
   };
   const toggleDot = () => {
     const next = (!inserting && selected ? selected.dots : dots) ? 0 : 1;
     setDots(next);
-    if (!inserting && selected && score)
-      apply(updateElement(score, caret, (e) => ({ ...e, dots: next })));
+    if (!inserting && selected) change((e) => ({ ...e, dots: next }));
   };
   const setAccidental = (acc: number) => {
-    if (score)
-      apply(
-        updateElement(score, caret, (e) => ({
-          ...e,
-          pitches: e.pitches.map((p) => ({ ...p, acc })),
-        })),
-        true,
-      );
+    change((e) => ({ ...e, pitches: e.pitches.map((p) => ({ ...p, acc })) }), true);
   };
   const shiftPitch = (steps: number) => {
-    if (!score) return;
-    apply(
-      updateElement(score, caret, (e) => ({
+    change(
+      (e) => ({
         ...e,
         pitches: e.pitches.map((p) => {
           const moved = stepToPitch(Math.max(0, Math.min(62, pitchToStep(p) + steps)));
           return { ...moved, acc: steps % 7 ? keyAccidental(keyNow, moved.letter) : p.acc };
         }),
-      })),
+      }),
       true,
     );
   };
   const move = (dir: 1 | -1) => {
-    if (score) setCaret(moveCaret(score, caret, dir));
+    if (score) place(moveCaret(score, caret, dir));
   };
   const patch = (p: Partial<ScoreMeasure>) => {
     if (score) commit(patchMeasure(score, caret.measure, p));
@@ -453,7 +519,7 @@ export default function PartituraEditor() {
       return;
     }
     const timeline = buildTimeline(score);
-    player.setCountIn(false);
+    player.setCountIn(0);
     player.setVolumes({ parts: {}, click: 0, audio: 0 });
     player.setScore(
       timeline,
@@ -465,7 +531,7 @@ export default function PartituraEditor() {
     void player.play();
   };
   useEffect(() => {
-    if (!playing || !score) return;
+    if (!playing || !score || live) return;
     const timeline = buildTimeline(score);
     let frame = 0;
     const draw = () => {
@@ -480,7 +546,7 @@ export default function PartituraEditor() {
       cancelAnimationFrame(frame);
       api?.setCursor(null);
     };
-  }, [playing, player, score]);
+  }, [playing, player, score, live]);
 
   const save = async () => {
     if (!score || !song) return;
@@ -516,13 +582,17 @@ export default function PartituraEditor() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || live) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (mod) {
         if (k === 's') void save();
         else if (k === 'z' && !e.shiftKey) undo();
         else if (k === 'y' || (k === 'z' && e.shiftKey)) redo();
+        else if (k === 'c') copy();
+        else if (k === 'x') cut();
+        else if (k === 'v') paste();
+        else if (k === 'a') selectAll();
         else return;
         e.preventDefault();
         return;
@@ -534,9 +604,13 @@ export default function PartituraEditor() {
       else if (k === '.') toggleDot();
       else if (k === 'arrowup') shiftPitch(e.shiftKey ? 7 : 1);
       else if (k === 'arrowdown') shiftPitch(e.shiftKey ? -7 : -1);
-      else if (k === 'arrowleft') move(-1);
-      else if (k === 'arrowright') move(1);
-      else if ((k === 'backspace' || k === 'delete') && score) apply(removeElement(score, caret));
+      else if (k === 'arrowleft' || k === 'arrowright') {
+        const dir = k === 'arrowleft' ? -1 : 1;
+        if (e.shiftKey && score) extendTo(moveCaret(score, caret, dir));
+        else move(dir);
+      } else if (k === 'backspace') erase();
+      else if (k === 'delete') silence();
+      else if (k === 'escape') setMulti(null);
       else if (k === '#') setAccidental(1);
       else if (k === '-') setAccidental(-1);
       else if (k === '=') setAccidental(0);
@@ -564,7 +638,7 @@ export default function PartituraEditor() {
   const verses = lyricVerses(measure.lyrics?.[part.id]);
   const activeBase = !inserting && selected ? selected.base : base;
   const activeDots = !inserting && selected ? selected.dots : dots;
-  const goTo = (m: number) => setCaret({ ...caret, measure: m, index: -1 });
+  const goTo = (m: number) => place({ ...caret, measure: m, index: -1 });
   const flag = (k: keyof ScoreMeasure, label: string) => (
     <label key={k} className="flex min-h-11 items-center gap-2 text-sm">
       <input
@@ -587,19 +661,20 @@ export default function PartituraEditor() {
           <ArrowLeft className="size-5" />
         </IconButton>
         <h1 className="min-w-0 flex-1 truncate font-semibold">{song.title}</h1>
-        <IconButton label="Desfazer" disabled={!history?.past.length} onClick={undo}>
+        <IconButton label="Desfazer" disabled={!history?.past.length || !!live} onClick={undo}>
           <Undo2 className="size-5" />
         </IconButton>
-        <IconButton label="Refazer" disabled={!history?.future.length} onClick={redo}>
+        <IconButton label="Refazer" disabled={!history?.future.length || !!live} onClick={redo}>
           <Redo2 className="size-5" />
         </IconButton>
         <IconButton
           label={playing ? 'Pausar' : 'Ouvir a partir deste compasso'}
+          disabled={!!live}
           onClick={togglePlay}
         >
           {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
         </IconButton>
-        <Button variant="primary" onClick={() => void save()}>
+        <Button variant="primary" disabled={!!live} onClick={() => void save()}>
           <Save className="size-4" aria-hidden />
           Salvar
         </Button>
@@ -608,23 +683,18 @@ export default function PartituraEditor() {
       <main className="min-h-0 flex-1 overflow-y-auto px-1 py-2 md:px-6">
         <ScoreSheet
           ref={sheet}
-          score={score}
-          selected={{
-            measure: caret.measure,
-            note: caret.index >= 0 ? { ...caret } : null,
-          }}
-          onPick={(p) => {
-            setCaret({
-              measure: p.measure,
-              part: p.part,
-              voice: p.note?.voice ?? 0,
-              index: p.note?.index ?? getElements(score, { ...caret, ...p, voice: 0 }).length - 1,
-            });
-            setInserting(!p.note);
-          }}
+          score={live ?? score}
+          selected={
+            live
+              ? null
+              : { measure: caret.measure, note: caret.index >= 0 && !multi ? { ...caret } : null }
+          }
+          multi={live ? undefined : marked}
+          onPick={pick}
         />
         <div className="p-3">
           <Button
+            disabled={!!live}
             onClick={() => {
               commit(insertMeasure(score, score.measures.length - 1));
               goTo(score.measures.length);
@@ -641,23 +711,25 @@ export default function PartituraEditor() {
         className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
       >
         <div className="mx-auto max-w-5xl px-3">
-          <div className="flex items-center gap-1 py-1" role="tablist">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => {
-                  setTab(t.id);
-                  setOpen(true);
-                }}
-                className={`min-h-10 rounded-lg px-2 text-sm whitespace-nowrap sm:px-3 ${tab === t.id ? 'bg-surface-2 font-medium' : 'text-muted'}`}
-              >
-                {t.label}
-              </button>
-            ))}
-            <span className="flex-1" />
+          <div className="flex items-center gap-1 py-1">
+            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto" role="tablist">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  disabled={!!live}
+                  onClick={() => {
+                    setTab(t.id);
+                    setOpen(true);
+                  }}
+                  className={`min-h-10 rounded-lg px-2 text-sm whitespace-nowrap sm:px-3 ${tab === t.id ? 'bg-surface-2 font-medium' : 'text-muted'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
             {issues.length > 0 && (
               <button
                 type="button"
@@ -674,6 +746,7 @@ export default function PartituraEditor() {
             )}
             <IconButton
               label={open ? 'Recolher ferramentas' : 'Abrir ferramentas'}
+              disabled={!!live}
               onClick={() => setOpen(!open)}
             >
               {open ? <ChevronDown className="size-5" /> : <ChevronUp className="size-5" />}
@@ -743,9 +816,10 @@ export default function PartituraEditor() {
                       label="Ligar à próxima nota igual"
                       on={!!selected?.tie}
                       disabled={!selected?.pitches.length}
-                      onClick={() =>
-                        apply(updateElement(score, caret, (e) => ({ ...e, tie: !e.tie })))
-                      }
+                      onClick={() => {
+                        const tie = !selected?.tie;
+                        change((e) => ({ ...e, tie: tie && e.pitches.length > 0 }));
+                      }}
                     >
                       Ligar
                     </Key>
@@ -776,15 +850,36 @@ export default function PartituraEditor() {
                     <Key label="Próxima nota" onClick={() => move(1)}>
                       →
                     </Key>
-                    <Key label="Apagar" onClick={() => apply(removeElement(score, caret))}>
+                    <Key label="Apagar e fechar o espaço (Backspace)" onClick={erase}>
                       <Delete className="size-5" />
+                    </Key>
+                    <span className="mx-1 h-8 border-l border-border" />
+                    <Key
+                      label="Selecionar várias: toque na primeira e na última nota (Shift+clique)"
+                      on={selecting}
+                      onClick={() => setSelecting(!selecting)}
+                    >
+                      Selecionar
+                    </Key>
+                    <Key label="Recortar (Ctrl+X)" disabled={!items.length} onClick={cut}>
+                      <Scissors className="size-5" />
+                    </Key>
+                    <Key
+                      label="Copiar (Ctrl+C)"
+                      disabled={!items.length}
+                      onClick={() => void copy()}
+                    >
+                      <Copy className="size-5" />
+                    </Key>
+                    <Key label="Colar (Ctrl+V)" onClick={paste}>
+                      <ClipboardPaste className="size-5" />
                     </Key>
                     <div className="w-32 shrink-0">
                       <Select
                         aria-label="Voz"
                         value={caret.voice}
                         onChange={(e) =>
-                          setCaret({ ...caret, voice: Number(e.target.value), index: -1 })
+                          place({ ...caret, voice: Number(e.target.value), index: -1 })
                         }
                       >
                         <option value={0}>1ª voz</option>
@@ -797,7 +892,7 @@ export default function PartituraEditor() {
                           aria-label="Parte"
                           value={part.id}
                           onChange={(e) =>
-                            setCaret({ ...caret, part: e.target.value, voice: 0, index: -1 })
+                            place({ ...caret, part: e.target.value, voice: 0, index: -1 })
                           }
                         >
                           {score.parts.map((p) => (
@@ -808,13 +903,35 @@ export default function PartituraEditor() {
                         </Select>
                       </div>
                     )}
-                    <span className="text-sm text-muted">Compasso {caret.measure + 1}</span>
+                    <span className="text-sm text-muted">
+                      {multi
+                        ? `${multi.items.length} selecionada${multi.items.length > 1 ? 's' : ''}`
+                        : `Compasso ${caret.measure + 1}`}
+                    </span>
                   </div>
                   <Piano
                     center={part.clef === 'bass' ? 48 : 67}
                     onPress={(midi) => enterPitch(pitchFromMidi(midi, keyNow))}
                   />
                 </div>
+              )}
+
+              {tab === 'gravar' && (
+                <RecordPanel
+                  score={score}
+                  caret={caret}
+                  songBpm={bpm}
+                  player={player}
+                  counting={counting}
+                  sheet={sheet}
+                  onLive={setLive}
+                  onDone={(next, at, text) => {
+                    commit(next);
+                    place(at);
+                    setInserting(true);
+                    setMessage(text);
+                  }}
+                />
               )}
 
               {tab === 'compasso' && (

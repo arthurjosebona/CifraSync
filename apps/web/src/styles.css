@@ -281,6 +281,8 @@ body {
 .score-sheet .score-playing,
 .score-sheet .score-playing *,
 .score-sheet .score-selected,
+.score-sheet .score-multi,
+.score-sheet .score-multi *,
 .score-sheet .score-selected * {
   fill: var(--accent);
   stroke: var(--accent);

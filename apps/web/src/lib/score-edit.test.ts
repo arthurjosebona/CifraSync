@@ -2,15 +2,21 @@ import { emptyScore, parsePitch, type Score } from '@cifrasync/core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  copyElements,
   deleteMeasure,
   insertElement,
   insertTuplet,
   keyAccidental,
   moveCaret,
+  pasteElements,
   pitchFromLetter,
   pitchFromMidi,
+  rangeBetween,
   removeElement,
+  removeElements,
+  silenceElements,
   updateElement,
+  updateElements,
   type Caret,
 } from './score-edit';
 
@@ -86,5 +92,60 @@ describe('editor de partitura', () => {
     expect(pitchFromLetter('C', 'C', parsePitch('B4'))).toMatchObject({ octave: 5 });
     expect(pitchFromLetter('F', 'D', parsePitch('G4'))).toEqual(parsePitch('F#4'));
     expect(pitchFromMidi(70, 'F')).toEqual(parsePitch('Bb4'));
+  });
+
+  describe('seleção, copiar e colar', () => {
+    const at = (measure: number, index: number) => ({ measure, index });
+    const all = (s: Score) => rangeBetween(s, start, at(0, 0), at(s.measures.length - 1, 99));
+
+    it('seleciona entre dois pontos em qualquer ordem', () => {
+      const s = score('C4/4 D4/4', '', 'E4/4 F4/4');
+      expect(rangeBetween(s, start, at(2, 0), at(0, 1))).toEqual([at(0, 1), at(2, 0)]);
+    });
+
+    it('recortar e colar no mesmo lugar devolve a partitura', () => {
+      const s = score('C4/4 D4/4 E4/4 F4/4');
+      const items = [at(0, 1), at(0, 2)];
+      const cut = silenceElements(s, start, items);
+      expect(texts(cut.score)).toEqual(['C4/4 R/4 R/4 F4/4']);
+      const back = pasteElements(cut.score, cut.caret, copyElements(s, start, items), true);
+      expect(texts(back.score)).toEqual(texts(s));
+    });
+
+    it('cola por cima, atravessa a barra ligando e cria compasso', () => {
+      const s = score('C4/2 D4/2');
+      const r = pasteElements(s, { ...start, index: 1 }, copyElements(s, start, all(s)), false);
+      expect(texts(r.score)).toEqual(['C4/2 D4/2', 'C4/2 D4/2']);
+      const half = pasteElements(
+        score('G4/4 A4/2.'),
+        { ...start, index: 0 },
+        copyElements(s, start, all(s)),
+        false,
+      );
+      expect(texts(half.score)).toEqual(['G4/4 C4/2 D4/4~', 'D4/4']);
+      // a sobra da nota coberta vira pausa
+      const over = pasteElements(score('G4/1'), start, copyElements(s, start, [at(0, 0)]), false);
+      expect(texts(over.score)).toEqual(['C4/2 R/2']);
+    });
+
+    it('quiáltera copiada em parte vai inteira, e grupos vizinhos não se misturam', () => {
+      const s = score('3{C4/8 D4/8 E4/8} F4/4 G4/2');
+      const clip = copyElements(s, start, [at(0, 0)]);
+      const r = pasteElements(s, { ...start, index: 2 }, clip, false);
+      expect(texts(r.score)).toEqual(['3{C4/8 D4/8 E4/8} 3{C4/8 R/8 R/8} G4/2']);
+    });
+
+    it('apagar fecha o espaço; silenciar não; a figura muda em todas', () => {
+      const s = score('C4/4 D4/4 E4/4 F4/4');
+      const items = [at(0, 0), at(0, 2)];
+      expect(texts(removeElements(s, start, items).score)).toEqual(['D4/4 F4/4']);
+      const rests = silenceElements(s, start, items).score;
+      expect(texts(rests)).toEqual(['R/4 D4/4 R/4 F4/4']);
+      expect(texts(silenceElements(rests, start, items).score)).toEqual(['D4/4 F4/4']);
+      expect(texts(updateElements(s, start, items, (e) => ({ ...e, base: 8 })).score)).toEqual([
+        'C4/8 D4/4 E4/8 F4/4',
+      ]);
+      expect(updateElements(s, start, items, (e) => ({ ...e, base: 2 })).error).toBeTruthy();
+    });
   });
 });

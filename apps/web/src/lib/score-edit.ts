@@ -21,6 +21,8 @@ import {
   type ScorePart,
 } from '@cifrasync/core';
 
+import { spellTicks } from './score-rhythm';
+
 /** Posição no texto musical. `index` é o elemento selecionado; −1 = antes do primeiro. */
 export interface Caret {
   measure: number;
@@ -28,6 +30,11 @@ export interface Caret {
   voice: number;
   index: number;
 }
+
+/** Linha melódica: uma voz de uma pauta. */
+export type Line = Pick<Caret, 'part' | 'voice'>;
+/** Elemento dentro de uma linha. */
+export type NotePos = Pick<Caret, 'measure' | 'index'>;
 
 export interface EditResult {
   score: Score;
@@ -80,7 +87,7 @@ export function patchMeasure(score: Score, index: number, patch: Partial<ScoreMe
   return { ...score, measures };
 }
 
-function setElements(
+export function setElements(
   score: Score,
   c: Pick<Caret, 'measure' | 'part' | 'voice'>,
   elements: ScoreElement[],
@@ -226,6 +233,225 @@ export function removeElement(score: Score, caret: Caret): EditResult {
     ),
     caret: { ...caret, index: caret.index - 1 },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Seleção de várias notas, copiar e colar
+// ---------------------------------------------------------------------------
+
+export const samePos = (a: NotePos, b: NotePos) => a.measure === b.measure && a.index === b.index;
+const order = (a: NotePos, b: NotePos) => a.measure - b.measure || a.index - b.index;
+
+/** Todos os elementos entre dois pontos da linha, incluindo os dois. */
+export function rangeBetween(score: Score, line: Line, a: NotePos, b: NotePos): NotePos[] {
+  const [from, to] = order(a, b) <= 0 ? [a, b] : [b, a];
+  const out: NotePos[] = [];
+  for (let measure = from.measure; measure <= to.measure; measure++) {
+    const count = getElements(score, { ...line, measure }).length;
+    const start = measure === from.measure ? Math.max(0, from.index) : 0;
+    const end = measure === to.measure ? Math.min(to.index, count - 1) : count - 1;
+    for (let index = start; index <= end; index++) out.push({ measure, index });
+  }
+  return out;
+}
+
+/** Troca os elementos de cada compasso que tem algo selecionado. */
+function mapSelected(
+  score: Score,
+  line: Line,
+  items: readonly NotePos[],
+  change: (els: ScoreElement[], picked: (i: number) => boolean) => ScoreElement[],
+): Score {
+  let next = score;
+  for (const measure of new Set(items.map((p) => p.measure))) {
+    const chosen = new Set(items.filter((p) => p.measure === measure).map((p) => p.index));
+    const at = { ...line, measure };
+    next = setElements(
+      next,
+      at,
+      change(getElements(score, at), (i) => chosen.has(i)),
+    );
+  }
+  return next;
+}
+
+export function updateElements(
+  score: Score,
+  caret: Caret,
+  items: readonly NotePos[],
+  change: (e: ScoreElement) => ScoreElement,
+): EditResult {
+  if (!items.length) return { score, caret, error: 'Selecione uma nota primeiro.' };
+  let fits = true;
+  const next = mapSelected(score, caret, items, (els, picked) =>
+    els.map((e, i) => (picked(i) ? change(e) : e)),
+  );
+  for (const measure of new Set(items.map((p) => p.measure))) {
+    const at = { ...caret, measure };
+    const used = elementsTicks(getElements(next, at));
+    if (used > elementsTicks(getElements(score, at)) && used > capacity(score, measure) + EPS)
+      fits = false;
+  }
+  return fits ? { score: next, caret } : { score, caret, error: NO_FIT };
+}
+
+/** Apaga fechando o espaço. Quiáltera só sai inteira; em parte, vira pausa. */
+export function removeElements(score: Score, caret: Caret, items: readonly NotePos[]): EditResult {
+  const first = [...items].sort(order)[0];
+  if (!first) return { score, caret };
+  const next = mapSelected(score, caret, items, (els, picked) => {
+    const whole = (id: number) => els.every((e, i) => e.tuplet?.id !== id || picked(i));
+    return els.flatMap((e, i) => {
+      if (!picked(i)) return [e];
+      return e.tuplet && !whole(e.tuplet.id) ? [{ ...e, pitches: [], tie: false }] : [];
+    });
+  });
+  return { score: next, caret: { ...caret, measure: first.measure, index: first.index - 1 } };
+}
+
+/** Troca por pausas, sem tirar o resto do lugar. Se já era tudo pausa, apaga de vez. */
+export function silenceElements(score: Score, caret: Caret, items: readonly NotePos[]): EditResult {
+  const first = [...items].sort(order)[0];
+  if (!first) return { score, caret };
+  const sounding = items.some(
+    (p) => getElements(score, { ...caret, measure: p.measure })[p.index]?.pitches.length,
+  );
+  if (!sounding) return removeElements(score, caret, items);
+  const next = mapSelected(score, caret, items, (els, picked) =>
+    els.map((e, i) => (picked(i) ? { ...e, pitches: [], tie: false } : e)),
+  );
+  return { score: next, caret: { ...caret, ...first } };
+}
+
+/** Notas selecionadas, em sequência. Quiáltera vai inteira, com pausa no que ficou de fora. */
+export function copyElements(score: Score, line: Line, items: readonly NotePos[]): ScoreElement[] {
+  const out: ScoreElement[] = [];
+  const measures = [...new Set(items.map((p) => p.measure))].sort((a, b) => a - b);
+  for (const measure of measures) {
+    const els = getElements(score, { ...line, measure });
+    const chosen = new Set(items.filter((p) => p.measure === measure).map((p) => p.index));
+    const groups = new Set(els.flatMap((e, i) => (e.tuplet && chosen.has(i) ? [e.tuplet.id] : [])));
+    els.forEach((e, i) => {
+      const tuplet = e.tuplet && { ...e.tuplet, id: measure * 1000 + e.tuplet.id };
+      if (chosen.has(i)) out.push({ ...e, ...(tuplet ? { tuplet } : {}) });
+      else if (tuplet && groups.has(e.tuplet!.id))
+        out.push({ ...e, pitches: [], tie: false, tuplet });
+    });
+  }
+  const last = out.at(-1);
+  if (last) out[out.length - 1] = { ...last, tie: false };
+  return out;
+}
+
+/** Área de transferência do editor: vale entre músicas, enquanto o app estiver aberto. */
+let clipboard: readonly ScoreElement[] = [];
+export const readClipboard = () => clipboard;
+export const writeClipboard = (items: readonly ScoreElement[]) => {
+  clipboard = items;
+};
+
+/** Junta cada quiáltera num bloco só. */
+function blocks(els: readonly ScoreElement[]): ScoreElement[][] {
+  const out: ScoreElement[][] = [];
+  els.forEach((e, i) => {
+    if (e.tuplet && e.tuplet.id === els[i - 1]?.tuplet?.id) out.at(-1)!.push(e);
+    else out.push([e]);
+  });
+  return out;
+}
+
+const numberTuplets = (list: ScoreElement[][]) =>
+  list.flatMap((b, id) => b.map((e) => (e.tuplet ? { ...e, tuplet: { ...e.tuplet, id } } : e)));
+
+/**
+ * Cola por cima, a partir do elemento do cursor (`replace`) ou logo depois dele. O que vem
+ * depois do trecho colado não sai do lugar; o que passa da barra continua ligado no próximo.
+ */
+export function pasteElements(
+  score: Score,
+  caret: Caret,
+  clip: readonly ScoreElement[],
+  replace: boolean,
+): EditResult {
+  if (!clip.length) return { score, caret, error: 'Nada copiado ainda.' };
+  const fail = (error: string): EditResult => ({ score, caret, error });
+  const start = getElements(score, caret);
+  let at = Math.max(0, Math.min(replace ? caret.index : caret.index + 1, start.length));
+  const inside = () =>
+    at > 0 && start[at]?.tuplet && start[at]!.tuplet!.id === start[at - 1]!.tuplet?.id;
+  while (inside()) at += replace ? -1 : 1;
+
+  let next = score;
+  let measure = caret.measure;
+  let pos = elementsTicks(start.slice(0, at));
+  const room = (m: number) => {
+    const used = elementsTicks(getElements(next, { ...caret, measure: m }));
+    return next.measures[m]!.partial && used ? used : capacity(next, m);
+  };
+  const writes: { measure: number; from: number; to: number; items: ScoreElement[][] }[] = [];
+  const put = (block: ScoreElement[], ticks: number) => {
+    let w = writes.at(-1);
+    if (w?.measure !== measure) writes.push((w = { measure, from: pos, to: pos, items: [] }));
+    w.items.push(block);
+    pos += ticks;
+    w.to = pos;
+  };
+  const nextBar = () => {
+    if (measure + 1 >= next.measures.length) next = insertMeasure(next, measure);
+    measure++;
+    pos = 0;
+  };
+
+  for (const block of blocks(clip)) {
+    let left = elementsTicks(block);
+    if (pos >= room(measure) - EPS) nextBar();
+    if (pos + left <= room(measure) + EPS) {
+      put(block, left);
+      continue;
+    }
+    if (block[0]!.tuplet)
+      return fail('A quiáltera copiada não cabe dividida entre dois compassos.');
+    const e = block[0]!;
+    while (left > EPS) {
+      if (pos >= room(measure) - EPS) nextBar();
+      const piece = Math.min(left, room(measure) - pos);
+      const { time } = measureContexts(next)[measure]!;
+      const figures = spellTicks(pos, piece, time, !e.pitches.length);
+      if (!figures) return fail(NO_FIT);
+      left -= piece;
+      figures.forEach((f, i) => {
+        const last = left <= EPS && i === figures.length - 1;
+        put(
+          [{ ...f, pitches: e.pitches, tie: !!e.pitches.length && (!last || e.tie) }],
+          elementTicks(f),
+        );
+      });
+    }
+  }
+
+  let index = -1;
+  for (const w of writes) {
+    const line = { ...caret, measure: w.measure };
+    const before: ScoreElement[][] = [];
+    const after: ScoreElement[][] = [];
+    let t = 0;
+    for (const b of blocks(getElements(next, line))) {
+      const from = t;
+      t += elementsTicks(b);
+      if (t <= w.from + EPS) before.push(b);
+      else if (from >= w.to - EPS) after.push(b);
+      else if (t > w.to + EPS) {
+        // nota coberta só em parte: a sobra vira pausa
+        const { time } = measureContexts(next)[w.measure]!;
+        const rests = spellTicks(w.to, t - w.to, time, true);
+        if (!rests) return fail(NO_FIT);
+        after.push(...rests.map((f) => [{ ...f, pitches: [], tie: false }]));
+      }
+    }
+    next = setElements(next, line, numberTuplets([...before, ...w.items, ...after]));
+    index = before.flat().length + w.items.flat().length - 1;
+  }
+  return { score: next, caret: { ...caret, measure, index } };
 }
 
 export function moveCaret(score: Score, c: Caret, dir: 1 | -1): Caret {
