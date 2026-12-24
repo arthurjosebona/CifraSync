@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.13.1](https://github.com/arthurjosebona/CifraSync/compare/v0.13.0...v0.13.1) (2026-12-24)
+
+### Correções
+
+* **web:** não trava ao tocar um ritmo com oito ou mais instrumentos ([21ec54b](https://github.com/arthurjosebona/CifraSync/commit/21ec54b38f6a63aa6d44347c11d82204471d5d12))
+
 ## [0.13.0](https://github.com/arthurjosebona/CifraSync/compare/v0.12.0...v0.13.0) (2026-12-24)
 
 ### Funcionalidades

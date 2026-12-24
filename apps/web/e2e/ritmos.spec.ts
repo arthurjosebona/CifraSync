@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { sampleStyle } from '../../../packages/core/src/style.fixture';
+import { BasicSoundBank, SoundBankLoader } from 'spessasynth_core';
+
+import { buildStyleFile, sampleStyle } from '../../../packages/core/src/style.fixture';
 
 const SCORE = {
   format: 'cifrasync-score',
@@ -220,4 +222,66 @@ test('no grupo: usa o ritmo do colega, cria o individual e volta ao do grupo', a
   await p.getByRole('button', { name: 'Usar no grupo' }).click();
   await expect(p.getByText('Última mudança: você')).toBeVisible();
   await expect(mix).toHaveValue('basic:Só baixo');
+});
+
+/** Ritmo que usa os oito canais, com um piano em cada um que não é bateria. */
+function fullStyle(): Uint8Array {
+  const all = [8, 9, 10, 11, 12, 13, 14, 15];
+  const notes = all.flatMap((ch) =>
+    [0, 1, 2, 3].map((at) => ({ ch, at, dur: 0.9, midi: ch < 10 ? 38 : 60 })),
+  );
+  return buildStyleFile({
+    voices: Object.fromEntries(all.map((ch) => [ch, ch < 10 ? [127, 0] : [0, 0]])),
+    channels: all.map((ch) => ({
+      src: ch,
+      dst: ch,
+      name: `C${ch}`,
+      ntr: ch < 10 ? 1 : 0,
+      ntt: ch < 10 ? 0 : 1,
+    })),
+    sections: [{ name: 'Main A', beats: 4, notes }],
+  });
+}
+
+/** Arquivo de sons mínimo: um piano e uma bateria. */
+async function pianoAndKit(): Promise<Buffer> {
+  const bank = new BasicSoundBank('sf2');
+  for (const drum of [false, true]) {
+    const sample = SoundBankLoader.fromArrayBuffer(await BasicSoundBank.getSampleSoundBankFile());
+    sample.presets[0]!.name = drum ? 'Kit' : 'Piano';
+    sample.presets[0]!.isGMGSDrum = drum;
+    bank.addCompletePresets(sample.presets);
+  }
+  return Buffer.from(await bank.writeSF3());
+}
+
+test('ritmo com oito instrumentos de arquivo toca e não trava a tela', async ({ page }) => {
+  await page.goto('/');
+  test.skip(!(await page.evaluate(() => 'AudioContext' in window)), 'navegador sem Web Audio');
+  await importScore(page);
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Escolher ritmo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Escolher ritmo' });
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Adicionar arquivos' }).click();
+  await (
+    await chooser
+  ).setFiles([
+    { name: 'Cheio.sty', mimeType: 'application/octet-stream', buffer: Buffer.from(fullStyle()) },
+    { name: 'sons.sf2', mimeType: 'application/octet-stream', buffer: await pianoAndKit() },
+  ]);
+  await expect(dialog.getByText('Adicionado: 1 ritmo e 1 arquivo de sons.')).toBeVisible();
+  await dialog.getByRole('button', { name: /^Cheio/ }).click();
+  await dialog.getByRole('button', { name: 'Pronto' }).click();
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+
+  const p = panel(page);
+  await p.getByRole('combobox', { name: 'Instrumento: Acorde 1' }).selectOption('0');
+  await p.getByRole('tab', { name: /Compasso/ }).click();
+  await p.getByRole('tab', { name: 'Mix' }).click();
+  await expect(page.getByText('Não foi possível usar o som do arquivo')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(page.locator('.score-sheet')).toHaveCount(0);
 });
