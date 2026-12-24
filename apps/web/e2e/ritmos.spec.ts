@@ -19,7 +19,8 @@ const SCORE = {
   ],
 };
 
-async function importScore(page: Page, title = SCORE.title) {
+async function importScore(page: Page, title = SCORE.title, changes: object = {}) {
+  const score = { ...SCORE, title, ...changes };
   await page.goto('/importar');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Escolher arquivos' }).click();
@@ -28,11 +29,11 @@ async function importScore(page: Page, title = SCORE.title) {
   ).setFiles({
     name: 'teste.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ ...SCORE, title })),
+    buffer: Buffer.from(JSON.stringify(score)),
   });
   await page.waitForURL(/\/musicas\/[0-9a-f-]+$/);
   await page.getByRole('button', { name: 'Tocar', exact: true }).click();
-  await expect(page.locator('.score-sheet .vf-stavenote')).toHaveCount(3);
+  await expect(page.locator('.score-sheet .vf-stavenote')).toHaveCount(score.measures.length);
 }
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Acompanhamento' });
@@ -347,4 +348,116 @@ test('ajuste fino adianta o ritmo, fica na música e pode virar o padrão', asyn
   await page.goto(first);
   await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
   await expect(tune.locator('output')).toHaveText('120 ms antes');
+});
+
+/** Ritmo só com baixo, um dó no tempo 1 de cada compasso. */
+const bassStyle = (num: number, midi: number) =>
+  Buffer.from(
+    buildStyleFile({
+      time: [num, 4],
+      voices: { 10: [0, 33] },
+      channels: [{ src: 10, dst: 10, name: 'Bass', ntr: 0, ntt: 3 }],
+      sections: [
+        { name: 'Main A', beats: num, notes: [{ ch: 10, at: 0, dur: 0.5, midi }] },
+        { name: 'Main B', beats: num, notes: [{ ch: 10, at: 0, dur: 0.5, midi }] },
+      ],
+    }),
+  );
+
+test('troca de ritmo no meio: 2/4, valsa em 3/4 e volta', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { basses: { hz: number; at: number }[] };
+    w.basses = [];
+    if (!('AudioContext' in window)) return;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, at = 0) {
+      if (this.type === 'custom' && this.frequency.value < 200)
+        w.basses.push({ hz: Math.round(this.frequency.value), at });
+      return start.call(this, at);
+    };
+  });
+  await importScore(page, 'Herr Schmidt', {
+    key: 'C',
+    time: '2/4',
+    measures: [
+      { chords: 'C@1', notes: { melodia: 'C5/2' } },
+      { notes: { melodia: 'C5/2' } },
+      { time: '3/4', notes: { melodia: 'C5/2.' } },
+      { notes: { melodia: 'C5/2.' } },
+      { time: '2/4', notes: { melodia: 'C5/2' } },
+      { notes: { melodia: 'C5/2' } },
+    ],
+  });
+  await page.getByRole('button', { name: 'Som da partitura' }).click();
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  const p = panel(page);
+  await p.getByRole('button', { name: 'Escolher ritmo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Escolher ritmo' });
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Adicionar arquivos' }).click();
+  const mimeType = 'application/octet-stream';
+  await (
+    await chooser
+  ).setFiles([
+    { name: 'Marcha.sty', mimeType, buffer: bassStyle(2, 36) },
+    { name: 'Valsa.sty', mimeType, buffer: bassStyle(3, 48) },
+  ]);
+  await dialog.getByRole('button', { name: /^Marcha/ }).click();
+  await dialog.getByRole('button', { name: 'Pronto' }).click();
+
+  // no 3º compasso entra a valsa: a lista já vem com os ritmos em 3/4
+  await page.keyboard.press('ArrowRight');
+  await expect(p.getByRole('tab', { name: 'Compasso 2' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await p.getByRole('tab', { name: 'Compasso 3' }).click();
+  const from = p.getByRole('combobox', { name: 'Ritmo daqui em diante' });
+  await from.selectOption({ label: 'Trocar para outro ritmo…' });
+  await expect(dialog.getByRole('button', { name: /^Marcha/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: /^Valsa/ }).click();
+  await dialog.getByRole('button', { name: 'Pronto' }).click();
+  await expect(from.locator('option:checked')).toHaveText('2º ritmo: Valsa');
+  await expect(page.locator('.score-sheet').getByText('2º ritmo')).toBeVisible();
+
+  // no 5º volta a marcha
+  await page.keyboard.press('ArrowRight');
+  await expect(p.getByRole('tab', { name: 'Compasso 4' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await p.getByRole('tab', { name: 'Compasso 5' }).click();
+  await from.selectOption({ label: '1º ritmo: Marcha' });
+  await expect(page.locator('.score-sheet').getByText('1º ritmo')).toBeVisible();
+
+  // mix e ajuste fino são de cada ritmo
+  const slots = p.getByRole('group', { name: 'Ritmos da música' });
+  await slots.getByRole('button', { name: '2º Valsa' }).click();
+  await p.getByRole('tab', { name: 'Mix' }).click();
+  const tune = p.getByRole('group', { name: 'Ajuste fino do ritmo' });
+  for (let i = 0; i < 5; i++) await tune.getByRole('button', { name: '−20 ms' }).click();
+  await p.getByRole('combobox', { name: 'Instrumento: Baixo' }).selectOption({ label: 'Tuba' });
+  await slots.getByRole('button', { name: '1º Marcha' }).click();
+  await expect(tune.locator('output')).toHaveText('no tempo');
+  await expect(p.getByRole('combobox', { name: 'Instrumento: Baixo' })).toHaveValue('');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await slots.getByRole('button', { name: '2º Valsa' }).click();
+  await expect(tune.locator('output')).toHaveText('100 ms antes');
+  await expect(p.getByRole('combobox', { name: 'Instrumento: Baixo' })).toHaveValue('58');
+
+  if (!(await page.evaluate(() => 'AudioContext' in window))) return;
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  const basses = () =>
+    page.evaluate(() => {
+      const all = (window as unknown as { basses: { hz: number; at: number }[] }).basses;
+      return all.map((b) => [b.hz, Math.round((b.at - all[0]!.at) * 1000)]);
+    });
+  await expect.poll(async () => (await basses()).length, { timeout: 15_000 }).toBe(6);
+  // a 120 BPM: compassos de 1 s em 2/4 e de 1,5 s em 3/4; a valsa sai 100 ms antes
+  expect(await basses()).toEqual([
+    [65, 0],
+    [65, 1000],
+    [131, 1900],
+    [131, 3400],
+    [65, 5000],
+    [65, 6000],
+  ]);
 });

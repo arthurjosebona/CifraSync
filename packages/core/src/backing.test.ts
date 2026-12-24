@@ -255,3 +255,110 @@ describe('texto das marcações', () => {
     expect(bad.issues[0]!.message).toMatch(/virar/);
   });
 });
+
+describe('troca de ritmo no meio da música', () => {
+  const twoFour = (drum: number) =>
+    parseStyle(
+      buildStyleFile({
+        time: [2, 4],
+        voices: { 9: [127, 0] },
+        channels: [{ src: 9, dst: 9, name: 'Drums', ntr: 1, ntt: 0 }],
+        sections: [
+          {
+            name: 'Main A',
+            beats: 4,
+            notes: [0, 1, 2, 3].map((at) => ({ ch: 9, at, dur: 0.25, midi: drum + at })),
+          },
+          { name: 'Fill In AA', beats: 2, notes: [{ ch: 9, at: 0, dur: 0.25, midi: 60 }] },
+        ],
+      }),
+    );
+  const waltz = parseStyle(
+    buildStyleFile({
+      time: [3, 4],
+      voices: { 9: [127, 0] },
+      channels: [{ src: 9, dst: 9, name: 'Drums', ntr: 1, ntt: 0 }],
+      sections: [
+        {
+          name: 'Main A',
+          beats: 3,
+          notes: [0, 1, 2].map((at) => ({ ch: 9, at, dur: 0.25, midi: 50 + at })),
+        },
+      ],
+    }),
+  );
+  const measures: Partial<ScoreMeasure>[] = [
+    {},
+    {},
+    {},
+    { time: '3/4', rhythm: 'style2' },
+    {},
+    { time: '2/4', rhythm: 'style1' },
+    {},
+  ];
+  const run = (o: BackingOptions, list = measures, main: typeof style | null = twoFour(40)) => {
+    const score = emptyScore({ time: '2/4', measures: list.map((m) => ({ notes: {}, ...m })) });
+    const timeline = buildTimeline(score);
+    const backing = buildBacking(main, score, timeline, o);
+    const bars = timeline.bars.map((b) =>
+      backing.notes
+        .filter((n) => n.start >= b.start && n.start < b.start + b.length)
+        .map((n) => [n.midi, (n.start - b.start) / PPQ]),
+    );
+    return { backing, bars };
+  };
+  const march = [
+    [40, 0],
+    [41, 1],
+  ];
+  const march2 = [
+    [42, 0],
+    [43, 1],
+  ];
+  const three = [
+    [50, 0],
+    [51, 1],
+    [52, 2],
+  ];
+
+  it('2/4, 3/4 e 2/4 de novo: cada ritmo entra do começo, no tempo 1', () => {
+    const { bars, backing } = run({ others: { 2: { style: waltz } } });
+    expect(bars).toEqual([march, march2, march, three, three, march, march2]);
+    expect(backing.lines.map((l) => [l.slot, l.id])).toEqual([
+      [1, 'ritmo:9:k0'],
+      [2, 'ritmo2:9:k0'],
+    ]);
+  });
+
+  it('sem o arquivo do segundo ritmo o trecho cala; sem o do principal, só ele cala', () => {
+    const quiet = run({ others: { 2: { style: null } } }).bars.map((b) => b.length);
+    expect(quiet).toEqual([2, 2, 2, 0, 0, 2, 2]);
+    const onlyWaltz = run({ others: { 2: { style: waltz } } }, measures, null).bars;
+    expect(onlyWaltz.map((b) => b.length)).toEqual([0, 0, 0, 3, 3, 0, 0]);
+  });
+
+  it('número sem ritmo definido segue no principal', () => {
+    expect(run({}).backing.lines.every((l) => l.slot === 1)).toBe(true);
+  });
+
+  it('virada automática antes da troca', () => {
+    const { bars } = run({ autoFill: true, others: { 2: { style: waltz } } });
+    expect(bars[2]).toEqual([[60, 0]]);
+    expect(bars[3]).toEqual(three);
+  });
+
+  it('na repetição, cada compasso volta com o ritmo que tem na folha', () => {
+    const list: Partial<ScoreMeasure>[] = [
+      { repeatStart: true },
+      { time: '3/4', rhythm: 'style2', repeatEnd: 2 } as Partial<ScoreMeasure>,
+    ];
+    const { bars } = run({ others: { 2: { style: waltz } } }, list);
+    expect(bars).toEqual([march, three, march, three]);
+  });
+
+  it('a marcação sobrevive à leitura e à escrita, e aparece na partitura', () => {
+    expect(formatRhythmMarks(parseRhythmMarks('style2 B fill'))).toBe('style2 B fill');
+    expect(parseRhythmMarks('style12').unknown).toEqual(['style12']);
+    expect(rhythmMarksLabel('style2 fill')).toBe('2º ritmo · Virada');
+  });
+});

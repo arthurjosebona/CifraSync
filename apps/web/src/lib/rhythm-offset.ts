@@ -31,8 +31,8 @@ function read(): Offsets {
 export function useRhythmOffset(songId: string | undefined, styleId: string | undefined) {
   const [offsets, setOffsets] = useState(read);
   const key = songId && styleId ? `${songId}|${styleId}` : null;
-  const own = key ? offsets.own[key] : undefined;
-  const ms = own ?? offsets.standard;
+  const msOf = (id: string) => offsets.own[`${songId}|${id}`] ?? offsets.standard;
+  const ms = styleId ? msOf(styleId) : offsets.standard;
   const update = (next: Offsets) => {
     setOffsets(next);
     try {
@@ -48,6 +48,8 @@ export function useRhythmOffset(songId: string | undefined, styleId: string | un
   };
   return {
     ms,
+    /** Ajuste de outro ritmo da mesma música. */
+    msOf,
     standard: offsets.standard,
     nudge: (by: number) => set(ms + by),
     useStandard: () => set(offsets.standard),

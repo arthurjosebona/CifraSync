@@ -1,0 +1,1 @@
+ALTER TABLE "song_rhythms" ADD COLUMN "extras" jsonb DEFAULT '{}'::jsonb NOT NULL;

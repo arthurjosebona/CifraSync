@@ -15,6 +15,8 @@ export interface BackingLine {
   /** Canal do ritmo (8 a 15): é por ele que o mix liga, desliga e regula o volume. */
   channel: number;
   voice: StyleVoice;
+  /** Ritmo a que pertence: 1 = principal, 2 a 9 = os que entram no meio da música. */
+  slot: number;
 }
 
 export interface BackingNote {
@@ -44,6 +46,11 @@ export interface BackingOptions {
   part?: 'A' | 'B' | 'C' | 'D';
   /** Virada sozinha no compasso antes de cada seção ou troca de trecho. */
   autoFill?: boolean;
+  /**
+   * Ritmos para os quais a partitura pode trocar ("style2"). `style: null` = falta o arquivo: o
+   * trecho fica em silêncio. Número que não está aqui segue no ritmo principal.
+   */
+  others?: Record<number, { style: Style | null; part?: BackingOptions['part'] }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -348,6 +355,7 @@ function lastAt(list: readonly { tick: number }[], tick: number): number {
 
 /** Pedaço contínuo de um trecho do ritmo sobre a partitura. */
 interface Segment {
+  slot: number;
   section: StyleSection;
   offset: number;
   start: number;
@@ -360,6 +368,7 @@ interface Break {
   end: number;
   action: 'stop' | 'hit' | 'hold';
   crash: boolean;
+  slot: number;
   section: StyleSection | null;
 }
 
@@ -386,13 +395,29 @@ function fillFor(style: Style, kind: 'fill' | 'break', to: string): StyleSection
   return kind === 'break' ? (s['Fill In BA'] ?? fill) : fill;
 }
 
-function plan(style: Style, score: Score, timeline: Timeline, options: BackingOptions) {
+/** Ritmo de cada compasso escrito. Como a fórmula, vale pela posição na folha, até nas repetições. */
+export function rhythmSlots(score: Score): number[] {
+  let slot = 1;
+  return score.measures.map((m) => (slot = parseRhythmMarks(m.rhythm).slot ?? slot));
+}
+
+type Slots = Map<number, { style: Style | null; part: 'A' | 'B' | 'C' | 'D' }>;
+
+function slotsOf(main: Style | null, options: BackingOptions): Slots {
+  const out: Slots = new Map([[1, { style: main, part: options.part ?? 'A' }]]);
+  for (const [n, o] of Object.entries(options.others ?? {}))
+    out.set(Number(n), { style: o.style, part: o.part ?? 'A' });
+  return out;
+}
+
+function plan(slots: Slots, score: Score, timeline: Timeline, options: BackingOptions) {
   const segments: Segment[] = [];
   const breaks: Break[] = [];
-  const crashes: number[] = [];
-  const styleBar = timeTicks(style.time);
+  const crashes: { slot: number; start: number }[] = [];
   const chords = harmonies(score, timeline);
-  const base = options.part ?? 'A';
+  const bySheet = rhythmSlots(score).map((n) => (slots.has(n) ? n : 1));
+  let slot = bySheet[timeline.bars[0]?.measure ?? 0] ?? 1;
+  let base = slots.get(slot)!.part;
   let part: RhythmPart = base;
   /** Posição dentro do trecho atual. */
   let pos = 0;
@@ -404,11 +429,22 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
     const nominal = timeTicks(bar.time);
     // anacruse: o ritmo entra no compasso cheio
     if (i === 0 && bar.length < nominal && !measure.rhythm) return;
+    if (bySheet[bar.measure] !== slot) {
+      // ritmo novo: começa do primeiro compasso dele
+      slot = bySheet[bar.measure]!;
+      base = slots.get(slot)!.part;
+      part = base;
+      pos = 0;
+      count = 0;
+    }
     if (marks.part) {
       part = marks.part;
       pos = 0;
       count = 0;
     }
+    const { style } = slots.get(slot)!;
+    if (!style) return;
+    const styleBar = timeTicks(style.time);
     let section = sectionFor(style, part);
     if (letterOf(part) === null && section && pos >= section.length) {
       // a introdução acabou: segue no trecho principal. Depois do final, silêncio
@@ -418,7 +454,9 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
       count = 0;
       section = sectionFor(style, part);
     }
-    const next = timeline.bars[i + 1] && score.measures[timeline.bars[i + 1]!.measure]!;
+    const nextBar = timeline.bars[i + 1];
+    const next = nextBar && score.measures[nextBar.measure]!;
+    const switches = !!nextBar && bySheet[nextBar.measure] !== slot;
     const nextPart = next ? parseRhythmMarks(next.rhythm).part : undefined;
     const current = letterOf(part);
     const auto =
@@ -426,9 +464,13 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
       !!current &&
       !!next &&
       !marks.events.length &&
-      (!!next.section || (!!nextPart && nextPart !== part && !nextPart.startsWith('intro')));
+      (!!next.section ||
+        switches ||
+        (!!nextPart && nextPart !== part && !nextPart.startsWith('intro')));
     const fillKind = marks.fill ?? (auto ? 'fill' : null);
-    const fill = fillKind && fillFor(style, fillKind, letterOf(nextPart ?? '') ?? current ?? base);
+    const fill =
+      fillKind &&
+      fillFor(style, fillKind, (!switches && letterOf(nextPart ?? '')) || current || base);
 
     /** Compassos que se encaixam (2/4 num ritmo 4/4) seguem em frente; os outros recomeçam. */
     const fits = styleBar % nominal === 0 || nominal % styleBar === 0;
@@ -437,13 +479,13 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
     if (fits && bar.length >= nominal) pos = Math.ceil(pos / grid) * grid;
     if (fill) {
       const offset = fits && nominal < styleBar ? styleBar - nominal : 0;
-      push(segments, fill, offset, bar.start, bar.length, false);
+      push(segments, slot, fill, offset, bar.start, bar.length, false);
       pos = 0;
       count = 0;
     } else if (section) {
       const loop = letterOf(part) !== null;
       const offset = fits ? pos : (count * styleBar) % section.length;
-      push(segments, section, offset, bar.start, bar.length, loop, fits ? 0 : styleBar);
+      push(segments, slot, section, offset, bar.start, bar.length, loop, fits ? 0 : styleBar);
       pos += bar.length;
       count++;
     }
@@ -453,13 +495,14 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
     const at = (beat: number) => bar.start + Math.round((beat - 1) * unit);
     const end = bar.start + bar.length;
     const events = marks.events.filter((e) => at(e.beat) < end);
-    for (const e of events) if (e.action === 'crash') crashes.push(at(e.beat));
+    for (const e of events) if (e.action === 'crash') crashes.push({ slot, start: at(e.beat) });
     const cuts = events.filter((e) => e.action !== 'crash');
     cuts.forEach((e, k) => {
       if (e.action === 'go' || e.action === 'crash') return;
       const from = at(e.beat);
       const to = cuts[k + 1] ? at(cuts[k + 1]!.beat) : end;
-      addBreak(breaks, chords, { start: from, end: to, action: e.action, crash: e.crash, section });
+      const { action, crash } = e;
+      addBreak(breaks, chords, { start: from, end: to, action, crash, slot, section });
     });
   });
   return { segments, breaks, crashes, chords };
@@ -467,6 +510,7 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
 
 function push(
   out: Segment[],
+  slot: number,
   section: StyleSection,
   offset: number,
   start: number,
@@ -485,11 +529,12 @@ function push(
     const last = out.at(-1);
     if (
       last?.section === section &&
+      last.slot === slot &&
       last.start + last.length === start + done &&
       last.offset + last.length === at
     )
       last.length += n;
-    else out.push({ section, offset: at, start: start + done, length: n });
+    else out.push({ slot, section, offset: at, start: start + done, length: n });
     done += n;
     at = wrapAt ? offset : 0;
     if (!loop && !wrapAt && done < length) return;
@@ -505,6 +550,7 @@ function addBreak(out: Break[], chords: HarmonyAt[], b: Break) {
     b.action === 'hold' &&
     last?.action === 'hold' &&
     last.end === b.start &&
+    last.slot === b.slot &&
     !changed &&
     !b.crash
   )
@@ -567,8 +613,8 @@ function drumKey(midi: number, program: number): number {
   return (program === 40 ? XG_BRUSH : XG_DRUMS)[midi] ?? (midi < 13 ? -1 : midi);
 }
 
-const lineId = (channel: number, v: StyleVoice) =>
-  `ritmo:${channel}:${v.drum ? 'k' : 'p'}${v.program}${v.mega ? 'm' : ''}`;
+const lineId = (slot: number, channel: number, v: StyleVoice) =>
+  `ritmo${slot > 1 ? slot : ''}:${channel}:${v.drum ? 'k' : 'p'}${v.program}${v.mega ? 'm' : ''}`;
 
 /** MegaVoice guarda articulações na intensidade e ruídos de corda nas notas agudas. */
 function plainVelocity(velocity: number): number {
@@ -580,18 +626,19 @@ function plainVelocity(velocity: number): number {
 }
 
 export function buildBacking(
-  style: Style,
+  style: Style | null,
   score: Score,
   timeline: Timeline,
   options: BackingOptions = {},
 ): Backing {
-  const { segments, breaks, crashes, chords } = plan(style, score, timeline, options);
+  const slots = slotsOf(style, options);
+  const { segments, breaks, crashes, chords } = plan(slots, score, timeline, options);
   const lines = new Map<string, BackingLine>();
   const notes: BackingNote[] = [];
   const controls: BackingControl[] = [];
-  const lineOf = (t: StyleTrack) => {
-    const id = lineId(t.channel, t.voice);
-    if (!lines.has(id)) lines.set(id, { id, channel: t.channel, voice: t.voice });
+  const lineOf = (slot: number, t: StyleTrack) => {
+    const id = lineId(slot, t.channel, t.voice);
+    if (!lines.has(id)) lines.set(id, { id, channel: t.channel, voice: t.voice, slot });
     return id;
   };
   const leadings = new Map<string, Map<number, number>>();
@@ -610,17 +657,22 @@ export function buildBacking(
   const breakAfter = (tick: number) => breaks.find((b) => b.end > tick);
 
   // ritmos gravados baixos ficam na mesma altura dos outros
-  const loudest = Math.max(
-    1,
-    ...Object.values(style.sections).flatMap((s) =>
-      s.tracks.flatMap((t) => t.controls.filter((c) => c.kind === 7).map((c) => c.value)),
-    ),
+  const loudest = new Map(
+    [...slots].map(([slot, s]) => [
+      slot,
+      Math.max(
+        1,
+        ...Object.values(s.style?.sections ?? {}).flatMap((x) =>
+          x.tracks.flatMap((t) => t.controls.filter((c) => c.kind === 7).map((c) => c.value)),
+        ),
+      ),
+    ]),
   );
-  const volume = (v: number) => Math.min(127, Math.round((v * 110) / loudest));
 
   for (const seg of segments) {
+    const volume = (v: number) => Math.min(127, Math.round((v * 110) / loudest.get(seg.slot)!));
     for (const t of seg.section.tracks) {
-      const line = lineOf(t);
+      const line = lineOf(seg.slot, t);
       const to = seg.offset + seg.length;
       // cada pedaço começa do zero: nenhum efeito do trecho anterior sobra
       const initial = new Map<number | 'bend', number>([
@@ -692,7 +744,7 @@ export function buildBacking(
     const length = b.action === 'hold' ? b.end - b.start : Math.min(b.end - b.start, PPQ * 0.4);
     const kit = drums(b.section);
     if (kit) {
-      const line = lineOf(kit);
+      const line = lineOf(b.slot, kit);
       const strike = b.crash ? [KICK, CRASH] : b.action === 'hit' ? [KICK, SNARE] : [KICK];
       for (const midi of strike)
         notes.push({ line, start: b.start, duration: length, midi, velocity: 110 });
@@ -711,13 +763,20 @@ export function buildBacking(
           : usable.filter((n) => n.tick - first.tick < PPQ / 8).map((n) => n.midi);
       const midis = new Set(together.map((m) => pitch(t, m, PPQ, h)));
       for (const midi of midis)
-        notes.push({ line: lineOf(t), start: b.start, duration: length, midi, velocity: 105 });
+        notes.push({
+          line: lineOf(b.slot, t),
+          start: b.start,
+          duration: length,
+          midi,
+          velocity: 105,
+        });
     }
   }
-  const kit = drums(sectionFor(style, 'A'));
-  if (kit)
-    for (const start of crashes)
-      notes.push({ line: lineOf(kit), start, duration: PPQ, midi: CRASH, velocity: 110 });
+  for (const { slot, start } of crashes) {
+    const kit = drums(sectionFor(slots.get(slot)!.style!, 'A'));
+    if (kit)
+      notes.push({ line: lineOf(slot, kit), start, duration: PPQ, midi: CRASH, velocity: 110 });
+  }
 
   notes.sort((a, b) => a.start - b.start);
   controls.sort((a, b) => a.start - b.start);

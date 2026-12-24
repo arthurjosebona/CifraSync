@@ -156,6 +156,15 @@ const RhythmFile = {
   styleName: z.string().min(1).max(200),
 };
 
+/** Ritmo que entra no meio da música, onde a partitura marca a troca. */
+export const ExtraRhythm = z.object({
+  ...RhythmFile,
+  mixId: Id.nullable(),
+  mix: MixChannels,
+  part: z.enum(['A', 'B', 'C', 'D']),
+});
+export type ExtraRhythm = z.infer<typeof ExtraRhythm>;
+
 /**
  * Acompanhamento de uma música (ADR 0013). O do grupo é um por música, com o mesmo id dela, e
  * qualquer membro troca; o individual é de uma pessoa só e pode conviver com o do grupo.
@@ -173,6 +182,8 @@ export const SongRhythm = SyncColumns.extend({
   mix: MixChannels,
   part: z.enum(['A', 'B', 'C', 'D']),
   autoFill: z.boolean(),
+  /** Outros ritmos da música, pelo número marcado na partitura. Apps antigos não enviam. */
+  extras: z.record(z.string().regex(/^[2-9]$/), ExtraRhythm).optional(),
 });
 export type SongRhythm = z.infer<typeof SongRhythm>;
 

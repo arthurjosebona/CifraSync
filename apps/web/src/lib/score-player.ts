@@ -145,8 +145,10 @@ export class ScorePlayer {
   private backing: BackingSetup | null = null;
   /** Volume de cada linha do acompanhamento; 0 = desligada. */
   private backingVolumes = new Map<string, number>();
-  /** Quanto o acompanhamento toca depois do tempo (negativo = antes), em segundos. */
-  private backingOffset = 0;
+  /** Quanto cada ritmo da música toca depois do tempo (negativo = antes), em segundos. */
+  private backingOffsets = new Map<number, number>();
+  /** Ritmo a que cada linha do acompanhamento pertence. */
+  private lineSlots = new Map<string, number>();
   private nextBacking = 0;
   private nextControl = 0;
   /** Volume e expressão em vigor, para os sons do app também seguirem o ritmo. */
@@ -186,14 +188,24 @@ export class ScorePlayer {
    */
   setBacking(setup: BackingSetup | null) {
     this.backing = setup;
+    this.lineSlots = new Map(setup?.backing.lines.map((l) => [l.id, l.slot]));
     for (const s of setup?.sounds.values() ?? []) s.load().catch(() => undefined);
     if (!this.playing) return;
     void this.prepareSounds();
-    this.seekBacking(this.scheduled - this.backingOffset * this.rate);
+    this.seekBacking(this.scheduled - this.earliestOffset() * this.rate);
   }
 
-  setBackingOffset(seconds: number) {
-    this.backingOffset = seconds;
+  setBackingOffsets(seconds: Map<number, number>) {
+    this.backingOffsets = seconds;
+  }
+
+  private offsetOf(line: string) {
+    return this.backingOffsets.get(this.lineSlots.get(line) ?? 1) ?? 0;
+  }
+
+  /** O ritmo mais adiantado decide até onde olhar à frente. */
+  private earliestOffset() {
+    return this.backingOffsets.size ? Math.min(...this.backingOffsets.values()) : 0;
   }
 
   setBackingVolumes(volumes: Map<string, number>) {
@@ -529,7 +541,7 @@ export class ScorePlayer {
 
   /** Espera antes de começar, para o acompanhamento adiantado não perder o primeiro tempo. */
   private backingLead() {
-    return this.backing ? Math.max(0, -this.backingOffset) : 0;
+    return this.backing ? Math.max(0, -this.earliestOffset()) : 0;
   }
 
   private seekPointers() {
@@ -576,21 +588,20 @@ export class ScorePlayer {
 
   private scheduleBacking(ctx: AudioContext, until: number) {
     if (!this.backing) return;
-    const offset = this.backingOffset;
-    const horizon = until - offset * this.rate;
+    const horizon = until - this.earliestOffset() * this.rate;
     const { notes, controls, lines } = this.backing.backing;
     // os controles vão na frente: a nota do mesmo instante já sai com eles
     for (; this.nextControl < controls.length; this.nextControl++) {
       const c = controls[this.nextControl]!;
       const at = tickToTime(this.map, c.start);
       if (at > horizon) break;
-      this.applyControl(c, Math.max(this.ctxTimeOf(at) + offset, ctx.currentTime));
+      this.applyControl(c, Math.max(this.ctxTimeOf(at) + this.offsetOf(c.line), ctx.currentTime));
     }
     for (; this.nextBacking < notes.length; this.nextBacking++) {
       const n = notes[this.nextBacking]!;
       const at = tickToTime(this.map, n.start);
       if (at > horizon) break;
-      const when = this.ctxTimeOf(at) + offset;
+      const when = this.ctxTimeOf(at) + this.offsetOf(n.line);
       if (when < ctx.currentTime - 0.08 || !this.backingVolumes.get(n.line)) continue;
       const start = Math.max(when, ctx.currentTime);
       const seconds = (tickToTime(this.map, n.start + n.duration) - at) / this.rate;
