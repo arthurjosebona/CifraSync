@@ -497,7 +497,7 @@ export function deleteMeasure(score: Score, index: number): Score {
   const { time, key, bpm, rhythm } = score.measures[index]!;
   const measures = score.measures.filter((_, i) => i !== index);
   const next = measures[index];
-  const { part } = parseRhythmMarks(rhythm);
+  const { part, slot } = parseRhythmMarks(rhythm);
   const nextMarks = parseRhythmMarks(next?.rhythm);
   if (next)
     measures[index] = {
@@ -505,7 +505,16 @@ export function deleteMeasure(score: Score, index: number): Score {
       ...(key ? { key } : {}),
       ...(bpm ? { bpm } : {}),
       ...next,
-      ...(part && !nextMarks.part ? { rhythm: formatRhythmMarks({ ...nextMarks, part }) } : {}),
+      ...((part && !nextMarks.part) || (slot && !nextMarks.slot)
+        ? {
+            rhythm: formatRhythmMarks({
+              ...(slot ? { slot } : {}),
+              // o trecho é do ritmo que saía: não passa para outro ritmo
+              ...(part && !nextMarks.slot ? { part } : {}),
+              ...nextMarks,
+            }),
+          }
+        : {}),
     };
   return { ...score, measures };
 }

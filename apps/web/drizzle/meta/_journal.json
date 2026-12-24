@@ -43,6 +43,13 @@
       "when": 1798119807779,
       "tag": "0005_ritmos",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798144732126,
+      "tag": "0006_troca_de_ritmo",
+      "breakpoints": true
     }
   ]
 }

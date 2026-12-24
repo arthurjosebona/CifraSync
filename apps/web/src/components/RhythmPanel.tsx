@@ -1,4 +1,9 @@
-import type { ScoreMeasure, TimeSig } from '@cifrasync/core';
+import {
+  formatRhythmMarks,
+  parseRhythmMarks,
+  type ScoreMeasure,
+  type TimeSig,
+} from '@cifrasync/core';
 import type { MixChannels } from '@cifrasync/shared';
 import { deleteRhythmMix, saveRhythmMix } from '@cifrasync/sync';
 import { ChevronRight, FileUp, RotateCcw, Trash2 } from 'lucide-react';
@@ -71,10 +76,12 @@ export function RhythmPanel({
   onToggle: () => void;
   onUseInsteadOfAudio: () => void;
   /** Ausente para quem não é dono da música. */
-  onMark: ((rhythm: string | undefined) => void) | undefined;
+  onMark: ((rhythm: string | undefined, measure: number) => void) | undefined;
 }) {
   const [tab, setTab] = useState<'mix' | 'compasso'>('mix');
   const [picking, setPicking] = useState(false);
+  /** Troca sendo criada: o número do ritmo e o compasso, que não muda se a música andar. */
+  const [adding, setAdding] = useState<{ slot: number; measure: typeof measure } | null>(null);
   const { row, mix } = rhythm;
   const missing = useImportStyles();
   const sounds = useAddSoundFont();
@@ -92,9 +99,31 @@ export function RhythmPanel({
     />
   );
 
+  const markSlot = (slot: number | null, m = measure) => {
+    const { slot: _old, ...rest } = parseRhythmMarks(m.data.rhythm);
+    onMark?.(formatRhythmMarks(slot ? { ...rest, slot } : rest) || undefined, m.index);
+  };
+  const addPicker = adding && (
+    <RhythmPicker
+      files={rhythm.files}
+      current={
+        rhythm.slots.some((s) => s.slot === adding.slot) ? rhythm.fileIdOf(adding.slot) : undefined
+      }
+      time={`${adding.measure.time.num}/${adding.measure.time.den}`}
+      playing={playing}
+      onToggle={onToggle}
+      onPick={(f) =>
+        void rhythm.defineSlot(adding.slot, f).then(() => markSlot(adding.slot, adding.measure))
+      }
+      onClose={() => setAdding(null)}
+    />
+  );
+  const freeSlot = rhythm.freeSlot;
+
   return (
     <div className="flex flex-col gap-3 text-sm">
       {picker}
+      {addPicker}
       {(inGroup || rhythm.own) && (
         <div className="flex flex-wrap items-center gap-2">
           <div
@@ -138,6 +167,23 @@ export function RhythmPanel({
         </div>
       )}
 
+      {rhythm.slots.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Ritmos da música">
+          {rhythm.slots.map((s) => (
+            <button
+              key={s.slot}
+              type="button"
+              aria-pressed={s.slot === rhythm.slot}
+              onClick={() => rhythm.showSlot(s.slot)}
+              className={`min-h-11 max-w-full truncate rounded-lg border px-3 ${s.slot === rhythm.slot ? 'border-accent bg-accent text-accent-contrast' : 'border-border hover:bg-surface-2'}`}
+            >
+              {s.slot}º {s.name ?? 'sem ritmo'}
+              {s.missing && ' (falta o arquivo)'}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <Button className="min-w-0 flex-1" onClick={() => setPicking(true)}>
           <span className="min-w-0 flex-1 truncate text-left">
@@ -145,7 +191,7 @@ export function RhythmPanel({
           </span>
           <ChevronRight className="size-4 shrink-0" aria-hidden />
         </Button>
-        {row && (
+        {row && rhythm.slot === 1 && (
           <IconButton
             label="Tirar o ritmo desta música"
             onClick={() => {
@@ -326,12 +372,32 @@ export function RhythmPanel({
                 Toque num compasso da partitura para marcá-lo. As marcações ficam na partitura e
                 valem para todos que a têm.
               </p>
+              <label className="flex flex-wrap items-center gap-2">
+                <span className="text-muted">Ritmo daqui em diante</span>
+                <Select
+                  className="min-w-52 flex-1"
+                  value={parseRhythmMarks(measure.data.rhythm).slot ?? ''}
+                  onChange={(e) => {
+                    if (e.target.value === 'new') {
+                      if (freeSlot) setAdding({ slot: freeSlot, measure });
+                    } else markSlot(Number(e.target.value) || null);
+                  }}
+                >
+                  <option value="">Segue como está</option>
+                  {rhythm.choices.map((c) => (
+                    <option key={c.slot} value={c.slot}>
+                      {c.slot}º ritmo: {c.name}
+                    </option>
+                  ))}
+                  {freeSlot && <option value="new">Trocar para outro ritmo…</option>}
+                </Select>
+              </label>
               <RhythmMarksEditor
                 key={measure.index}
                 value={measure.data.rhythm}
                 time={measure.time}
-                style={rhythm.style}
-                onChange={onMark}
+                style={rhythm.styleAtMeasure(measure.index)}
+                onChange={(marks) => onMark(marks, measure.index)}
               />
             </>
           ) : (

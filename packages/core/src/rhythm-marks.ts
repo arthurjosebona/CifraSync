@@ -1,7 +1,7 @@
 /**
  * Marcações de acompanhamento de um compasso, num texto curto dentro da partitura:
- * "B fill", "hit+@1 go@3", "hold@1". O trecho (A–D, introdução, final) vale até a próxima troca;
- * o resto vale só naquele compasso.
+ * "B fill", "hit+@1 go@3", "hold@1", "style2". O trecho (A–D, introdução, final) e o ritmo (style)
+ * valem até a próxima troca; o resto vale só naquele compasso.
  */
 export const RHYTHM_PARTS = [
   'intro',
@@ -32,7 +32,12 @@ export interface RhythmEvent {
   crash: boolean;
 }
 
+/** A música tem um ritmo principal (1) e pode trocar para outros (2 a 9) no meio. */
+export const MAX_RHYTHM_SLOT = 9;
+
 export interface RhythmMarks {
+  /** Ritmo que entra neste compasso; qual arquivo é cada número fica no acompanhamento da música. */
+  slot?: number;
   part?: RhythmPart;
   fill?: 'fill' | 'break';
   events: RhythmEvent[];
@@ -48,6 +53,7 @@ export function parseRhythmMarks(text: string | undefined): RhythmMarks {
     const action = ACTIONS.find((a) => a === m?.[1]);
     const beat = Number(m?.[3]?.replace(',', '.'));
     if (part) out.part = part;
+    else if (/^style[1-9]$/.test(token)) out.slot = Number(token.slice(5));
     else if (token === 'fill' || token === 'break') out.fill = token;
     else if (action && beat >= 1)
       out.events.push({ action, beat, crash: action === 'crash' || m![2] === '+' });
@@ -59,6 +65,7 @@ export function parseRhythmMarks(text: string | undefined): RhythmMarks {
 
 export function formatRhythmMarks(m: Omit<RhythmMarks, 'unknown'>): string {
   return [
+    m.slot ? `style${m.slot}` : '',
     m.part ?? '',
     m.fill ?? '',
     ...[...m.events]
@@ -88,6 +95,7 @@ export function rhythmPartLabel(p: RhythmPart): string {
 export function rhythmMarksLabel(text: string | undefined): string {
   const m = parseRhythmMarks(text);
   return [
+    m.slot ? `${m.slot}º ritmo` : '',
     m.part ? (m.part.length === 1 ? `Ritmo ${m.part}` : rhythmPartLabel(m.part)) : '',
     m.fill === 'fill' ? 'Virada' : m.fill === 'break' ? 'Breque' : '',
     ...m.events.map((e) => {

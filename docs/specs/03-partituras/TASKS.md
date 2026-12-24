@@ -19,4 +19,5 @@ Implementa o [PLAN](PLAN.md). Branch: `feature/partituras`.
 - [x] **P16** — Sincronia do playback compartilhada pelo grupo ([prompt 0022](../../prompts/0022-sincronia-do-grupo.md), [ADR 0012](../../adr/0012-sincronia-do-playback-por-grupo.md)).
 - [ ] **P14** 👤 — Testar com um SoundFont real, de ouvido, no navegador, no Android e no desktop.
 - [x] **P17** — Acompanhamento por ritmos, com mixes e marcações ([prompt 0023](../../prompts/0023-ritmos.md), [ADR 0013](../../adr/0013-acompanhamento-por-ritmos.md)).
+- [x] **P19** — Troca de ritmo no meio da música, com mix e ajuste fino de cada um ([ADR 0013](../../adr/0013-acompanhamento-por-ritmos.md)).
 - [ ] **P18** 👤 — Ouvir os ritmos reais em algumas músicas e comparar com o JJazzLab.

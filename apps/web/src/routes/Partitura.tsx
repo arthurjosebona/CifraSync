@@ -702,12 +702,10 @@ export function ScoreScreen({
                 }}
                 onMark={
                   isMine
-                    ? (mark) =>
-                        void saveSong(db, {
+                    ? (mark, at) =>
+                        saveSong(db, {
                           id: song.id,
-                          score: stringifyScore(
-                            patchMeasure(written, measureNow, { rhythm: mark }),
-                          ),
+                          score: stringifyScore(patchMeasure(written, at, { rhythm: mark })),
                         })
                     : undefined
                 }
@@ -1195,12 +1193,12 @@ export function ScoreScreen({
               >
                 <Music2 className="size-5" />
               </Toggle>
-              {rhythm.row && !practice && !withAudio && (
+              {rhythm.active && !practice && !withAudio && (
                 <Toggle
-                  on={prefs.backing && !rhythm.missing}
+                  on={prefs.backing && !rhythm.silent}
                   label="Acompanhamento"
                   onClick={() =>
-                    rhythm.missing ? setPanel('ritmo') : setPrefs({ backing: !prefs.backing })
+                    rhythm.silent ? setPanel('ritmo') : setPrefs({ backing: !prefs.backing })
                   }
                 >
                   <Drum className="size-5" />
@@ -1231,7 +1229,7 @@ export function ScoreScreen({
                   aria-expanded={panel === 'ritmo'}
                   onClick={() => setPanel(panel === 'ritmo' ? null : 'ritmo')}
                 >
-                  <Drum className={`size-4 ${rhythm.row ? 'text-accent' : ''}`} aria-hidden />
+                  <Drum className={`size-4 ${rhythm.active ? 'text-accent' : ''}`} aria-hidden />
                   Ritmo
                 </Button>
               )}

@@ -83,6 +83,22 @@ describe('editor de partitura', () => {
     expect(deleteMeasure(s, 1).measures[1]).toMatchObject({ key: 'D', notes: { melodia: 'E4/1' } });
   });
 
+  it('remover o compasso da troca de ritmo passa a troca para o seguinte', () => {
+    const after = (first: string, second?: string) =>
+      deleteMeasure(
+        emptyScore({
+          measures: [
+            { notes: {}, rhythm: first },
+            { notes: {}, ...(second ? { rhythm: second } : {}) },
+          ],
+        }),
+        0,
+      ).measures[0]!.rhythm;
+    expect(after('style2 B fill')).toBe('style2 B');
+    expect(after('style2', 'fill')).toBe('style2 fill');
+    expect(after('style2 B', 'style1')).toBe('style1');
+  });
+
   it('letras seguem a armadura e a oitava mais próxima', () => {
     expect(keyAccidental('G', 'F')).toBe(1);
     expect(keyAccidental('Eb', 'A')).toBe(-1);
