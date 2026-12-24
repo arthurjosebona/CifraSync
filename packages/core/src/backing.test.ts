@@ -223,6 +223,17 @@ describe('trechos e marcações', () => {
     expect(play([{ chords: 'C@1' }], {}, '6/4').drums[0]).toHaveLength(6);
   });
 
+  it('compasso incompleto no meio da música não desloca o ritmo dos seguintes', () => {
+    const part = emptyScore().parts[0]!.id;
+    const short = (notes: string) => ({ partial: true, notes: { [part]: notes } });
+    const beats = (measures: Partial<ScoreMeasure>[]) =>
+      play([{ chords: 'C@1' }, ...measures, {}, {}]).bass.map((n) => n.beat);
+    // sozinho, com um tempo só: o compasso seguinte recomeça no primeiro tempo do ritmo
+    expect(beats([short('C5/4')])).toEqual([0, 2, 4, 5, 7, 9, 11]);
+    // dois pedaços que se completam (repetição com anacruse) valem um compasso
+    expect(beats([short('C5/4 C5/4 C5/4'), short('C5/4')])).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+  });
+
   it('entra depois da anacruse', () => {
     const { drums } = play([{ partial: true, notes: { melodia: 'G4/4' } }, { chords: 'C@1' }]);
     expect(drums.map((d) => d.length)).toEqual([0, 4]);
