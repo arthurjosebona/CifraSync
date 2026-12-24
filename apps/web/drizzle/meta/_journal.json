@@ -29,6 +29,13 @@
       "when": 1797949509759,
       "tag": "0003_partituras",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798115300275,
+      "tag": "0004_sincronia_do_grupo",
+      "breakpoints": true
     }
   ]
 }

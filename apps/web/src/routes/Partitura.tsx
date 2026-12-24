@@ -12,7 +12,7 @@ import {
   transposeScore,
   type SyncPoint,
 } from '@cifrasync/core';
-import { deletePlayback, getPlayback, savePlayback, saveSong } from '@cifrasync/sync';
+import { deletePlayback, getPlayback, savePlayback, saveSong, saveSongSync } from '@cifrasync/sync';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeft,
@@ -40,6 +40,7 @@ import { Button, Field, IconButton, Input, Select } from '../components/ui';
 import { db, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
 import { keyLabel } from '../lib/music';
+import { ownSyncOf, useFileHash, useSharedSync, useSongGroup } from '../lib/playback-sync';
 import { ScorePlayer } from '../lib/score-player';
 import { MAX_BPM, MIN_BPM, practiceBpm, savePracticeBpm, useScorePrefs } from '../lib/score-prefs';
 import { soundName } from '../lib/sound-catalog';
@@ -193,10 +194,14 @@ export function ScoreScreen({
   const bpm = practice?.bpm ?? songBpm;
 
   const withAudio = !!audio && usePlaybackAudio && !practice;
-  const sharedPoints = written?.playback?.points;
-  const points = (isMine ? sharedPoints : (audio?.sync ?? sharedPoints)) ?? NO_POINTS;
+  const sharedSync = useSharedSync(song, written, myId, playing.playing);
+  const ownSync = useMemo(() => ownSyncOf(audio), [audio]);
+  const activeSync = ownSync ?? sharedSync;
+  const songGroup = useSongGroup(id, sharedSync?.userId);
+  const fileHash = useFileHash(audio?.data);
+  const points = activeSync?.points ?? NO_POINTS;
   /** BPM constante da gravação, se a sincronia foi feita assim: não depende do BPM da música. */
-  const steadyBpm = (!isMine && audio?.sync ? audio.syncBpm : written?.playback?.bpm) ?? null;
+  const steadyBpm = activeSync?.bpm ?? null;
   const mapBpm = withAudio && points.length ? (steadyBpm ?? bpm) : bpm;
   const nominal = useMemo(
     () => (score && timeline ? bpmTimeMap(score, timeline, mapBpm) : null),
@@ -311,10 +316,36 @@ export function ScoreScreen({
   };
 
   // ------------------------------------------------------------ playback e sincronia
-  const savePoints = async (next: SyncPoint[], steady: number | null) => {
-    if (!written || !song) return;
+  const syncedBy =
+    sharedSync?.userId === myId ? 'você' : (songGroup?.author ?? 'outra pessoa do grupo');
+  /** O áudio daqui não é o usado na sincronia do grupo: a partitura pode ficar fora do tempo. */
+  const otherFile =
+    !ownSync && !!sharedSync?.fileHash && !!fileHash && sharedSync.fileHash !== fileHash;
+
+  /** Ajuste só desta pessoa (`null` volta para a sincronia do grupo). */
+  const saveOwnSync = async (next: SyncPoint[] | null, steady: number | null) => {
+    if (!audio) return;
+    const { sync: _points, syncBpm: _bpm, ...rest } = audio;
+    await savePlayback(db, {
+      ...rest,
+      ...(next ? { sync: next } : {}),
+      ...(next && steady ? { syncBpm: steady } : {}),
+    });
+  };
+
+  const savePoints = async (next: SyncPoint[], steady: number | null, toGroup = !ownSync) => {
+    if (!written || !song || !audio) return;
     const rounded = next.map((p) => ({ bar: p.bar, time: Math.round(p.time * 1000) / 1000 }));
-    if (isMine) {
+    if (!toGroup) return saveOwnSync(rounded, steady);
+    await saveSongSync(db, {
+      songId: song.id,
+      fileName: audio.name.slice(0, 255),
+      fileHash: fileHash ?? '',
+      points: rounded,
+      bpm: steady,
+    });
+    // também dentro da partitura: é de lá que as versões antigas do app e o backup leem
+    if (isMine)
       await saveSong(db, {
         id: song.id,
         score: stringifyScore({
@@ -322,14 +353,10 @@ export function ScoreScreen({
           playback: {
             points: rounded,
             ...(steady ? { bpm: steady } : {}),
-            ...(audio ? { file: audio.name } : {}),
+            file: audio.name,
           },
         }),
       });
-    } else if (audio) {
-      const { syncBpm: _old, ...rest } = audio;
-      await savePlayback(db, { ...rest, sync: rounded, ...(steady ? { syncBpm: steady } : {}) });
-    }
   };
 
   const chooseAudio = async () => {
@@ -736,6 +763,53 @@ export function ScoreScreen({
                         ? `Compasso ${points[0]!.bar} em ${points[0]!.time.toFixed(2)} s, seguindo o BPM da música.`
                         : `${points.length} compassos marcados · andamento variável, em média ${Math.round(recordedBpm ?? bpm)} BPM.`}
                 </p>
+                {ownSync ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-full">Usando um ajuste só seu, neste aparelho.</span>
+                    {sharedSync && (
+                      <Button onClick={() => void saveOwnSync(null, null)}>
+                        Usar a sincronia do grupo
+                      </Button>
+                    )}
+                    {(songGroup?.inGroup || isMine) && (
+                      <Button
+                        title="Substitui a sincronia de todos por este ajuste"
+                        onClick={() =>
+                          void savePoints(points, steadyBpm, true).then(() =>
+                            saveOwnSync(null, null),
+                          )
+                        }
+                      >
+                        Usar este ajuste para todos
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  songGroup?.inGroup && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-full">
+                        {sharedSync ? (
+                          <>
+                            Sincronizado por <strong>{syncedBy}</strong>.{' '}
+                          </>
+                        ) : null}
+                        O que você mudar aqui vale para todo o grupo.
+                      </span>
+                      {sharedSync && (
+                        <Button onClick={() => void saveOwnSync(points, steadyBpm)}>
+                          Ajustar só para mim
+                        </Button>
+                      )}
+                    </div>
+                  )
+                )}
+                {otherFile && (
+                  <p role="status" className="rounded-xl border border-border p-3">
+                    O seu áudio não é o mesmo arquivo usado na sincronia (“{sharedSync?.fileName}”).
+                    Se a partitura ficar fora do tempo, peça o mesmo arquivo a quem sincronizou ou
+                    ajuste só para você.
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="primary" onClick={startTempo} disabled={!usePlaybackAudio}>
                     {steadyBpm ? 'Mudar BPM e começo' : 'Informar BPM e começo'}
@@ -780,12 +854,12 @@ export function ScoreScreen({
               <div className="flex flex-col items-start gap-3 text-sm">
                 <p className="text-muted">
                   Escolha o áudio (playback) desta música para tocar junto com a partitura. O
-                  arquivo fica só neste aparelho; a sincronia vai com a música para os outros.
-                  {written.playback?.file && (
+                  arquivo fica só neste aparelho; a sincronia vai com a música para todo o grupo.
+                  {sharedSync?.fileName && (
                     <>
                       {' '}
-                      Já existe sincronia feita com <strong>{written.playback.file}</strong>:
-                      escolha o mesmo arquivo.
+                      Já está sincronizada por {syncedBy} com <strong>{sharedSync.fileName}</strong>
+                      : escolha o mesmo arquivo.
                     </>
                   )}
                 </p>

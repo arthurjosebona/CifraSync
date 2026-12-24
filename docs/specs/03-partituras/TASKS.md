@@ -16,4 +16,5 @@ Implementa o [PLAN](PLAN.md). Branch: `feature/partituras`.
 - [x] **P12** — Música é cifra ou partitura; partitura dentro do palco no repertório ([prompt 0015](../../prompts/0015-partitura-no-repertorio.md)).
 - [x] **P13** — Sons de arquivos SoundFont ([prompt 0019](../../prompts/0019-sons-soundfont.md), [ADR 0010](../../adr/0010-sons-de-soundfont.md)).
 - [x] **P15** — Sincronia pelo BPM e BPM inteiro ao marcar compassos ([prompt 0020](../../prompts/0020-sincronia-por-bpm.md)).
+- [x] **P16** — Sincronia do playback compartilhada pelo grupo ([prompt 0022](../../prompts/0022-sincronia-do-grupo.md), [ADR 0012](../../adr/0012-sincronia-do-playback-por-grupo.md)).
 - [ ] **P14** 👤 — Testar com um SoundFont real, de ouvido, no navegador, no Android e no desktop.

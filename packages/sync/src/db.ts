@@ -10,6 +10,7 @@ import type {
   Setlist,
   SetlistItem,
   Song,
+  SongSync,
   UserSettings,
 } from '@cifrasync/shared';
 import Dexie, { type EntityTable } from 'dexie';
@@ -27,7 +28,7 @@ export interface Playback {
   type: string;
   /** Bytes, e não Blob: o WebKit (iPhone e app Linux) pode falhar ao guardar Blob no IndexedDB. */
   data: ArrayBuffer;
-  /** Sincronia própria, usada quando a música é de outra pessoa (não dá para editar a dela). */
+  /** Ajuste só desta pessoa, neste aparelho: tem prioridade sobre a sincronia do grupo. */
   sync?: { bar: number; time: number }[];
   /** Andamento constante da sincronia própria. */
   syncBpm?: number;
@@ -63,7 +64,8 @@ export type SyncedTable =
   | 'groups'
   | 'groupMembers'
   | 'groupSetlists'
-  | 'userSettings';
+  | 'userSettings'
+  | 'songSyncs';
 
 export interface Mutation {
   /** Chave local autoincremental (ordem de envio). */
@@ -95,6 +97,7 @@ export class CifraDB extends Dexie {
   groupMembers!: EntityTable<GroupMember, 'id'>;
   groupSetlists!: EntityTable<GroupSetlist, 'id'>;
   userSettings!: EntityTable<UserSettings, 'id'>;
+  songSyncs!: EntityTable<SongSync, 'id'>;
   profiles!: EntityTable<Profile, 'id'>;
   playbacks!: EntityTable<Playback, 'songId'>;
   soundfonts!: EntityTable<SoundFont, 'id'>;
@@ -118,6 +121,18 @@ export class CifraDB extends Dexie {
     });
     this.version(2).stores({ playbacks: 'songId' });
     this.version(3).stores({ soundfonts: 'id', soundfontData: 'id' });
+    // a versão anterior ignorava as sincronias que já chegavam no pull: baixa tudo de novo
+    this.version(4)
+      .stores({ songSyncs: 'id' })
+      .upgrade(async (tx) => {
+        const cursors = (await tx.table('meta').get('cursors'))?.value as
+          Record<string, number> | undefined;
+        if (cursors)
+          await tx.table('meta').put({
+            key: 'cursors',
+            value: Object.fromEntries(Object.keys(cursors).map((k) => [k, 0])),
+          });
+      });
   }
 }
 

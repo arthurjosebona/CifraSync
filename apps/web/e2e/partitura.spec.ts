@@ -88,6 +88,10 @@ async function openWithAudio(page: Page) {
   await importScore(page);
   await page.getByRole('button', { name: 'Tocar', exact: true }).click();
   await page.getByRole('button', { name: 'Playback' }).click();
+  await addAudio(page);
+}
+
+async function addAudio(page: Page) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Escolher áudio' }).click();
   await (
@@ -114,6 +118,71 @@ test('sincroniza pelo BPM e pelo começo informados', async ({ page }) => {
   await page.getByRole('button', { name: 'Tocar', exact: true }).click();
   await expect(page.locator('footer').getByText(/Entra em [123] s/)).toBeVisible();
   await expect(bar(page, '2/4')).toBeVisible({ timeout: 8000 });
+});
+
+test('usa a sincronia do colega, ajusta só para si e volta à do grupo', async ({ page }) => {
+  const id = await importScore(page);
+  // a música é de um colega, chegou por um repertório do grupo e já vem sincronizada por ele
+  await page.evaluate(async (songId) => {
+    const open = indexedDB.open('cifrasync');
+    const idb = await new Promise<IDBDatabase>((ok, fail) => {
+      open.onsuccess = () => ok(open.result);
+      open.onerror = () => fail(open.error);
+    });
+    const tables = ['songs', 'setlistItems', 'groupSetlists', 'profiles', 'songSyncs'];
+    const tx = idb.transaction(tables, 'readwrite');
+    const row = { version: 1, seq: 1, deleted: false, updatedAt: '', updatedByDevice: '' };
+    const songs = tx.objectStore('songs');
+    const get = songs.get(songId);
+    get.onsuccess = () => songs.put({ ...get.result, ownerId: 'colega' });
+    tx.objectStore('setlistItems').put({
+      ...row,
+      id: 'i1',
+      setlistId: 'r1',
+      kind: 'song',
+      songId,
+      position: 'a0',
+    });
+    tx.objectStore('groupSetlists').put({ ...row, id: 'gs', groupId: 'g', setlistId: 'r1' });
+    tx.objectStore('profiles').put({ id: 'colega', username: 'joao', name: 'João' });
+    tx.objectStore('songSyncs').put({
+      ...row,
+      id: songId,
+      songId,
+      userId: 'colega',
+      fileName: 'original.mp3',
+      fileHash: 'outro',
+      points: [{ bar: 1, time: 1.5 }],
+      bpm: 120,
+    });
+    await new Promise<void>((ok, fail) => {
+      tx.oncomplete = () => ok();
+      tx.onerror = () => fail(tx.error);
+    });
+    idb.close();
+  }, id);
+  await page.reload();
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await page.getByRole('button', { name: 'Playback' }).click();
+  await expect(page.getByText('original.mp3')).toBeVisible();
+  await addAudio(page);
+
+  const shared = page.getByText('120 BPM fixos · compasso 1 em 1,500 s.');
+  await expect(shared).toBeVisible();
+  await expect(page.getByText('Sincronizado por João')).toBeVisible();
+  await expect(page.getByText('não é o mesmo arquivo')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ajustar só para mim' }).click();
+  await page.getByRole('button', { name: '+50 ms' }).click();
+  await expect(page.getByText('compasso 1 em 1,550 s.')).toBeVisible();
+  await expect(page.getByText('não é o mesmo arquivo')).toBeHidden();
+  await page.getByRole('button', { name: 'Usar a sincronia do grupo' }).click();
+  await expect(shared).toBeVisible();
+
+  // mudar sem ajuste próprio vale para o grupo, agora no meu nome
+  await page.getByRole('button', { name: '+10 ms' }).click();
+  await expect(page.getByText('compasso 1 em 1,510 s.')).toBeVisible();
+  await expect(page.getByText('Sincronizado por você')).toBeVisible();
 });
 
 test('marca o começo ouvindo, e os compassos marcados viram BPM inteiro', async ({ page }) => {

@@ -111,6 +111,32 @@ export const GroupSetlist = SyncColumns.extend({
 });
 export type GroupSetlist = z.infer<typeof GroupSetlist>;
 
+/**
+ * Sincronia do playback de uma música: uma por música, com o mesmo id dela. Fica fora da música
+ * porque qualquer membro do grupo pode fazê-la, e a música só o dono edita (ADR 0012).
+ */
+export const SongSync = SyncColumns.extend({
+  songId: Id,
+  /** Quem sincronizou por último. */
+  userId: Id,
+  fileName: z.string().max(255),
+  /** Impressão digital do áudio usado, para avisar quem tem outro arquivo. */
+  fileHash: z.string().max(64),
+  points: z
+    .array(
+      z.object({
+        bar: z.number().int().min(1).max(100_000),
+        /** Pode ser negativo: a gravação já começa depois do compasso 1. */
+        time: z.number().min(-3_600).max(36_000),
+      }),
+    )
+    .min(1)
+    .max(5_000),
+  /** Andamento constante da gravação; null = segue cada ponto. */
+  bpm: z.number().min(20).max(400).nullable(),
+});
+export type SongSync = z.infer<typeof SongSync>;
+
 /** Perfil público mínimo de um usuário (membros de grupo, busca por nome de usuário). */
 export const Profile = z.object({
   id: Id,

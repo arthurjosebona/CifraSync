@@ -32,3 +32,4 @@ Modelo:
 | [0009](0009-partitura-json-e-vexflow.md) | Partitura em JSON próprio, desenhada com VexFlow | Proposta |
 | [0010](0010-sons-de-soundfont.md) | Sons de arquivos SoundFont, guardados só no aparelho | Proposta |
 | [0011](0011-publicacoes-so-de-main-e-develop.md) | Publicações na Vercel só de `main` e `develop` | Aceita |
+| [0012](0012-sincronia-do-playback-por-grupo.md) | Sincronia do playback compartilhada pelo grupo | Aceita |
