@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.12.0](https://github.com/arthurjosebona/CifraSync/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+### Funcionalidades
+
+* **grupos:** sincronia do playback vale para todo o grupo ([#48](https://github.com/arthurjosebona/CifraSync/issues/48)) ([dba6298](https://github.com/arthurjosebona/CifraSync/commit/dba629830432fef8d9d833a743135bb12706d81d))
+* **partituras:** sincronia pelo BPM e BPM inteiro ao marcar compassos ([#46](https://github.com/arthurjosebona/CifraSync/issues/46)) ([7657234](https://github.com/arthurjosebona/CifraSync/commit/7657234f76f4aeeed4ebc42c5e79bdd22872959f))
+
 ## [0.11.0](https://github.com/arthurjosebona/CifraSync/compare/v0.10.0...v0.11.0) (2026-12-23)
 
 ### Funcionalidades
