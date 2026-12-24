@@ -8,6 +8,7 @@ import type {
   GroupRole,
   GroupSetlist,
   Profile,
+  ExtraRhythm,
   RhythmMix,
   Setlist,
   SetlistItem,
@@ -263,7 +264,7 @@ export async function saveSongSync(db: CifraDB, input: SongSyncInput): Promise<v
 
 export type SongRhythmInput = Pick<
   SongRhythm,
-  'styleId' | 'styleName' | 'mixId' | 'mix' | 'part' | 'autoFill'
+  'styleId' | 'styleName' | 'mixId' | 'mix' | 'part' | 'autoFill' | 'extras'
 >;
 
 export interface SongRhythms {
@@ -312,6 +313,26 @@ export async function saveSongRhythm(
       active: true,
       deleted: false,
     } satisfies SongRhythm);
+    await db.songRhythms.put(row);
+    await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
+  });
+}
+
+/** Grava um dos ritmos que entram no meio da música, sem mexer nos outros. */
+export async function saveExtraRhythm(
+  db: CifraDB,
+  id: string,
+  slot: number,
+  extra: ExtraRhythm,
+): Promise<void> {
+  await db.transaction('rw', db.songRhythms, db.outbox, db.meta, async () => {
+    const existing = await db.songRhythms.get(id);
+    if (!existing || existing.deleted) return;
+    const row = await stamp(db, {
+      ...existing,
+      extras: { ...existing.extras, [slot]: extra },
+      userId: await getCurrentUserId(db),
+    });
     await db.songRhythms.put(row);
     await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
   });
@@ -808,7 +829,7 @@ export async function copySongToLibrary(db: CifraDB, songId: string): Promise<So
   const { group, own } = await getSongRhythms(db, songId, await getCurrentUserId(db));
   const rhythm = own?.active ? own : group;
   if (rhythm) {
-    const { styleId, styleName, mixId, mix, part, autoFill } = rhythm;
+    const { styleId, styleName, mixId, mix, part, autoFill, extras } = rhythm;
     await saveSongRhythm(db, copy.id, 'group', {
       styleId,
       styleName,
@@ -816,6 +837,7 @@ export async function copySongToLibrary(db: CifraDB, songId: string): Promise<So
       mix,
       part,
       autoFill,
+      ...(extras ? { extras } : {}),
     });
   }
   return copy;

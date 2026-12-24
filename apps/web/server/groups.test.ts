@@ -450,15 +450,25 @@ describe('grupos', () => {
     expect(ids(atMember.songRhythms)).toEqual([s.song.id, own].sort());
     expect(ids(atMember.rhythmMixes)).toEqual([personal.id, shared.id].sort());
 
+    // app antigo não conhece os ritmos do meio da música: a edição dele não os apaga
+    const waltz = { styleId: 'def', styleName: 'Valsa', mixId: null, mix: {}, part: 'A' };
+    const withWaltz = { ...rhythm(s.member, 'user', own), extras: { 2: waltz } };
+    expect(await status(s.member, 'songRhythms', withWaltz, 1)).toBe('ok');
+    expect(await status(s.member, 'songRhythms', rhythm(s.member, 'user', own), 2)).toBe('ok');
+    const mine = (await pullAll(s.member)).changes.songRhythms!.find(
+      (r: { id: string }) => r.id === own,
+    );
+    expect(mine).toMatchObject({ extras: { 2: { styleName: 'Valsa' } } });
+
     // o dono edita e apaga o que é do grupo, mas não o individual de outro
     const edited = { ...shared, name: 'Bateria e baixo' };
     expect(await status(s.owner, 'rhythmMixes', edited, 1)).toBe('ok');
     expect(await status(s.owner, 'songRhythms', rhythm(s.owner, 'group', s.song.id), 1)).toBe('ok');
-    expect(await status(s.owner, 'songRhythms', rhythm(s.owner, 'user', own), 1)).toBe('rejected');
+    expect(await status(s.owner, 'songRhythms', rhythm(s.owner, 'user', own), 3)).toBe('rejected');
     expect(await status(s.owner, 'rhythmMixes', { ...personal, name: 'x' }, 1)).toBe('rejected');
     // tomar para si, trocar de escopo ou usar o id da música no individual: não
     expect(await status(s.owner, 'rhythmMixes', { ...shared, groupId: null }, 2)).toBe('rejected');
-    expect(await status(s.member, 'songRhythms', { ...rhythm(s.member, 'group', own) }, 1)).toBe(
+    expect(await status(s.member, 'songRhythms', { ...rhythm(s.member, 'group', own) }, 3)).toBe(
       'rejected',
     );
     expect(await status(s.member, 'songRhythms', rhythm(s.member, 'user', s.song.id), 2)).toBe(

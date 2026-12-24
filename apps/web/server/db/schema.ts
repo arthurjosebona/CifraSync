@@ -253,6 +253,7 @@ export const songRhythms = pgTable(
     mix: jsonb('mix').notNull().default({}),
     part: text('part').notNull().default('A'),
     autoFill: boolean('auto_fill').notNull().default(false),
+    extras: jsonb('extras').notNull().default({}),
   },
   (t) => [
     index('song_rhythms_song_seq_idx').on(t.songId, t.seq),

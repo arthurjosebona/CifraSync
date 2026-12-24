@@ -32,6 +32,7 @@ import {
   savePlayback,
   saveSetlist,
   saveSettings,
+  saveExtraRhythm,
   saveSong,
   saveRhythmMix,
   saveSongRhythm,
@@ -91,6 +92,25 @@ describe('ritmo da música', () => {
     expect((await getSongRhythms(db, song.id, me)).group).toBeNull();
     await deleteSong(db, copy!.id);
     expect(await db.songRhythms.where('songId').equals(copy!.id).count()).toBe(0);
+  });
+
+  it('ritmos do meio da música: um não mexe no outro nem no principal, e a cópia leva todos', async () => {
+    const song = await saveSong(db, { title: 'Herr Schmidt' });
+    const me = await getCurrentUserId(db);
+    const { autoFill: _a, ...waltz } = input('Valsa');
+    await saveSongRhythm(db, song.id, 'group', input('Marcha'));
+    await saveExtraRhythm(db, song.id, 2, waltz);
+    await saveExtraRhythm(db, song.id, 3, { ...waltz, styleName: 'Polca' });
+    await saveSongRhythm(db, song.id, 'group', input('Schottisch'));
+    const names = (r: { styleName: string; extras?: Record<string, { styleName: string }> }) => [
+      r.styleName,
+      r.extras?.[2]?.styleName,
+      r.extras?.[3]?.styleName,
+    ];
+    const wanted = ['Schottisch', 'Valsa', 'Polca'];
+    expect(names((await getSongRhythms(db, song.id, me)).group!)).toEqual(wanted);
+    const copy = await copySongToLibrary(db, song.id);
+    expect(names((await getSongRhythms(db, copy!.id, me)).group!)).toEqual(wanted);
   });
 
   it('mixes prontos: cria, troca e apaga', async () => {
