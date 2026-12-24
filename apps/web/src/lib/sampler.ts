@@ -25,6 +25,8 @@ const BANK_SELECT = 0;
 const VELOCITY = 100;
 /** Alcance da roda de afinação, em semitons: cobre os efeitos de guitarra e baixo dos ritmos. */
 const BEND_RANGE = 12;
+/** Quanto esperar o tocador confirmar os canais novos. */
+const CHANNEL_TIMEOUT_MS = 3000;
 const PREVIEW_CHANNEL = 0;
 const PREVIEW_SLOT = 100;
 
@@ -63,7 +65,7 @@ export class Sampler {
         if (!kept.has(first)) channels = [first, channelAt(free + 1)];
         free += 2;
       }
-      while (this.synth.midiChannels.length <= channels[1]) this.synth.addNewChannel();
+      await this.ensureChannels(channels[1] + 1);
       let slot = slots.get(s.key);
       if (slot === undefined || !used.has(slot)) {
         slot = 1;
@@ -87,6 +89,19 @@ export class Sampler {
         this.synth.pitchWheelRange(c, BEND_RANGE);
       }
       this.applyVolume(l);
+    }
+  }
+
+  /**
+   * O canal pedido só aparece quando o worklet responde: esperar num laço sem soltar a thread
+   * nunca o veria chegar e travaria a tela.
+   */
+  private async ensureChannels(count: number) {
+    for (let i = this.synth.midiChannels.length; i < count; i++) this.synth.addNewChannel();
+    const limit = performance.now() + CHANNEL_TIMEOUT_MS;
+    while (this.synth.midiChannels.length < count) {
+      if (performance.now() > limit) throw new Error('O tocador não criou os canais.');
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
   }
 
