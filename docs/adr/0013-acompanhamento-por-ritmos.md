@@ -17,6 +17,7 @@ Os playbacks eram feitos no JJazzLab e trazidos como áudio: mudar o BPM, o mix 
 - **`rhythm_mixes`:** mixes prontos por ritmo, pessoais ou de um grupo. A música aponta para o mix e guarda uma cópia, usada se ele for excluído.
 - **As marcações (virada, pausa, ataque, manter, final) ficam na partitura**, em `measures[].rhythm`: acompanham o compasso quando ele é movido ou copiado. Só o dono da música as muda.
 - **Com o áudio da música ligado, o ritmo não toca.** A escolha entre os dois fica guardada por música, no aparelho.
+- **Ajuste fino do ritmo (em ms), por música e ritmo, com um padrão para os que ainda não têm o seu.** Fica no aparelho: o atraso percebido depende da saída de som e dos SoundFonts de cada um.
 
 ## Consequências
 

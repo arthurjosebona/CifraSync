@@ -207,6 +207,7 @@ export function RhythmPanel({
               />
             </div>
           )}
+          <FineTune offset={rhythm.offset} />
           {!rhythm.font && (
             <div className="flex flex-wrap items-center gap-2">
               <p className="min-w-48 flex-1 text-muted">
@@ -340,6 +341,37 @@ export function RhythmPanel({
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Adianta ou atrasa o ritmo; vale na hora, com a música tocando. */
+function FineTune({ offset }: { offset: SongRhythmState['offset'] }) {
+  const { ms, standard } = offset;
+  const text = (v: number) => (v ? `${Math.abs(v)} ms ${v < 0 ? 'antes' : 'depois'}` : 'no tempo');
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2"
+      role="group"
+      aria-label="Ajuste fino do ritmo"
+    >
+      <span className="text-muted">Ajuste fino:</span>
+      <output className="min-w-24 font-medium">{text(ms)}</output>
+      {[-20, -5, 5, 20].map((by) => (
+        <Button key={by} onClick={() => offset.nudge(by)}>
+          {by > 0 ? `+${by}` : `−${-by}`} ms
+        </Button>
+      ))}
+      {ms !== standard && (
+        <>
+          <Button onClick={offset.saveAsStandard}>Salvar como padrão</Button>
+          <Button onClick={offset.useStandard}>Voltar ao padrão ({text(standard)})</Button>
+        </>
+      )}
+      <span className="w-full text-xs text-muted">
+        Ritmo entrando depois? Use “−”. Entrando antes? Use “+”. Fica salvo nesta música, só neste
+        aparelho. O padrão vale para os ritmos que você ainda não ajustou.
+      </span>
     </div>
   );
 }

@@ -432,6 +432,9 @@ function plan(style: Style, score: Score, timeline: Timeline, options: BackingOp
 
     /** Compassos que se encaixam (2/4 num ritmo 4/4) seguem em frente; os outros recomeçam. */
     const fits = styleBar % nominal === 0 || nominal % styleBar === 0;
+    // depois de um compasso incompleto, o cheio volta a começar junto com um compasso do ritmo
+    const grid = Math.min(nominal, styleBar);
+    if (fits && bar.length >= nominal) pos = Math.ceil(pos / grid) * grid;
     if (fill) {
       const offset = fits && nominal < styleBar ? styleBar - nominal : 0;
       push(segments, fill, offset, bar.start, bar.length, false);

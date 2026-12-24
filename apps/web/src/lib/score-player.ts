@@ -145,6 +145,8 @@ export class ScorePlayer {
   private backing: BackingSetup | null = null;
   /** Volume de cada linha do acompanhamento; 0 = desligada. */
   private backingVolumes = new Map<string, number>();
+  /** Quanto o acompanhamento toca depois do tempo (negativo = antes), em segundos. */
+  private backingOffset = 0;
   private nextBacking = 0;
   private nextControl = 0;
   /** Volume e expressão em vigor, para os sons do app também seguirem o ritmo. */
@@ -187,7 +189,11 @@ export class ScorePlayer {
     for (const s of setup?.sounds.values() ?? []) s.load().catch(() => undefined);
     if (!this.playing) return;
     void this.prepareSounds();
-    this.seekBacking(this.scheduled);
+    this.seekBacking(this.scheduled - this.backingOffset * this.rate);
+  }
+
+  setBackingOffset(seconds: number) {
+    this.backingOffset = seconds;
   }
 
   setBackingVolumes(volumes: Map<string, number>) {
@@ -316,8 +322,9 @@ export class ScorePlayer {
     this.playing = true;
     this.startAt = this.position;
     this.seekPointers();
-    const count = this.scheduleCountIn(ctx);
-    this.anchorCtx = ctx.currentTime + 0.08 + count;
+    const from = ctx.currentTime + 0.08 + this.backingLead();
+    const count = this.scheduleCountIn(from);
+    this.anchorCtx = from + count;
     this.anchorMedia = this.position;
     if (this.audio) {
       this.audio.currentTime = Math.max(0, this.position);
@@ -358,7 +365,7 @@ export class ScorePlayer {
     this.audioOn = false;
     this.audio?.pause();
     if (this.audio) this.audio.currentTime = Math.max(0, time);
-    this.anchorCtx = this.ctx.currentTime + 0.05;
+    this.anchorCtx = this.ctx.currentTime + 0.05 + this.backingLead();
     this.anchorMedia = time;
     this.seekPointers();
   }
@@ -520,6 +527,11 @@ export class ScorePlayer {
     return this.anchorCtx + (media - this.anchorMedia) / this.rate;
   }
 
+  /** Espera antes de começar, para o acompanhamento adiantado não perder o primeiro tempo. */
+  private backingLead() {
+    return this.backing ? Math.max(0, -this.backingOffset) : 0;
+  }
+
   private seekPointers() {
     const { notes, clicks } = this.timeline!;
     // tolerância: a nota que começa exatamente aqui precisa tocar
@@ -562,21 +574,23 @@ export class ScorePlayer {
     this.levels.set(c.line, level);
   }
 
-  private scheduleBacking(ctx: AudioContext, horizon: number) {
+  private scheduleBacking(ctx: AudioContext, until: number) {
     if (!this.backing) return;
+    const offset = this.backingOffset;
+    const horizon = until - offset * this.rate;
     const { notes, controls, lines } = this.backing.backing;
     // os controles vão na frente: a nota do mesmo instante já sai com eles
     for (; this.nextControl < controls.length; this.nextControl++) {
       const c = controls[this.nextControl]!;
       const at = tickToTime(this.map, c.start);
       if (at > horizon) break;
-      this.applyControl(c, Math.max(this.ctxTimeOf(at), ctx.currentTime));
+      this.applyControl(c, Math.max(this.ctxTimeOf(at) + offset, ctx.currentTime));
     }
     for (; this.nextBacking < notes.length; this.nextBacking++) {
       const n = notes[this.nextBacking]!;
       const at = tickToTime(this.map, n.start);
       if (at > horizon) break;
-      const when = this.ctxTimeOf(at);
+      const when = this.ctxTimeOf(at) + offset;
       if (when < ctx.currentTime - 0.08 || !this.backingVolumes.get(n.line)) continue;
       const start = Math.max(when, ctx.currentTime);
       const seconds = (tickToTime(this.map, n.start + n.duration) - at) / this.rate;
@@ -605,8 +619,8 @@ export class ScorePlayer {
     }
   }
 
-  /** Agenda um compasso de contagem e devolve quanto ela dura. */
-  private scheduleCountIn(ctx: AudioContext): number {
+  /** Agenda a contagem a partir de um instante e devolve quanto ela dura. */
+  private scheduleCountIn(from: number): number {
     const { bars, end } = this.timeline!;
     const tick = timeToTick(this.map, this.position);
     // a introdução do playback já prepara a entrada
@@ -617,8 +631,7 @@ export class ScorePlayer {
     const seconds =
       (tickToTime(this.map, bar.start + beat) - tickToTime(this.map, bar.start)) / this.rate;
     const total = beats * this.countIn;
-    for (let i = 0; i < total; i++)
-      this.click(ctx.currentTime + 0.08 + i * seconds, i % beats === 0, this.master);
+    for (let i = 0; i < total; i++) this.click(from + i * seconds, i % beats === 0, this.master);
     return total * seconds;
   }
 
