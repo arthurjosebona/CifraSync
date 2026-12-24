@@ -90,6 +90,8 @@ export interface SyncPoint {
 
 export interface ScoreSync {
   points: SyncPoint[];
+  /** Andamento constante da gravação. Com ele, só o primeiro ponto vale: é onde a música começa. */
+  bpm?: number;
   /** Nome do arquivo de áudio usado, para reconhecer em outro aparelho. */
   file?: string;
 }
@@ -557,8 +559,10 @@ export function parseScore(input: unknown): ParsedScore {
       .filter(isObj)
       .map((p) => ({ bar: Number(p.bar), time: Number(p.time) }))
       .filter((p) => Number.isInteger(p.bar) && p.bar >= 1 && Number.isFinite(p.time));
+    const steady = bpmOf(raw.playback.bpm);
     score.playback = {
       points,
+      ...(steady ? { bpm: steady } : {}),
       ...(str(raw.playback.file) ? { file: str(raw.playback.file) } : {}),
     };
   }

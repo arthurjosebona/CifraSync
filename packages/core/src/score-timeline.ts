@@ -268,6 +268,30 @@ export function syncScale(
 }
 
 /**
+ * Andamento constante que melhor explica as marcas, em BPM inteiro. As marcas são toques à mão, com
+ * erro de centésimos: medir por elas dá 80,3 onde a gravação tem 80, e a diferença se acumula até o
+ * fim da música. O começo é a média de todas, já no BPM inteiro.
+ */
+export function steadySync(
+  score: Score,
+  timeline: Timeline,
+  points: readonly SyncPoint[],
+): { bpm: number; start: number } | null {
+  const clean = cleanSyncPoints(points, timeline.bars.length);
+  if (clean.length < 2) return null;
+  const nominal = bpmTimeMap(score, timeline, score.bpm);
+  const xs = clean.map((p) => tickToTime(nominal, timeline.bars[p.bar - 1]!.start));
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  const mx = mean(xs);
+  const mt = mean(clean.map((p) => p.time));
+  const slope =
+    clean.reduce((n, p, i) => n + (xs[i]! - mx) * (p.time - mt), 0) /
+    xs.reduce((n, x) => n + (x - mx) ** 2, 0);
+  const bpm = Math.max(20, Math.min(400, Math.round(score.bpm / slope)));
+  return { bpm, start: mt - (mx * score.bpm) / bpm };
+}
+
+/**
  * Tempo pelo áudio. Com um ponto, só desloca o começo e segue o BPM. Com vários, a partitura
  * acompanha a gravação entre um ponto e outro, mesmo que o andamento varie.
  */

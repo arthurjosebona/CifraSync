@@ -18,6 +18,7 @@ import {
   barAt,
   bpmTimeMap,
   buildTimeline,
+  steadySync,
   syncedTimeMap,
   syncScale,
   tickToTime,
@@ -183,6 +184,32 @@ describe('sincronia com o playback', () => {
     expect(syncScale(nominal, t, points)).toBeCloseTo(1.5);
     const map = syncedTimeMap(nominal, t, points);
     expect(timeToTick(map, 12.5)).toBeCloseTo(t.bars[1]!.start);
+  });
+
+  it('marcas tremidas viram BPM inteiro e não se soltam até o fim', () => {
+    const long = withMeasures(
+      Array.from({ length: 100 }, () => mel('C4/1')),
+      { bpm: 120 },
+    );
+    const line = buildTimeline(long);
+    // gravação em 80 BPM (3 s por compasso) começando em 1,5 s, com erro de até 60 ms no toque
+    const taps = [40, -60, 20, 55, -45, 10, -30, 60].map((ms, i) => ({
+      bar: i + 1,
+      time: 1.5 + i * 3 + ms / 1000,
+    }));
+    const steady = steadySync(long, line, taps)!;
+    expect(steady.bpm).toBe(80);
+    expect(Math.abs(steady.start - 1.5)).toBeLessThan(0.02);
+    const map = syncedTimeMap(bpmTimeMap(long, line, 80), line, [{ bar: 1, time: steady.start }]);
+    expect(Math.abs(tickToTime(map, line.end) - 301.5)).toBeLessThan(0.02);
+    expect(steadySync(long, line, taps.slice(0, 1))).toBeNull();
+  });
+
+  it('o BPM da gravação é guardado no JSON', () => {
+    const synced = { ...score, playback: { points: [{ bar: 1, time: 1.5 }], bpm: 80 } };
+    expect(parseScore(stringifyScore(synced)).score!.playback).toEqual(synced.playback);
+    const bad = { ...synced, playback: { ...synced.playback, bpm: 9000 } };
+    expect(parseScore(stringifyScore(bad)).score!.playback).not.toHaveProperty('bpm');
   });
 
   it('ignora pontos fora de ordem ou de compassos que não existem', () => {
