@@ -10,6 +10,11 @@ export interface ScorePrefs {
   guideVolume: number;
   clickVolume: number;
   playbackVolume: number;
+  /** Tocar o acompanhamento, nas músicas que têm um ritmo. */
+  backing: boolean;
+  backingVolume: number;
+  /** Arquivo de sons dos ritmos; vazio = o mais completo. */
+  backingFont: string;
 }
 
 const DEFAULTS: ScorePrefs = {
@@ -20,6 +25,9 @@ const DEFAULTS: ScorePrefs = {
   guideVolume: 1,
   clickVolume: 0.7,
   playbackVolume: 1,
+  backing: true,
+  backingVolume: 1,
+  backingFont: '',
 };
 const KEY = 'cifrasync:partitura';
 
@@ -32,6 +40,30 @@ function read(): ScorePrefs {
     return out as unknown as ScorePrefs;
   } catch {
     return DEFAULTS;
+  }
+}
+
+const NO_AUDIO_KEY = 'cifrasync:semaudio';
+
+function readNoAudio(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(NO_AUDIO_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A pessoa escolheu tocar esta música sem o áudio (com o ritmo no lugar, por exemplo)? */
+export const audioIsOff = (songId: string | undefined) =>
+  !!songId && readNoAudio().includes(songId);
+
+export function setAudioOff(songId: string, off: boolean) {
+  try {
+    const rest = readNoAudio().filter((id) => id !== songId);
+    localStorage.setItem(NO_AUDIO_KEY, JSON.stringify(off ? [...rest, songId] : rest));
+  } catch {
+    // sem armazenamento: vale só enquanto a tela estiver aberta
   }
 }
 

@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.13.0](https://github.com/arthurjosebona/CifraSync/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+### Funcionalidades
+
+* **partituras:** acompanhamento por ritmos, com mixes e marcações por compasso ([#51](https://github.com/arthurjosebona/CifraSync/issues/51)) ([e7ac4af](https://github.com/arthurjosebona/CifraSync/commit/e7ac4af0b8d5bcab6feb34eb6262306ffaa03ee0))
+
 ## [0.12.0](https://github.com/arthurjosebona/CifraSync/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 ### Funcionalidades

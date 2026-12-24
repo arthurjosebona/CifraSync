@@ -52,7 +52,12 @@ const TABLES: SyncedTable[] = [
   'groupSetlists',
   'userSettings',
   'songSyncs',
+  'songRhythms',
+  'rhythmMixes',
 ];
+
+/** Arquivos que a pessoa adicionou neste aparelho: não são dados da conta. */
+const DEVICE_FILES = ['soundfonts', 'soundfontData', 'styles'];
 
 function toLocal(table: SyncedTable, row: Row): Row {
   if (table === 'songs') {
@@ -74,7 +79,16 @@ async function metaGet<T>(db: CifraDB, key: string): Promise<T | undefined> {
 export async function adoptLocalData(db: CifraDB, userId: string): Promise<void> {
   await db.transaction(
     'rw',
-    [db.songs, db.setlists, db.userSettings, db.songSyncs, db.outbox, db.meta],
+    [
+      db.songs,
+      db.setlists,
+      db.userSettings,
+      db.songSyncs,
+      db.songRhythms,
+      db.rhythmMixes,
+      db.outbox,
+      db.meta,
+    ],
     async () => {
       const localId = await metaGet<string>(db, 'localUserId');
       await db.meta.put({ key: 'userId', value: userId });
@@ -82,9 +96,13 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
       await db.songs.where('ownerId').equals(localId).modify({ ownerId: userId });
       await db.setlists.where('ownerId').equals(localId).modify({ ownerId: userId });
       await db.userSettings.where('userId').equals(localId).modify({ userId });
-      await db.songSyncs.toCollection().modify((s) => {
-        if (s.userId === localId) s.userId = userId;
-      });
+      for (const t of ['songSyncs', 'songRhythms', 'rhythmMixes'])
+        await db
+          .table(t)
+          .toCollection()
+          .modify((s: { userId: string }) => {
+            if (s.userId === localId) s.userId = userId;
+          });
       await db.outbox.toCollection().modify((m) => {
         if (m.data.ownerId === localId) m.data.ownerId = userId;
         if (m.data.userId === localId) m.data.userId = userId;
@@ -95,13 +113,12 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
 
 /**
  * Ao sair da conta, os dados deste aparelho são apagados (continuam no servidor). Os arquivos de
- * sons ficam: não são dados da conta e não há de onde baixá-los de novo.
+ * sons e de ritmos ficam: não são dados da conta e não há de onde baixá-los de novo.
  */
 export async function clearAccountData(db: CifraDB): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     const deviceId = await metaGet<string>(db, 'deviceId');
-    for (const t of db.tables)
-      if (t !== db.table('soundfonts') && t !== db.table('soundfontData')) await t.clear();
+    for (const t of db.tables) if (!DEVICE_FILES.includes(t.name)) await t.clear();
     if (deviceId) await db.meta.put({ key: 'deviceId', value: deviceId });
   });
 }
@@ -300,8 +317,7 @@ export class SyncEngine {
           await table.put(toLocal(t, row));
           // música excluída em outro aparelho: o áudio daqui não serve mais
           if (t === 'songs' && row.deleted) {
-            await this.db.playbacks.delete(row.id);
-            await this.db.songSyncs.delete(row.id);
+            await this.forgetSong(row.id);
           }
         }
       }
@@ -317,8 +333,20 @@ export class SyncEngine {
     });
   }
 
+  /** O que só existe por causa de uma música que saiu deste aparelho. */
+  private async forgetSong(songId: string) {
+    await this.db.playbacks.delete(songId);
+    await this.db.songSyncs.delete(songId);
+    await this.db.songRhythms.where('songId').equals(songId).delete();
+  }
+
   private async revokeGroup(groupId: string) {
     const userId = await metaGet<string>(this.db, 'userId');
+    await this.db.rhythmMixes
+      .where('groupId')
+      .equals(groupId)
+      .filter((m) => m.userId !== userId)
+      .delete();
     const shared = await this.db.groupSetlists.where('groupId').equals(groupId).toArray();
     await this.db.groupSetlists.where('groupId').equals(groupId).delete();
     await this.db.groupMembers.where('groupId').equals(groupId).delete();
@@ -342,8 +370,7 @@ export class SyncEngine {
         const usedElsewhere = await this.db.setlistItems.where('songId').equals(it.songId).count();
         if (!usedElsewhere) {
           await this.db.songs.delete(it.songId);
-          await this.db.playbacks.delete(it.songId);
-          await this.db.songSyncs.delete(it.songId);
+          await this.forgetSong(it.songId);
         }
       }
     }

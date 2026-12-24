@@ -6,6 +6,7 @@
  * escrever à mão, de gerar com IA e ocupa pouco espaço no banco.
  */
 import { parseKey } from './notes';
+import { parseRhythmMarks } from './rhythm-marks';
 
 /** Divisões por semínima: divisível por 2, 3, 5 e 7, para quiálteras e pontos exatos. */
 export const PPQ = 5040;
@@ -59,6 +60,8 @@ export interface ScoreMeasure {
   notes: Record<string, string>;
   /** Cifras com o tempo em que entram: "G@1 D/F#@3". */
   chords?: string;
+  /** Acompanhamento deste compasso: "B fill", "hit+@1" (ver rhythm-marks.ts). */
+  rhythm?: string;
   /** Letra por parte; uma lista quando há mais de uma estrofe. */
   lyrics?: Record<string, string | string[]>;
   /** Mudanças que valem deste compasso em diante. */
@@ -510,6 +513,11 @@ export function parseScore(input: unknown): ParsedScore {
       if (Object.keys(out).length) m.lyrics = out;
     }
     if (str(rm.chords)) m.chords = str(rm.chords);
+    if (str(rm.rhythm)) {
+      m.rhythm = str(rm.rhythm);
+      for (const u of parseRhythmMarks(m.rhythm).unknown)
+        add('warning', `Marcação de ritmo "${u}" não reconhecida.`, at);
+    }
     if (str(rm.section)) m.section = str(rm.section);
     if (str(rm.time)) {
       if (parseTime(str(rm.time))) m.time = str(rm.time);

@@ -11,6 +11,7 @@ import {
   parseKey,
   parseVoices,
   pitchToStep,
+  rhythmMarksLabel,
   PPQ,
   timeTicks,
   keyFromPc,
@@ -366,7 +367,7 @@ export function engrave(
     const stretch = isLast && total < usable * 0.6 ? 1.15 : usable / total;
     const hasTop = system.items.some(({ index }) => {
       const m = score.measures[index]!;
-      return m.section || m.ending || m.segno || m.coda || m.bpm;
+      return m.section || m.ending || m.segno || m.coda || m.bpm || m.rhythm;
     });
     const top = y;
 
@@ -586,6 +587,7 @@ function drawMarks(
   if (m.coda) put('\uE048', { size: 22, font: 'Bravura' });
   if (m.section) put(m.section, { size: 13, bold: true, className: 'score-section' });
   if (m.bpm) put(`♩ = ${m.bpm}`, { size: 12 });
+  if (m.rhythm) put(rhythmMarksLabel(m.rhythm), { size: 11, className: 'score-rhythm' });
   // na virada de linha o número sobe, para não bater na clave
   if (b.index > 0)
     text(ctx, String(b.index + 1), at.x + 1, at.staffTop - (at.systemStart ? 16 : 4), {

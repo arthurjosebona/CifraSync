@@ -8,7 +8,9 @@ import {
   addSetlistItem,
   copySongToLibrary,
   deleteSetlist,
+  deleteRhythmMix,
   deleteSong,
+  deleteSongRhythm,
   deleteSoundFont,
   duplicateSetlist,
   getCurrentUserId,
@@ -16,8 +18,10 @@ import {
   getPlayback,
   getSettingsRows,
   getSong,
+  getSongRhythms,
   getSongSync,
   getSoundFontData,
+  listRhythmMixes,
   listSetlistItems,
   listSetlists,
   listSongs,
@@ -29,7 +33,10 @@ import {
   saveSetlist,
   saveSettings,
   saveSong,
+  saveRhythmMix,
+  saveSongRhythm,
   saveSongSync,
+  setOwnRhythmActive,
   saveSoundFont,
 } from './repo';
 import { matchesQuery, normalize, songWords } from './search';
@@ -48,6 +55,52 @@ describe('uuidv7', () => {
     const b = uuidv7(2_000);
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(a < b).toBe(true);
+  });
+});
+
+describe('ritmo da música', () => {
+  const input = (styleName: string) => ({
+    styleId: 'abc',
+    styleName,
+    mixId: null,
+    mix: { 9: { on: true, volume: 1 } },
+    part: 'A' as const,
+    autoFill: true,
+  });
+
+  it('o do grupo e o individual convivem, e a escolha fica guardada', async () => {
+    const song = await saveSong(db, { title: 'Estrada' });
+    const me = await getCurrentUserId(db);
+    await saveSongRhythm(db, song.id, 'group', input('Guarânia'));
+    await saveSongRhythm(db, song.id, 'user', input('Vaneira'));
+    await saveSongRhythm(db, song.id, 'user', input('Xote'));
+    let both = await getSongRhythms(db, song.id, me);
+    expect(both.group).toMatchObject({ id: song.id, styleName: 'Guarânia' });
+    expect(both.own).toMatchObject({ styleName: 'Xote', active: true });
+    expect(await db.songRhythms.count()).toBe(2);
+
+    await setOwnRhythmActive(db, song.id, false);
+    both = await getSongRhythms(db, song.id, me);
+    expect(both.own).toMatchObject({ styleName: 'Xote', active: false });
+    // o individual de outra pessoa não aparece
+    expect((await getSongRhythms(db, song.id, 'outra')).own).toBeNull();
+
+    const copy = await copySongToLibrary(db, song.id);
+    expect((await getSongRhythms(db, copy!.id, me)).group!.styleName).toBe('Guarânia');
+    await deleteSongRhythm(db, song.id);
+    expect((await getSongRhythms(db, song.id, me)).group).toBeNull();
+    await deleteSong(db, copy!.id);
+    expect(await db.songRhythms.where('songId').equals(copy!.id).count()).toBe(0);
+  });
+
+  it('mixes prontos: cria, troca e apaga', async () => {
+    const mix = { styleId: 'abc', styleName: 'Guarânia', groupId: null, channels: {} };
+    const a = await saveRhythmMix(db, { ...mix, name: 'Só bateria' });
+    await saveRhythmMix(db, { ...mix, name: 'Baixo' });
+    await saveRhythmMix(db, { ...mix, id: a.id, name: 'Só bateria 2' });
+    expect((await listRhythmMixes(db)).map((m) => m.name)).toEqual(['Baixo', 'Só bateria 2']);
+    await deleteRhythmMix(db, a.id);
+    expect(await listRhythmMixes(db)).toHaveLength(1);
   });
 });
 

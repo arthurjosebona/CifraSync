@@ -15,8 +15,10 @@ import {
   groupMembers,
   groups,
   groupSetlists,
+  rhythmMixes,
   setlistItems,
   setlists,
+  songRhythms,
   songs,
   songSyncs,
   user,
@@ -56,7 +58,7 @@ function mergeBatches(batches: Batch[], limit: number, cursor: number) {
 
 async function pullMe(db: Db, userId: string, cursor: number, limit: number) {
   const q = <T>(p: Promise<T>) => p as unknown as Promise<Row[]>;
-  const [s, sl, si, us, sy] = await Promise.all([
+  const [s, sl, si, us, sy, sr, rm] = await Promise.all([
     q(
       db
         .select()
@@ -98,6 +100,31 @@ async function pullMe(db: Db, userId: string, cursor: number, limit: number) {
       .orderBy(asc(songSyncs.seq))
       .limit(limit)
       .then((r) => r.map((x) => x.sync as unknown as Row)),
+    // o do grupo nas minhas músicas, e os individuais que são meus (inclusive em músicas de outros)
+    db
+      .select({ rhythm: songRhythms })
+      .from(songRhythms)
+      .innerJoin(songs, eq(songs.id, songRhythms.songId))
+      .where(
+        and(
+          or(
+            and(eq(songRhythms.scope, 'group'), eq(songs.ownerId, userId)),
+            and(eq(songRhythms.scope, 'user'), eq(songRhythms.userId, userId)),
+          ),
+          gt(songRhythms.seq, cursor),
+        ),
+      )
+      .orderBy(asc(songRhythms.seq))
+      .limit(limit)
+      .then((r) => r.map((x) => x.rhythm as unknown as Row)),
+    q(
+      db
+        .select()
+        .from(rhythmMixes)
+        .where(and(eq(rhythmMixes.userId, userId), gt(rhythmMixes.seq, cursor)))
+        .orderBy(asc(rhythmMixes.seq))
+        .limit(limit),
+    ),
   ]);
   return mergeBatches(
     [
@@ -106,6 +133,8 @@ async function pullMe(db: Db, userId: string, cursor: number, limit: number) {
       { table: 'setlistItems', rows: si },
       { table: 'userSettings', rows: us },
       { table: 'songSyncs', rows: sy },
+      { table: 'songRhythms', rows: sr },
+      { table: 'rhythmMixes', rows: rm },
     ],
     limit,
     cursor,
@@ -120,7 +149,7 @@ async function pullGroup(db: Db, groupId: string, cursor: number, limit: number)
   const setlistIds = shared.map((s) => s.setlistId);
 
   const q = <T>(p: Promise<T>) => p as unknown as Promise<Row[]>;
-  const [g, gm, gs] = await Promise.all([
+  const [g, gm, gs, rm] = await Promise.all([
     q(
       db
         .select()
@@ -143,12 +172,21 @@ async function pullGroup(db: Db, groupId: string, cursor: number, limit: number)
         .orderBy(asc(groupSetlists.seq))
         .limit(limit),
     ),
+    q(
+      db
+        .select()
+        .from(rhythmMixes)
+        .where(and(eq(rhythmMixes.groupId, groupId), gt(rhythmMixes.seq, cursor)))
+        .orderBy(asc(rhythmMixes.seq))
+        .limit(limit),
+    ),
   ]);
 
   let sl: Row[] = [];
   let si: Row[] = [];
   let sg: Row[] = [];
   let sy: Row[] = [];
+  let sr: Row[] = [];
   if (setlistIds.length) {
     // um repertório recém-compartilhado chega inteiro, mesmo que seja antigo
     const newlyShared = gs.filter((r) => !r.deleted).map((r) => String(r.setlistId));
@@ -211,6 +249,19 @@ async function pullGroup(db: Db, groupId: string, cursor: number, limit: number)
             ),
           ),
         )) as unknown as Row[];
+      sr = (await db
+        .select()
+        .from(songRhythms)
+        .where(
+          and(
+            eq(songRhythms.scope, 'group'),
+            inArray(songRhythms.songId, allSongIds),
+            or(
+              gt(songRhythms.seq, cursor),
+              touchedSongIds.length ? inArray(songRhythms.songId, touchedSongIds) : sql`false`,
+            ),
+          ),
+        )) as unknown as Row[];
     }
   }
 
@@ -219,6 +270,7 @@ async function pullGroup(db: Db, groupId: string, cursor: number, limit: number)
       { table: 'groups', rows: g },
       { table: 'groupMembers', rows: gm },
       { table: 'groupSetlists', rows: gs },
+      { table: 'rhythmMixes', rows: rm },
     ],
     limit,
     cursor,
@@ -231,6 +283,7 @@ async function pullGroup(db: Db, groupId: string, cursor: number, limit: number)
       ...si.map((row) => ({ table: 'setlistItems' as const, row })),
       ...sg.map((row) => ({ table: 'songs' as const, row })),
       ...sy.map((row) => ({ table: 'songSyncs' as const, row })),
+      ...sr.map((row) => ({ table: 'songRhythms' as const, row })),
     ],
   };
 }
@@ -289,6 +342,8 @@ export async function pull(
   // perfis de quem aparece nos grupos (nome de usuário e nome)
   const memberIds = new Set<string>();
   for (const s of changes.songSyncs ?? []) memberIds.add(String(s.userId));
+  for (const r of changes.songRhythms ?? []) memberIds.add(String(r.userId));
+  for (const m of changes.rhythmMixes ?? []) memberIds.add(String(m.userId));
   for (const m of changes.groupMembers ?? []) memberIds.add(String(m.userId));
   for (const g of changes.groups ?? []) memberIds.add(String(g.ownerId));
   const profiles: Profile[] = memberIds.size
