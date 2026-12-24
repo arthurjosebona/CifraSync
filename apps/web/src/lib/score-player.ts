@@ -13,9 +13,11 @@ import {
   timeToTick,
   type ScoreInstrument,
   type Timeline,
+  type Backing,
   type TimeMap,
 } from '@cifrasync/core';
 
+import { drumHit, fallbackInstrument } from './backing-synth';
 import type { Sampler } from './sampler';
 
 /** Som de um arquivo SoundFont, carregado só quando for tocar. */
@@ -26,7 +28,7 @@ export interface SoundSource {
 
 interface Voice {
   gain: GainNode;
-  oscillators: OscillatorNode[];
+  oscillators: AudioScheduledSourceNode[];
 }
 
 interface Timbre {
@@ -78,6 +80,13 @@ export interface PlayerState {
   counting: boolean;
 }
 
+/** Acompanhamento: o que tocar e com que sons. */
+export interface BackingSetup {
+  backing: Backing;
+  /** Som de arquivo por linha; as que faltam tocam com os sons do app. */
+  sounds: Map<string, SoundSource>;
+}
+
 /** Arquivo lento ou travado não pode segurar o play: passa disso, toca com o som do app. */
 const SOUND_TIMEOUT_MS = 6000;
 const TICK_MS = 25;
@@ -105,6 +114,8 @@ export class ScorePlayer {
   /** Muda a cada parada, para cancelar um play que ainda está carregando os sons. */
   private startId = 0;
   private starting = false;
+  /** Sons do acompanhamento que o arquivo não tem. */
+  private broken = new Set<string>();
 
   private timeline: Timeline | null = null;
   private map: TimeMap = { ticks: [0, 1], times: [0, 1] };
@@ -124,10 +135,20 @@ export class ScorePlayer {
   private position = 0;
   private anchorCtx = 0;
   private anchorMedia = 0;
+  /** Até onde (em segundos de mídia) as notas já foram agendadas. */
+  private scheduled = 0;
   /** Antes deste instante de mídia só existe a contagem. */
   private startAt = 0;
   private nextNote = 0;
   private nextClick = 0;
+
+  private backing: BackingSetup | null = null;
+  /** Volume de cada linha do acompanhamento; 0 = desligada. */
+  private backingVolumes = new Map<string, number>();
+  private nextBacking = 0;
+  private nextControl = 0;
+  /** Volume e expressão em vigor, para os sons do app também seguirem o ritmo. */
+  private levels = new Map<string, { volume: number; expression: number }>();
 
   // ------------------------------------------------------------ configuração
 
@@ -155,6 +176,26 @@ export class ScorePlayer {
     // adianta a leitura do arquivo, para o play sair na hora
     for (const s of sounds.values()) s.load().catch(() => undefined);
     if (this.playing) void this.prepareSounds();
+  }
+
+  /**
+   * Troca o acompanhamento. Pode ser chamado tocando: o que já foi agendado termina, e o novo
+   * segue da posição atual.
+   */
+  setBacking(setup: BackingSetup | null) {
+    this.backing = setup;
+    for (const s of setup?.sounds.values() ?? []) s.load().catch(() => undefined);
+    if (!this.playing) return;
+    void this.prepareSounds();
+    this.seekBacking(this.scheduled);
+  }
+
+  setBackingVolumes(volumes: Map<string, number>) {
+    this.backingVolumes = volumes;
+    this.applySamplerVolumes();
+    if (!this.ctx) return;
+    for (const [id, v] of volumes)
+      this.partGains.get(id)?.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 
   setPlayback(data: Blob | null) {
@@ -188,7 +229,8 @@ export class ScorePlayer {
     const now = this.ctx.currentTime;
     this.clickGain.gain.setTargetAtTime(v.click, now, 0.02);
     this.audioGain.gain.setTargetAtTime(v.audio, now, 0.02);
-    for (const [id, g] of this.partGains) g.gain.setTargetAtTime(v.parts[id] ?? 1, now, 0.02);
+    for (const [id, g] of this.partGains)
+      if (!this.backingVolumes.has(id)) g.gain.setTargetAtTime(v.parts[id] ?? 1, now, 0.02);
     this.applySamplerVolumes();
   }
 
@@ -410,16 +452,34 @@ export class ScorePlayer {
     return run;
   }
 
+  /** Sons das partes e do acompanhamento. */
+  private allSounds(): [string, SoundSource][] {
+    return [...this.sounds, ...(this.backing?.sounds ?? [])];
+  }
+
   private async prepareSounds() {
     const ready = () =>
-      [...this.sounds].every(([part, s]) => this.sampler?.has(part, s.key) ?? false);
+      this.allSounds().every(
+        ([part, s]) => this.broken.has(s.key) || (this.sampler?.has(part, s.key) ?? false),
+      );
     if (ready()) return;
     await this.withSampler(async (sampler) => {
       if (ready()) return;
       const parts = await Promise.all(
-        [...this.sounds].map(async ([part, s]) => ({ part, key: s.key, data: await s.load() })),
+        this.allSounds().map(async ([part, s]) => {
+          try {
+            return { part, key: s.key, data: await s.load() };
+          } catch (e) {
+            // no acompanhamento, um som que falta não pode calar os outros
+            if (this.sounds.get(part) === s) throw e;
+            this.broken.add(s.key);
+            return null;
+          }
+        }),
       );
-      await sampler.setParts(parts);
+      await sampler.setParts(parts.filter((p) => p !== null));
+      // chegou com a música andando: os canais novos precisam dos ajustes já passados
+      if (this.playing) this.chaseControls();
       this.applySamplerVolumes();
     });
   }
@@ -432,6 +492,7 @@ export class ScorePlayer {
   private applySamplerVolumes() {
     for (const part of this.sounds.keys())
       this.sampler?.setVolume(part, this.volumes.parts[part] ?? 1);
+    for (const [line, volume] of this.backingVolumes) this.sampler?.setVolume(line, volume);
   }
 
   private halt() {
@@ -466,7 +527,82 @@ export class ScorePlayer {
     const n = notes.findIndex((x) => x.start >= tick);
     const c = clicks.findIndex((x) => x.tick >= tick);
     this.nextNote = n < 0 ? notes.length : n;
+    this.seekBacking(this.position);
     this.nextClick = c < 0 ? clicks.length : c;
+  }
+
+  private seekBacking(media: number) {
+    if (!this.backing) return;
+    const { notes, controls } = this.backing.backing;
+    const tick = timeToTick(this.map, media) - 5;
+    const n = notes.findIndex((x) => x.start >= tick);
+    const c = controls.findIndex((x) => x.start >= tick);
+    this.nextBacking = n < 0 ? notes.length : n;
+    this.nextControl = c < 0 ? controls.length : c;
+    this.chaseControls();
+  }
+
+  /** Deixa cada linha com os controles que valeriam aqui se a música tivesse tocado até agora. */
+  private chaseControls() {
+    if (!this.backing || !this.ctx) return;
+    const last = new Map<string, Backing['controls'][number]>();
+    for (let i = 0; i < this.nextControl; i++) {
+      const c = this.backing.backing.controls[i]!;
+      last.set(`${c.line}|${c.kind}`, c);
+    }
+    for (const c of last.values()) this.applyControl(c, this.ctx.currentTime);
+  }
+
+  private applyControl(c: Backing['controls'][number], when: number) {
+    this.sampler?.control(c.line, c.kind, c.value, when);
+    if (c.kind !== 7 && c.kind !== 11) return;
+    const level = this.levels.get(c.line) ?? { volume: 100, expression: 127 };
+    if (c.kind === 7) level.volume = c.value;
+    else level.expression = c.value;
+    this.levels.set(c.line, level);
+  }
+
+  private scheduleBacking(ctx: AudioContext, horizon: number) {
+    if (!this.backing) return;
+    const { notes, controls, lines } = this.backing.backing;
+    // os controles vão na frente: a nota do mesmo instante já sai com eles
+    for (; this.nextControl < controls.length; this.nextControl++) {
+      const c = controls[this.nextControl]!;
+      const at = tickToTime(this.map, c.start);
+      if (at > horizon) break;
+      this.applyControl(c, Math.max(this.ctxTimeOf(at), ctx.currentTime));
+    }
+    for (; this.nextBacking < notes.length; this.nextBacking++) {
+      const n = notes[this.nextBacking]!;
+      const at = tickToTime(this.map, n.start);
+      if (at > horizon) break;
+      const when = this.ctxTimeOf(at);
+      if (when < ctx.currentTime - 0.08 || !this.backingVolumes.get(n.line)) continue;
+      const start = Math.max(when, ctx.currentTime);
+      const seconds = (tickToTime(this.map, n.start + n.duration) - at) / this.rate;
+      if (this.sampler?.has(n.line, this.backing.sounds.get(n.line)?.key)) {
+        this.sampler.note(
+          n.line,
+          n.midi,
+          start,
+          start + Math.max(0.03, seconds - 0.01),
+          n.velocity,
+        );
+        continue;
+      }
+      const line = lines.find((l) => l.id === n.line)!;
+      const level = this.levels.get(n.line);
+      const gain =
+        (n.velocity / 110) ** 1.5 *
+        ((level?.volume ?? 100) / 110) ** 2 *
+        ((level?.expression ?? 127) / 127) ** 2;
+      const out = this.partGain(n.line, this.backingVolumes.get(n.line));
+      if (line.voice.drum) {
+        const voice = drumHit(ctx, n.midi, start, gain, out);
+        if (voice) this.track(voice);
+      } else
+        this.note(n.midi, fallbackInstrument(line.voice.program), when, seconds, out, gain * 0.55);
+    }
   }
 
   /** Agenda um compasso de contagem e devolve quanto ela dura. */
@@ -518,6 +654,8 @@ export class ScorePlayer {
         this.partGain(n.part),
       );
     }
+    this.scheduleBacking(ctx, horizon);
+    this.scheduled = horizon;
     this.sampler?.release(this.ctxTimeOf(horizon));
     for (; this.nextClick < timeline.clicks.length; this.nextClick++) {
       const c = timeline.clicks[this.nextClick]!;
@@ -578,11 +716,11 @@ export class ScorePlayer {
     if (this.audio) this.ctx!.createMediaElementSource(this.audio).connect(this.audioGain);
   }
 
-  private partGain(id: string): GainNode {
+  private partGain(id: string, volume = this.volumes.parts[id] ?? 1): GainNode {
     let g = this.partGains.get(id);
     if (!g) {
       g = this.ctx!.createGain();
-      g.gain.value = this.volumes.parts[id] ?? 1;
+      g.gain.value = volume;
       g.connect(this.master);
       this.partGains.set(id, g);
     }
@@ -605,6 +743,7 @@ export class ScorePlayer {
     when: number,
     seconds: number,
     out: AudioNode,
+    level = 1,
   ) {
     const ctx = this.ctx!;
     const t = TIMBRES[instrument];
@@ -613,11 +752,11 @@ export class ScorePlayer {
     const end = start + Math.max(0.05, seconds - 0.02);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(t.level, start + t.attack);
+    gain.gain.linearRampToValueAtTime(t.level * level, start + t.attack);
     if (t.decay) {
       // notas agudas morrem antes, como num instrumento de corda percutida
       const decay = t.decay * 2 ** ((60 - midi) / 24);
-      gain.gain.setTargetAtTime(t.level * 0.08, start + t.attack, decay);
+      gain.gain.setTargetAtTime(t.level * level * 0.08, start + t.attack, decay);
     }
     gain.gain.setTargetAtTime(0, end, t.release / 3);
     gain.connect(out);

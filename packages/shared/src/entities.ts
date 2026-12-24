@@ -137,6 +137,56 @@ export const SongSync = SyncColumns.extend({
 });
 export type SongSync = z.infer<typeof SongSync>;
 
+/** Ajuste de um canal do acompanhamento: ligado, volume e, se trocado, o instrumento. */
+export const MixChannel = z.object({
+  on: z.boolean(),
+  volume: z.number().min(0).max(2),
+  /** Programa General MIDI (ou kit, na bateria); ausente = o som do próprio ritmo. */
+  program: z.number().int().min(0).max(127).optional(),
+});
+export type MixChannel = z.infer<typeof MixChannel>;
+
+/** Canal do ritmo (8 a 15) → ajuste. Canal que não aparece toca como o ritmo manda. */
+export const MixChannels = z.record(z.string().regex(/^(8|9|1[0-5])$/), MixChannel);
+export type MixChannels = z.infer<typeof MixChannels>;
+
+const RhythmFile = {
+  /** Impressão digital do arquivo de ritmo; o arquivo em si fica em cada aparelho. */
+  styleId: z.string().min(1).max(64),
+  styleName: z.string().min(1).max(200),
+};
+
+/**
+ * Acompanhamento de uma música (ADR 0013). O do grupo é um por música, com o mesmo id dela, e
+ * qualquer membro troca; o individual é de uma pessoa só e pode conviver com o do grupo.
+ */
+export const SongRhythm = SyncColumns.extend({
+  songId: Id,
+  userId: Id,
+  scope: z.enum(['group', 'user']),
+  /** Só no individual: false = guardado, mas usando o do grupo. */
+  active: z.boolean(),
+  ...RhythmFile,
+  /** Mix pronto em uso; null = ajuste próprio desta música. */
+  mixId: Id.nullable(),
+  /** Cópia do mix, para tocar igual mesmo sem o mix pronto (apagado ou ainda não recebido). */
+  mix: MixChannels,
+  part: z.enum(['A', 'B', 'C', 'D']),
+  autoFill: z.boolean(),
+});
+export type SongRhythm = z.infer<typeof SongRhythm>;
+
+/** Mix pronto de um ritmo ("Só bateria"): pessoal, ou de um grupo e editável por todos dele. */
+export const RhythmMix = SyncColumns.extend({
+  /** Quem criou. */
+  userId: Id,
+  groupId: Id.nullable(),
+  ...RhythmFile,
+  name: z.string().trim().min(1).max(60),
+  channels: MixChannels,
+});
+export type RhythmMix = z.infer<typeof RhythmMix>;
+
 /** Perfil público mínimo de um usuário (membros de grupo, busca por nome de usuário). */
 export const Profile = z.object({
   id: Id,

@@ -55,6 +55,7 @@ import { useBlocker, useNavigate, useParams } from 'react-router';
 
 import { Piano } from '../components/score/Piano';
 import { RecordPanel } from '../components/score/RecordPanel';
+import { RhythmMarksEditor } from '../components/RhythmMarksEditor';
 import { ScoreSheet, type ScoreSheetApi, type SheetPick } from '../components/score/ScoreSheet';
 import { MissingSounds, SoundPicker } from '../components/SoundPicker';
 import { Button, Field, IconButton, Input, Select, Textarea } from '../components/ui';
@@ -1072,6 +1073,16 @@ export default function PartituraEditor() {
                       </Field>
                     </div>
                   </div>
+                  <section className="flex flex-col gap-2">
+                    <h3 className="text-sm font-medium">Ritmo do acompanhamento</h3>
+                    <RhythmMarksEditor
+                      key={caret.measure}
+                      value={measure.rhythm}
+                      time={contexts[caret.measure]!.time}
+                      style={null}
+                      onChange={(rhythm) => patch({ rhythm })}
+                    />
+                  </section>
                   <div className="flex flex-wrap gap-x-5">
                     {flag('partial', 'Incompleto (anacruse)')}
                     {flag('repeatStart', 'Início de repetição')}

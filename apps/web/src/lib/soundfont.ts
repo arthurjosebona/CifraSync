@@ -2,7 +2,7 @@
  * Arquivos de sons (SoundFont) do usuário: importar, achar o som que uma partitura pede e separar
  * só esse som do arquivo. O arquivo fica no aparelho; a conta guarda apenas nome e identificação.
  */
-import type { ScorePart, ScoreSound } from '@cifrasync/core';
+import type { ScorePart, ScoreSound, StyleVoice } from '@cifrasync/core';
 import type { SoundFontRef } from '@cifrasync/shared';
 import {
   deleteSoundFont,
@@ -13,7 +13,7 @@ import {
   type SoundFont,
 } from '@cifrasync/sync';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { BasicSoundBank } from 'spessasynth_core';
+import type { BasicPreset, BasicSoundBank } from 'spessasynth_core';
 import { useEffect, useMemo, useState } from 'react';
 
 import { platform } from '../platform';
@@ -21,7 +21,7 @@ import { hashFile } from './playback-sync';
 import { db } from './data';
 import type { ScorePlayer, SoundSource } from './score-player';
 
-export const MAX_SOUNDFONT_MB = 250;
+export const MAX_SOUNDFONT_MB = 400;
 
 /** Erro com texto pronto para mostrar. */
 export class SoundFontError extends Error {}
@@ -74,7 +74,10 @@ export async function addSoundFont(): Promise<SoundFont | null> {
   // celulares não conhecem a extensão e esconderiam o arquivo: lá, mostra todos
   const filter = platform().kind === 'desktop' || matchMedia('(pointer: fine)').matches;
   const file = await platform().openFile(filter ? ['.sf2', '.sf3'] : []);
-  if (!file) return null;
+  return file ? importSoundFont(file) : null;
+}
+
+export async function importSoundFont(file: File): Promise<SoundFont> {
   if (file.size > MAX_SOUNDFONT_MB * 1024 * 1024)
     throw new SoundFontError(`O arquivo passa do limite de ${MAX_SOUNDFONT_MB} MB.`);
   const data = await file.arrayBuffer();
@@ -134,25 +137,58 @@ function openBank(id: string): Promise<BasicSoundBank> {
 
 /** Um arquivo só com o som pedido: é o que vai para a memória de quem toca. */
 export async function extractSound(bank: BasicSoundBank, key: string): Promise<ArrayBuffer> {
-  const { BasicSoundBank } = await import('spessasynth_core');
   const preset = bank.presets.find((p) => !p.isDrum && presetKey(p) === key);
   if (!preset) throw new SoundFontError('O arquivo de sons não tem mais este som.');
+  return onlyPreset(preset);
+}
+
+/** Som General MIDI pedido por um ritmo, ou o mais parecido que o arquivo tiver. */
+export function findVoice(bank: Pick<BasicSoundBank, 'presets'>, v: StyleVoice) {
+  const drums = bank.presets.filter((p) => p.isDrum);
+  if (v.drum) {
+    // os kits GM ficam em 0, 8, 16, 24, 25, 32, 40 e 48; os da Yamaha acima disso são variações
+    const family = v.program < 56 ? v.program - (v.program % 8) : 0;
+    for (const program of [v.program, family, 0]) {
+      const kit = drums.find((p) => p.program === program);
+      if (kit) return kit;
+    }
+    return drums[0];
+  }
+  const same = bank.presets.filter((p) => !p.isDrum && p.program === v.program);
+  return same.find((p) => !p.bankMSB && !p.bankLSB) ?? same[0];
+}
+
+async function extractVoice(bank: BasicSoundBank, v: StyleVoice): Promise<ArrayBuffer> {
+  const preset = findVoice(bank, v);
+  if (!preset) throw new SoundFontError('O arquivo de sons não tem este instrumento.');
+  return onlyPreset(preset);
+}
+
+async function onlyPreset(preset: BasicPreset): Promise<ArrayBuffer> {
+  const { BasicSoundBank } = await import('spessasynth_core');
   const one = new BasicSoundBank('sf2');
   one.addCompletePresets([preset]);
   const copy = one.presets[0]!;
   copy.program = 0;
   copy.bankMSB = 0;
   copy.bankLSB = 0;
+  // um kit vira um som comum: no banco próprio, o tocador não o trocaria pela bateria padrão
+  copy.isGMGSDrum = false;
   return one.writeSF3();
 }
 
-const CACHE_BYTES = 48 * 1024 * 1024;
+/** Um acompanhamento inteiro (bateria e até seis instrumentos) precisa caber. */
+const CACHE_BYTES = 128 * 1024 * 1024;
 const cache = new Map<string, ArrayBuffer>();
 
-async function loadSound(fontId: string, preset: string): Promise<ArrayBuffer> {
-  const key = `${fontId}/${preset}`;
+async function loadSound(fontId: string, sound: string | StyleVoice): Promise<ArrayBuffer> {
+  const key = `${fontId}/${typeof sound === 'string' ? sound : voiceKey(sound)}`;
   const hit = cache.get(key);
-  const data = hit ?? (await extractSound(await openBank(fontId), preset));
+  const extract = async () => {
+    const bank = await openBank(fontId);
+    return typeof sound === 'string' ? extractSound(bank, sound) : extractVoice(bank, sound);
+  };
+  const data = hit ?? (await extract());
   // o mais recente vai para o fim; sai primeiro o que não é usado há mais tempo
   cache.delete(key);
   cache.set(key, data);
@@ -163,6 +199,20 @@ async function loadSound(fontId: string, preset: string): Promise<ArrayBuffer> {
     total -= d.byteLength;
   }
   return data;
+}
+
+const voiceKey = (v: StyleVoice) => `${v.drum ? 'kit' : 'gm'}:${v.program}`;
+
+/** Arquivo que toca os ritmos: o escolhido neste aparelho ou o mais completo. */
+export function backingFont(fonts: SoundFont[], chosen: string): SoundFont | undefined {
+  return (
+    fonts.find((f) => f.id === chosen) ??
+    [...fonts].sort((a, b) => b.presets.length - a.presets.length)[0]
+  );
+}
+
+export function voiceSource(font: SoundFont, voice: StyleVoice): SoundSource {
+  return { key: `${font.id}/${voiceKey(voice)}`, load: () => loadSound(font.id, voice) };
 }
 
 export function soundSource(sound: ScoreSound, fonts: SoundFont[]): SoundSource | undefined {

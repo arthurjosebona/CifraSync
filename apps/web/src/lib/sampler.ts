@@ -23,6 +23,8 @@ interface Line {
 
 const BANK_SELECT = 0;
 const VELOCITY = 100;
+/** Alcance da roda de afinação, em semitons: cobre os efeitos de guitarra e baixo dos ritmos. */
+const BEND_RANGE = 12;
 const PREVIEW_CHANNEL = 0;
 const PREVIEW_SLOT = 100;
 
@@ -48,11 +50,19 @@ export class Sampler {
   /** Deixa carregados exatamente estes sons. */
   async setParts(sounds: PartSound[]) {
     const next = new Map<string, Line>();
+    // quem continua fica com os mesmos canais: trocar um som não corta os outros
+    const kept = new Set(sounds.flatMap((s) => this.lines.get(s.part)?.channels[0] ?? []));
+    let free = 1;
     const slots = new Map([...this.lines.values()].map((l) => [l.key, l.slot]));
     const wanted = new Set(sounds.map((s) => s.key));
     const used = new Set([...slots].filter(([k]) => wanted.has(k)).map(([, slot]) => slot));
-    for (const [i, s] of sounds.entries()) {
-      const channels: [number, number] = [channelAt(1 + i * 2), channelAt(2 + i * 2)];
+    for (const s of sounds) {
+      let channels = this.lines.get(s.part)?.channels;
+      while (!channels) {
+        const first = channelAt(free);
+        if (!kept.has(first)) channels = [first, channelAt(free + 1)];
+        free += 2;
+      }
       while (this.synth.midiChannels.length <= channels[1]) this.synth.addNewChannel();
       let slot = slots.get(s.key);
       if (slot === undefined || !used.has(slot)) {
@@ -72,7 +82,10 @@ export class Sampler {
     }
     this.lines = next;
     for (const l of next.values()) {
-      for (const c of l.channels) this.select(c, l.slot);
+      for (const c of l.channels) {
+        this.select(c, l.slot);
+        this.synth.pitchWheelRange(c, BEND_RANGE);
+      }
       this.applyVolume(l);
     }
   }
@@ -89,12 +102,23 @@ export class Sampler {
     this.applyVolume(l);
   }
 
-  note(part: string, midi: number, start: number, end: number) {
+  note(part: string, midi: number, start: number, end: number, velocity = VELOCITY) {
     const l = this.lines.get(part);
     if (!l) return;
     const channel = l.channels[this.side];
-    this.synth.noteOn(channel, midi, VELOCITY, { time: start });
+    this.synth.noteOn(channel, midi, velocity, { time: start });
     this.offs.push({ channel, midi, at: end });
+  }
+
+  /** Controle MIDI (volume, pedal…) ou, em `bend`, a variação de altura em semitons. */
+  control(part: string, kind: number | 'bend', value: number, time: number) {
+    const l = this.lines.get(part);
+    if (!l) return;
+    const channel = l.channels[this.side];
+    if (kind === 'bend') {
+      const wheel = Math.round(8192 + (value / BEND_RANGE) * 8192);
+      this.synth.pitchWheel(channel, Math.max(0, Math.min(16383, wheel)), { time });
+    } else this.synth.controllerChange(channel, kind as 7, value, { time });
   }
 
   /** Solta as notas que terminam até `horizon` (chamado a cada volta do relógio do player). */

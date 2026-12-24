@@ -1,0 +1,223 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { sampleStyle } from '../../../packages/core/src/style.fixture';
+
+const SCORE = {
+  format: 'cifrasync-score',
+  version: 1,
+  title: 'Guarânia de teste',
+  key: 'G',
+  time: '4/4',
+  bpm: 120,
+  parts: [{ id: 'melodia', name: 'Melodia', clef: 'treble', instrument: 'piano' }],
+  measures: [
+    { section: 'Estrofe', chords: 'G@1 D7@3', notes: { melodia: 'G4/1' } },
+    { chords: 'C@1', notes: { melodia: 'E4/1' } },
+    { chords: 'G@1', notes: { melodia: 'D4/1' } },
+  ],
+};
+
+async function importScore(page: Page) {
+  await page.goto('/importar');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Escolher arquivos' }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'teste.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(SCORE)),
+  });
+  await page.waitForURL(/\/musicas\/[0-9a-f-]+$/);
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await expect(page.locator('.score-sheet .vf-stavenote')).toHaveCount(3);
+}
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Acompanhamento' });
+
+async function addStyle(page: Page, name = 'Guarania.sty') {
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Escolher ritmo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Escolher ritmo' });
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Adicionar arquivos' }).click();
+  await (
+    await chooser
+  ).setFiles([
+    { name, mimeType: 'application/octet-stream', buffer: Buffer.from(sampleStyle()) },
+    { name: 'ruim.sty', mimeType: 'application/octet-stream', buffer: Buffer.from('nada') },
+  ]);
+  await expect(
+    dialog.getByText('Adicionado: 1 ritmo. Não foi possível ler ruim.sty'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: /^Guarania/ }).click();
+  await dialog.getByRole('button', { name: 'Pronto' }).click();
+}
+
+test('escolhe o ritmo, ajusta o mix, salva como pronto e reabre igual', async ({ page }) => {
+  await importScore(page);
+  await addStyle(page);
+  const p = panel(page);
+  await expect(p.getByRole('button', { name: 'Guarania' })).toBeVisible();
+
+  // básico: só bateria
+  const mix = p.getByRole('combobox', { name: 'Mix' });
+  await mix.selectOption({ label: 'Só bateria' });
+  await expect(p.getByRole('checkbox', { name: 'Baixo' })).not.toBeChecked();
+  await expect(p.getByRole('checkbox', { name: 'Bateria' })).toBeChecked();
+
+  // ajuste próprio vira um mix pronto
+  await p.getByRole('checkbox', { name: 'Baixo' }).check();
+  await expect(mix.locator('option:checked')).toHaveText('Bateria e baixo');
+  await p.getByRole('combobox', { name: 'Instrumento: Baixo' }).selectOption({ label: 'Tuba' });
+  await expect(mix).toHaveValue('custom');
+  await p.getByRole('button', { name: 'Salvar mix' }).click();
+  await p.getByLabel('Nome do mix').fill('Bandinha');
+  await p.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(mix.locator('option:checked')).toHaveText('Bandinha (só meu)');
+
+  // mexer nele oferece atualizar ou voltar
+  await p.getByRole('checkbox', { name: 'Bateria' }).uncheck();
+  await expect(mix.locator('option:checked')).toHaveText('Bandinha (alterado)');
+  await p.getByRole('button', { name: 'Voltar ao mix Bandinha' }).click();
+  await expect(p.getByRole('checkbox', { name: 'Bateria' })).toBeChecked();
+
+  await page.waitForTimeout(600);
+  await page.reload();
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await expect(mix.locator('option:checked')).toHaveText('Bandinha (só meu)');
+  await expect(p.getByRole('combobox', { name: 'Instrumento: Baixo' })).toHaveValue('58');
+});
+
+test('toca o acompanhamento junto e aceita trocas com a música tocando', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // conta as fontes de som agendadas, com o som da partitura desligado
+  await page.addInitScript(() => {
+    const w = window as unknown as { sounds: number };
+    w.sounds = 0;
+    for (const proto of [OscillatorNode.prototype, AudioBufferSourceNode.prototype]) {
+      const start = proto.start;
+      proto.start = function (this: AudioScheduledSourceNode, ...a: [number?]) {
+        w.sounds += 1;
+        return start.apply(this, a);
+      };
+    }
+  });
+  const sounds = () => page.evaluate(() => (window as unknown as { sounds: number }).sounds);
+  await importScore(page);
+  await page.getByRole('button', { name: 'Som da partitura' }).click();
+  await addStyle(page);
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await expect.poll(sounds).toBeGreaterThan(3);
+  await panel(page).getByRole('combobox', { name: 'Mix' }).selectOption({ label: 'Só baixo' });
+  await page.getByRole('button', { name: 'Aumentar BPM' }).click();
+  const before = await sounds();
+  await expect.poll(sounds).toBeGreaterThan(before);
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  expect(errors).toEqual([]);
+});
+
+test('marca virada, ataque com prato e final nos compassos, e mostra na partitura', async ({
+  page,
+}) => {
+  await importScore(page);
+  await addStyle(page);
+  const p = panel(page);
+  await p.getByRole('tab', { name: 'Compasso 1' }).click();
+  await p.getByRole('button', { name: 'Virada' }).click();
+  await expect(page.locator('.score-sheet').getByText('Virada')).toBeVisible();
+  await p.getByRole('button', { name: 'Tempo 3' }).click();
+  await p.getByRole('button', { name: 'Ataque com prato' }).click();
+  await expect(p.getByText('Virada · Ataque+prato 3')).toBeVisible();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(p.getByRole('tab', { name: 'Compasso 2' })).toBeVisible();
+  await p.getByRole('button', { name: 'Manter', exact: true }).click();
+  await expect(page.locator('.score-sheet').getByText('Manter')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.score-sheet').getByText('Virada · Ataque+prato 3')).toBeVisible();
+  await expect(page.locator('.score-sheet').getByText('Manter')).toBeVisible();
+});
+
+test('separa o ritmo só meu do que é da música, e avisa quando falta o arquivo', async ({
+  page,
+}) => {
+  await importScore(page);
+  await addStyle(page);
+  await page.goto('/configuracoes');
+  await page.getByText('1 ritmo neste aparelho').click();
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Remover Guarania' }).click();
+  await expect(page.getByText('1 ritmo neste aparelho')).toHaveCount(0);
+  await page.goBack();
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await expect(panel(page).getByText('O arquivo do ritmo “Guarania” não está')).toBeVisible();
+});
+
+test('no grupo: usa o ritmo do colega, cria o individual e volta ao do grupo', async ({ page }) => {
+  await importScore(page);
+  await addStyle(page);
+  // a música passa a ser de um colega, num repertório do grupo, com o ritmo escolhido por ele
+  await page.evaluate(async () => {
+    const open = indexedDB.open('cifrasync');
+    const idb = await new Promise<IDBDatabase>((ok, fail) => {
+      open.onsuccess = () => ok(open.result);
+      open.onerror = () => fail(open.error);
+    });
+    const tables = ['songs', 'setlistItems', 'groupSetlists', 'profiles', 'songRhythms'];
+    const tx = idb.transaction(tables, 'readwrite');
+    const row = { version: 1, seq: 1, deleted: false, updatedAt: '', updatedByDevice: '' };
+    for (const [table, patch] of [
+      ['songs', { ownerId: 'colega' }],
+      ['songRhythms', { userId: 'colega' }],
+    ] as const) {
+      const store = tx.objectStore(table);
+      const all = store.getAll();
+      all.onsuccess = () => {
+        for (const r of all.result) {
+          store.put({ ...r, ...patch });
+          if (table === 'songs')
+            tx.objectStore('setlistItems').put({
+              ...row,
+              id: 'i1',
+              setlistId: 'r1',
+              kind: 'song',
+              songId: r.id,
+              position: 'a0',
+            });
+        }
+      };
+    }
+    tx.objectStore('groupSetlists').put({ ...row, id: 'gs', groupId: 'g', setlistId: 'r1' });
+    tx.objectStore('profiles').put({ id: 'colega', username: 'joao', name: 'João' });
+    await new Promise<void>((ok, fail) => {
+      tx.oncomplete = () => ok();
+      tx.onerror = () => fail(tx.error);
+    });
+    idb.close();
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  const p = panel(page);
+  const mix = p.getByRole('combobox', { name: 'Mix' });
+  await expect(p.getByText('Última mudança: João')).toBeVisible();
+  await expect(mix).toHaveValue('basic:Completo');
+  // as marcações são de quem é dono da música
+  await p.getByRole('tab', { name: 'Compasso 1' }).click();
+  await expect(p.getByText('só quem é dono da música')).toBeVisible();
+  await p.getByRole('tab', { name: 'Mix' }).click();
+
+  await p.getByRole('button', { name: 'Só meu' }).click();
+  await expect(p.getByText('vale só para você')).toBeVisible();
+  await mix.selectOption({ label: 'Só baixo' });
+  await p.getByRole('button', { name: 'Do grupo' }).click();
+  await expect(mix).toHaveValue('basic:Completo');
+  await p.getByRole('button', { name: 'Só meu' }).click();
+  await expect(mix).toHaveValue('basic:Só baixo');
+
+  page.on('dialog', (d) => void d.accept());
+  await p.getByRole('button', { name: 'Usar no grupo' }).click();
+  await expect(p.getByText('Última mudança: você')).toBeVisible();
+  await expect(mix).toHaveValue('basic:Só baixo');
+});
