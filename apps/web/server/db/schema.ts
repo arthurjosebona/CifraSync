@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -217,6 +218,23 @@ export const groupSetlists = pgTable(
     index('group_setlists_group_seq_idx').on(t.groupId, t.seq),
     index('group_setlists_setlist_idx').on(t.setlistId),
   ],
+);
+
+/** Sincronia do playback: uma por música (o id é o da música). */
+export const songSyncs = pgTable(
+  'song_syncs',
+  {
+    ...syncColumns(),
+    songId: text('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    fileName: text('file_name').notNull().default(''),
+    fileHash: text('file_hash').notNull().default(''),
+    points: jsonb('points').notNull(),
+    bpm: doublePrecision('bpm'),
+  },
+  (t) => [index('song_syncs_song_seq_idx').on(t.songId, t.seq)],
 );
 
 export const userSettings = pgTable(

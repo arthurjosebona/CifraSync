@@ -11,6 +11,7 @@ import type {
   Setlist,
   SetlistItem,
   Song,
+  SongSync,
   SyncColumns,
   UserSettings,
 } from '@cifrasync/shared';
@@ -158,10 +159,12 @@ function stripLocal(s: LocalSong | Song): Song {
 }
 
 export async function deleteSong(db: CifraDB, id: string): Promise<void> {
-  await db.transaction('rw', db.songs, db.playbacks, db.outbox, db.meta, async () => {
+  const tables = [db.songs, db.playbacks, db.songSyncs, db.outbox, db.meta];
+  await db.transaction('rw', tables, async () => {
     const s = await db.songs.get(id);
     if (!s || s.deleted) return;
     await db.playbacks.delete(id);
+    await db.songSyncs.delete(id);
     const row = await stamp(db, { ...stripLocal(s), deleted: true });
     await db.songs.put({ ...row, _words: [] });
     await enqueue(db, 'songs', 'delete', row as unknown as Row);
@@ -216,6 +219,31 @@ export async function savePlayback(db: CifraDB, playback: Playback): Promise<voi
 
 export async function deletePlayback(db: CifraDB, songId: string): Promise<void> {
   await db.playbacks.delete(songId);
+}
+
+// ---------------------------------------------------------------------------
+// Sincronia do playback (vale para todos que têm a música)
+// ---------------------------------------------------------------------------
+
+export type SongSyncInput = Pick<SongSync, 'songId' | 'fileName' | 'fileHash' | 'points' | 'bpm'>;
+
+export async function getSongSync(db: CifraDB, songId: string): Promise<SongSync | undefined> {
+  return db.songSyncs.get(songId);
+}
+
+/** Troca a sincronia da música. Vale a última gravada, de qualquer membro. */
+export async function saveSongSync(db: CifraDB, input: SongSyncInput): Promise<void> {
+  await db.transaction('rw', db.songSyncs, db.outbox, db.meta, async () => {
+    const existing = await db.songSyncs.get(input.songId);
+    const row = await stamp(db, {
+      ...(existing ?? { ...newSyncColumns(input.songId), updatedByDevice: '' }),
+      ...input,
+      userId: await getCurrentUserId(db),
+      deleted: false,
+    } satisfies SongSync);
+    await db.songSyncs.put(row);
+    await enqueue(db, 'songSyncs', 'upsert', row as unknown as Row);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -614,5 +642,11 @@ export async function copySongToLibrary(db: CifraDB, songId: string): Promise<So
     updatedByDevice: _b,
     ...fields
   } = s;
-  return saveSong(db, fields);
+  const copy = await saveSong(db, fields);
+  const sync = await getSongSync(db, songId);
+  if (sync) {
+    const { fileName, fileHash, points, bpm } = sync;
+    await saveSongSync(db, { songId: copy.id, fileName, fileHash, points, bpm });
+  }
+  return copy;
 }
