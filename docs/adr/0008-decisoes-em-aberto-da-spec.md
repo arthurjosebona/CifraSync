@@ -18,7 +18,7 @@ A [SPEC](../specs/01-mvp/SPEC.md) deixou três pontos em aberto.
    |---|---|
    | Desenvolvimento local | Branch `dev` do Neon (não precisa instalar nada) |
    | CI | Postgres em contêiner de serviço do Actions |
-   | Previews da Vercel | Branch `dev` do Neon |
+   | Prévia da `develop` na Vercel | Branch `preview/develop` do Neon ([ADR 0011](0011-publicacoes-so-de-main-e-develop.md)) |
 
 ## Consequências
 
