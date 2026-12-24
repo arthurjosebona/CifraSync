@@ -32,3 +32,4 @@ Registro dos pedidos feitos à IA, em ordem, para manter a rastreabilidade de co
 | [0017](0017-selecao-e-gravacao.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Seleção, copiar e colar no editor; gravação pelo teclado |
 | [0018](0018-escuta-do-instrumento.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Gravação ouvindo o instrumento, com afinação própria |
 | [0019](0019-sons-soundfont.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Sons de arquivos SoundFont, com o arquivo só no aparelho |
+| [0021](0021-limite-de-branches-do-neon.md) | 2026-12-24 | Manutenção | — | Só `main` e `develop` publicam na Vercel, por causa do limite do Neon |

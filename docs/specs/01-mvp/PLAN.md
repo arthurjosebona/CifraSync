@@ -159,7 +159,7 @@ Todos novos. Estrutura do monorepo:
 
 | Plataforma | Ferramenta | Artefatos | Distribuição | Atualização |
 |---|---|---|---|---|
-| Web | Vite + PWA | Site em `*.vercel.app` | Vercel (deploy a cada merge em `main`; preview por PR) | Automática (service worker) |
+| Web | Vite + PWA | Site em `*.vercel.app` | Vercel (deploy a cada merge em `main`; preview só da `develop`) | Automática (service worker) |
 | Windows 10/11 | Tauri 2 (WebView2) | Instalador NSIS `.exe` e `.msi` | GitHub Releases | Plugin updater do Tauri, assinado com chave própria gratuita |
 | Linux | Tauri 2 (WebKitGTK) | `.AppImage` e `.deb` | GitHub Releases | Updater no AppImage; `.deb` manual |
 | Android 7+ | Capacitor | `.apk` assinado com keystore própria | GitHub Releases (compatível com Obtainium) | Aviso no app quando há release nova |
@@ -182,7 +182,7 @@ Sem certificado pago de assinatura de código, o Windows mostra o aviso do Smart
 3. **Banco para desenvolvimento:**
    - **Local:** um branch `dev` do Neon. É gratuito e não exige instalar nada.
    - **CI:** Postgres em contêiner de serviço do Actions, para os testes de integração do sync.
-   - **Previews da Vercel:** usam o branch `dev`.
+   - **Prévia da `develop`:** usa o branch `preview/develop` ([ADR 0011](../../adr/0011-publicacoes-so-de-main-e-develop.md)).
 
 ## Fases de entrega
 
@@ -243,7 +243,7 @@ Cada fase termina num estado utilizável, com uma release semântica. O TASKS.md
   |---|---|---|
   | `ci` | Push em `main`, `develop`, `feature/*`, `release/*`, `hotfix/*` e PRs | Lint, typecheck, testes (com Postgres de serviço), build da SPA, commitlint |
   | `migrate` | Push em `main` com mudança em migrations | Aplica migrations em produção |
-  | Vercel (integração Git) | Push/PR | Produção a partir da `main`; previews de qualquer outra branch e PR (inclusive a `develop`, que serve de homologação) |
+  | Vercel (integração Git) | Push/PR | Produção a partir da `main`; preview só da `develop`, que serve de homologação |
   | `release-build` | Push de tag `v*` | Cria a GitHub Release com as notas do CHANGELOG e anexa os artefatos da matriz Windows + Linux (Tauri) e Android (Gradle) e o manifesto do updater |
 
 - **Autoria com IA:** trailer `Co-Authored-By` nos commits feitos com a IA, seção no README e prompts em `docs/prompts/`.
