@@ -84,18 +84,132 @@ test('importa, desenha e toca seguindo o BPM e a repetição', async ({ page }) 
   await expect(bar(page, '1/4')).toBeVisible();
 });
 
-test('sincroniza com o playback e guarda os pontos na música', async ({ page }) => {
+async function openWithAudio(page: Page) {
   await importScore(page);
   await page.getByRole('button', { name: 'Tocar', exact: true }).click();
   await page.getByRole('button', { name: 'Playback' }).click();
+  await addAudio(page);
+}
+
+async function addAudio(page: Page) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Escolher áudio' }).click();
   await (
     await chooser
   ).setFiles({ name: 'base.wav', mimeType: 'audio/wav', buffer: silentWav(12) });
   await expect(page.getByText('Tocar com “base.wav”')).toBeVisible();
+}
 
-  await page.getByRole('button', { name: 'Sincronizar' }).click();
+test('sincroniza pelo BPM e pelo começo informados', async ({ page }) => {
+  await openWithAudio(page);
+  await page.getByRole('button', { name: 'Informar BPM e começo' }).click();
+  await expect(page.getByLabel('BPM da gravação')).toHaveValue('240');
+  await expect(page.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  await page.getByLabel('BPM da gravação').fill('120');
+  await page.getByLabel(/Compasso 1 começa em/).fill('2,5');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Gravação em 120 BPM fixos · compasso 1 em 2,500 s.')).toBeVisible();
+  // o ajuste fino mexe só no começo
+  await page.getByRole('button', { name: '+50 ms' }).click();
+  await expect(page.getByText('120 BPM fixos · compasso 1 em 2,550 s.')).toBeVisible();
+  await expect(page.locator('footer').getByText('120', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await expect(page.locator('footer').getByText(/Entra em [123] s/)).toBeVisible();
+  await expect(bar(page, '2/4')).toBeVisible({ timeout: 8000 });
+});
+
+test('usa a sincronia do colega, ajusta só para si e volta à do grupo', async ({ page }) => {
+  const id = await importScore(page);
+  // a música é de um colega, chegou por um repertório do grupo e já vem sincronizada por ele
+  await page.evaluate(async (songId) => {
+    const open = indexedDB.open('cifrasync');
+    const idb = await new Promise<IDBDatabase>((ok, fail) => {
+      open.onsuccess = () => ok(open.result);
+      open.onerror = () => fail(open.error);
+    });
+    const tables = ['songs', 'setlistItems', 'groupSetlists', 'profiles', 'songSyncs'];
+    const tx = idb.transaction(tables, 'readwrite');
+    const row = { version: 1, seq: 1, deleted: false, updatedAt: '', updatedByDevice: '' };
+    const songs = tx.objectStore('songs');
+    const get = songs.get(songId);
+    get.onsuccess = () => songs.put({ ...get.result, ownerId: 'colega' });
+    tx.objectStore('setlistItems').put({
+      ...row,
+      id: 'i1',
+      setlistId: 'r1',
+      kind: 'song',
+      songId,
+      position: 'a0',
+    });
+    tx.objectStore('groupSetlists').put({ ...row, id: 'gs', groupId: 'g', setlistId: 'r1' });
+    tx.objectStore('profiles').put({ id: 'colega', username: 'joao', name: 'João' });
+    tx.objectStore('songSyncs').put({
+      ...row,
+      id: songId,
+      songId,
+      userId: 'colega',
+      fileName: 'original.mp3',
+      fileHash: 'outro',
+      points: [{ bar: 1, time: 1.5 }],
+      bpm: 120,
+    });
+    await new Promise<void>((ok, fail) => {
+      tx.oncomplete = () => ok();
+      tx.onerror = () => fail(tx.error);
+    });
+    idb.close();
+  }, id);
+  await page.reload();
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  await page.getByRole('button', { name: 'Playback' }).click();
+  await expect(page.getByText('original.mp3')).toBeVisible();
+  await addAudio(page);
+
+  const shared = page.getByText('120 BPM fixos · compasso 1 em 1,500 s.');
+  await expect(shared).toBeVisible();
+  await expect(page.getByText('Sincronizado por João')).toBeVisible();
+  await expect(page.getByText('não é o mesmo arquivo')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ajustar só para mim' }).click();
+  await page.getByRole('button', { name: '+50 ms' }).click();
+  await expect(page.getByText('compasso 1 em 1,550 s.')).toBeVisible();
+  await expect(page.getByText('não é o mesmo arquivo')).toBeHidden();
+  await page.getByRole('button', { name: 'Usar a sincronia do grupo' }).click();
+  await expect(shared).toBeVisible();
+
+  // mudar sem ajuste próprio vale para o grupo, agora no meu nome
+  await page.getByRole('button', { name: '+10 ms' }).click();
+  await expect(page.getByText('compasso 1 em 1,510 s.')).toBeVisible();
+  await expect(page.getByText('Sincronizado por você')).toBeVisible();
+});
+
+test('marca o começo ouvindo, e os compassos marcados viram BPM inteiro', async ({ page }) => {
+  await openWithAudio(page);
+  await page.getByRole('button', { name: 'Informar BPM e começo' }).click();
+  await page.getByRole('button', { name: 'Tocar o áudio para marcar' }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: 'Começa aqui' }).click();
+  await expect(page.getByLabel(/Compasso 1 começa em/)).toHaveValue(/^\d,\d{3}$/);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.getByRole('button', { name: 'Playback' }).click();
+  await page.getByRole('button', { name: 'Marcar compassos' }).click();
+  await page.getByRole('button', { name: 'Tocar o áudio' }).click();
+  for (const n of [1, 2, 3]) {
+    await page.waitForTimeout(1100);
+    await page.getByRole('button', { name: `Marcar compasso ${n}` }).click();
+  }
+  await page.getByRole('button', { name: 'Salvar (3)' }).click();
+  await page.getByRole('button', { name: 'Playback' }).click();
+  await expect(page.getByText(/Gravação em \d+ BPM fixos/)).toBeVisible();
+});
+
+test('andamento variável: guarda cada marca na música', async ({ page }) => {
+  await openWithAudio(page);
+  await page.getByRole('button', { name: 'Marcar compassos' }).click();
+  await page.getByLabel(/O andamento da gravação varia/).check();
   await page.getByRole('button', { name: 'Tocar o áudio' }).click();
   await page.waitForTimeout(2500);
   await page.getByRole('button', { name: 'Marcar compasso 1' }).click();

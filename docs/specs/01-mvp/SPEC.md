@@ -59,6 +59,7 @@ Entregar a primeira versão utilizável do CifraSync. Com ela, o músico cadastr
   | Gerenciar membros e papéis | Só o **dono** do grupo |
   | Editar o repertório (itens, ordem, tons) | O criador do repertório e os membros com papel de **editor** |
   | Editar uma música | Só o **dono da música**. Os demais membros podem copiá-la para a própria biblioteca e editar a cópia |
+  | Sincronizar o playback de uma música | O dono da música e qualquer membro ativo que a recebe pelo grupo ([ADR 0012](../../adr/0012-sincronia-do-playback-por-grupo.md)) |
   | Remover um repertório do grupo | Quem o adicionou ou o dono do grupo |
 
 - Quando um membro sai ou é removido do grupo, o conteúdo recebido só por meio do grupo desaparece dos dispositivos dele na próxima sincronização.

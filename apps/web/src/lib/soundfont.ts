@@ -17,6 +17,7 @@ import type { BasicSoundBank } from 'spessasynth_core';
 import { useEffect, useMemo, useState } from 'react';
 
 import { platform } from '../platform';
+import { hashFile } from './playback-sync';
 import { db } from './data';
 import type { ScorePlayer, SoundSource } from './score-player';
 
@@ -48,9 +49,8 @@ export async function readSoundFont(name: string, data: ArrayBuffer): Promise<So
   for (const p of bank.presets)
     if (!p.isDrum && !presets.has(presetKey(p))) presets.set(presetKey(p), p.name.trim());
   if (!presets.size) throw new SoundFontError('Este arquivo não tem nenhum instrumento.');
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
   return {
-    id: [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(''),
+    id: await hashFile(data),
     name,
     size: data.byteLength,
     presets: [...presets].map(([key, n]) => ({ key, name: n || key })),

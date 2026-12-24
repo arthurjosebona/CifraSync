@@ -8,6 +8,7 @@ import {
   Setlist,
   SetlistItem,
   Song,
+  SongSync,
   UserSettings,
 } from '@cifrasync/shared';
 import type { z } from 'zod';
@@ -19,6 +20,7 @@ import {
   setlistItems,
   setlists,
   songs,
+  songSyncs,
   userSettings,
 } from '../db/schema.js';
 
@@ -29,6 +31,7 @@ export const SYNC_TABLES = {
   groups: { table: groups, schema: Group },
   groupMembers: { table: groupMembers, schema: GroupMember },
   groupSetlists: { table: groupSetlists, schema: GroupSetlist },
+  songSyncs: { table: songSyncs, schema: SongSync },
   userSettings: { table: userSettings, schema: UserSettings },
 } as const;
 

@@ -4,6 +4,7 @@
  * | Ação                                   | Quem pode                                         |
  * |----------------------------------------|---------------------------------------------------|
  * | Música                                 | Só o dono                                         |
+ * | Sincronia do playback                  | Dono da música + membros de grupo que a tem       |
  * | Repertório e itens                     | Dono do repertório + editores de grupo que o têm  |
  * | Configurações                          | Só o próprio usuário                              |
  * | Grupo (nome)                           | Dono do grupo                                     |
@@ -14,7 +15,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 
 import type { Db } from '../db/client.js';
-import { groupMembers, groups, groupSetlists, setlists } from '../db/schema.js';
+import {
+  groupMembers,
+  groups,
+  groupSetlists,
+  setlistItems,
+  setlists,
+  songs,
+} from '../db/schema.js';
 import type { Row, SyncTableName } from './tables.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0] | Db;
@@ -60,6 +68,38 @@ export async function canEditSetlist(tx: Tx, setlistId: string, userId: string):
   return roles.some((r) => r.status === 'active' && (r.role === 'editor' || r.role === 'owner'));
 }
 
+/** O usuário tem a música? Dono, ou membro ativo (de qualquer papel) de um grupo que a compartilha. */
+export async function hasSong(tx: Tx, songId: string, userId: string): Promise<boolean> {
+  const [song] = await tx
+    .select({ ownerId: songs.ownerId, deleted: songs.deleted })
+    .from(songs)
+    .where(eq(songs.id, songId))
+    .limit(1);
+  if (!song || song.deleted) return false;
+  if (song.ownerId === userId) return true;
+  const [shared] = await tx
+    .select({ id: groupMembers.id })
+    .from(setlistItems)
+    .innerJoin(setlists, eq(setlists.id, setlistItems.setlistId))
+    .innerJoin(groupSetlists, eq(groupSetlists.setlistId, setlistItems.setlistId))
+    .innerJoin(groups, eq(groups.id, groupSetlists.groupId))
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groupSetlists.groupId))
+    .where(
+      and(
+        eq(setlistItems.songId, songId),
+        eq(setlistItems.deleted, false),
+        eq(setlists.deleted, false),
+        eq(groupSetlists.deleted, false),
+        eq(groups.deleted, false),
+        eq(groupMembers.userId, userId),
+        eq(groupMembers.status, 'active'),
+        eq(groupMembers.deleted, false),
+      ),
+    )
+    .limit(1);
+  return !!shared;
+}
+
 /**
  * Pode gravar `next` (estado novo) sobre `existing` (estado atual no servidor, se houver)?
  */
@@ -73,6 +113,15 @@ export async function canWrite(
   switch (table) {
     case 'songs':
       return next.ownerId === userId && (!existing || existing.ownerId === userId);
+
+    case 'songSyncs':
+      // uma por música: o id é o dela. Não se apaga, só se troca por outra
+      return (
+        next.id === next.songId &&
+        next.userId === userId &&
+        !next.deleted &&
+        (await hasSong(tx, String(next.songId), userId))
+      );
 
     case 'userSettings':
       return next.userId === userId && (!existing || existing.userId === userId);

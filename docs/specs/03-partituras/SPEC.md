@@ -14,10 +14,15 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 4. Durante a execução, um cursor segue a música, as notas acendem e a página rola sozinha. Tocar num compasso leva a execução até ele.
 5. Há metrônomo, contagem de entrada, velocidade de estudo (sem mudar o tom), transposição, volumes separados e, com mais de uma pauta, mostrar e silenciar cada uma.
 6. **Playback:** a pessoa escolhe um áudio para a música e o alinha marcando o começo dos compassos enquanto ouve.
-    - Um ponto alinha o começo e segue o BPM; dois ou mais fazem a partitura acompanhar a gravação, mesmo com andamento variável.
+    - **Pelo BPM:** a pessoa digita o BPM da gravação e onde o compasso 1 começa, em segundos ou tocando na hora certa.
+    - **Marcando compassos:** das marcas saem um BPM **inteiro** e constante e o começo que melhor combina com elas, para a partitura não se soltar até o fim. Se o andamento da gravação varia, uma opção faz a partitura seguir cada marca.
+    - O BPM da gravação é guardado na sincronia e não muda com o BPM da música.
     - O ajuste fino desloca todos os pontos em milissegundos.
     - A introdução do áudio toca antes do compasso 1, com a contagem de segundos até a entrada.
-7. O áudio fica **só no aparelho** (não cabe no banco gratuito). Os pontos de sincronia vão com a música. Quem recebe a música de outro membro pode ter a própria sincronia, guardada só no aparelho.
+7. O áudio fica **só no aparelho** (não cabe no banco gratuito). A sincronia vale para **todos os que têm a música**: qualquer membro do grupo pode fazê-la ou refazê-la, seja quem for o dono, e vale a última ([ADR 0012](../../adr/0012-sincronia-do-playback-por-grupo.md)).
+    - O painel mostra quem sincronizou e avisa se o áudio do aparelho não é o mesmo arquivo.
+    - A pessoa pode ajustar só para si, no próprio aparelho, e depois voltar à do grupo ou levar o ajuste para todos.
+    - Com a música tocando, a mudança de um colega espera a pausa.
 8. **Editor:** notas pelo teclado do computador ou pelo piano na tela, edição da nota selecionada, compassos, partes, cifras, letra, repetições, desfazer e refazer, ouvir a partir de um compasso.
 9. **IA:** o app tem as instruções prontas para copiar, usar com o PDF numa IA e colar a resposta de volta. Ao receber o JSON, aponta o que não entendeu e os compassos cuja soma não fecha.
 10. Dá para importar (.json) e exportar a partitura. O backup inclui as partituras, mas não os áudios.
@@ -67,6 +72,7 @@ A referência completa, com exemplos, é o próprio [template para IA](../../../
 
 - Uma partitura com repetição toca na ordem certa e na duração que o BPM manda.
 - Depois de sincronizar, a partitura entra no compasso 1 junto com o áudio, e isso continua após recarregar.
+- Um membro que não é dono sincroniza a música e os outros recebem essa sincronia, sem poder editar o resto dela.
 - App antigo que edita a música não apaga a partitura.
 - Adicionar o mesmo SoundFont em outro aparelho traz de volta os sons escolhidos, sem escolher de novo.
 - Edição simultânea da partitura em dois aparelhos gera cópia de conflito, sem perda.

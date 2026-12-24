@@ -294,12 +294,23 @@ describe('grupos', () => {
           })
         ).json,
     };
+    await push(s.owner, 'songSyncs', {
+      ...base(),
+      id: s.song.id,
+      songId: s.song.id,
+      userId: s.owner.userId,
+      fileName: 'base.mp3',
+      fileHash: '',
+      points: [{ bar: 1, time: 1 }],
+      bpm: null,
+    });
     const db = new CifraDB(`membro-${uuidv7()}`);
     await adoptLocalData(db, s.member.userId);
     const engine = new SyncEngine(db, transport);
     await engine.sync();
     expect((await listSongs(db)).map((x) => x.title)).toEqual(['Música da banda']);
     expect(await listSetlistItems(db, s.setlist.id)).toHaveLength(1);
+    expect(await db.songSyncs.get(s.song.id)).toBeDefined();
 
     // dono remove o membro
     expect((await push(s.owner, 'groupMembers', { ...m, deleted: true }, 1, 'delete')).status).toBe(
@@ -307,8 +318,71 @@ describe('grupos', () => {
     );
     await engine.sync();
     expect(await listSongs(db)).toEqual([]);
+    expect(await db.songSyncs.count()).toBe(0);
     expect(await db.setlists.get(s.setlist.id)).toBeUndefined();
     expect(await db.groups.get(s.group.id)).toBeUndefined();
+  });
+
+  it('qualquer membro sincroniza o playback e todos recebem; quem é de fora, não', async () => {
+    const s = await scenario('g7');
+    const outsider = await api.signUp('g7fora');
+    const sync = (u: User, time: number) => ({
+      ...base(),
+      id: s.song.id,
+      songId: s.song.id,
+      userId: u.userId,
+      fileName: 'base.mp3',
+      fileHash: 'abc',
+      points: [{ bar: 1, time }],
+      bpm: 80,
+    });
+    const m = {
+      ...base(),
+      id: id(),
+      groupId: s.group.id,
+      userId: s.member.userId,
+      role: 'member',
+      status: 'pending',
+    };
+    await push(s.owner, 'groupMembers', m);
+    await push(s.owner, 'groupSetlists', {
+      ...base(),
+      id: id(),
+      groupId: s.group.id,
+      setlistId: s.setlist.id,
+      addedBy: s.owner.userId,
+    });
+    // convite ainda não aceito
+    expect((await push(s.member, 'songSyncs', sync(s.member, 1))).status).toBe('rejected');
+    await push(s.member, 'groupMembers', { ...m, status: 'active' }, 1);
+
+    expect((await push(s.member, 'songSyncs', sync(s.member, 1.5))).status).toBe('ok');
+    const received = await pullAll(s.owner);
+    expect(received.changes.songSyncs).toMatchObject([
+      { userId: s.member.userId, bpm: 80, points: [{ bar: 1, time: 1.5 }] },
+    ]);
+    expect(received.profiles.map((p: { username: string }) => p.username)).toContain('g7membro');
+
+    // vale a última, mesmo feita a partir de uma versão antiga
+    expect((await push(s.owner, 'songSyncs', sync(s.owner, 2), 0)).status).toBe('ok');
+    expect((await pullAll(s.member)).changes.songSyncs).toMatchObject([
+      { userId: s.owner.userId, points: [{ bar: 1, time: 2 }] },
+    ]);
+
+    // de fora, em nome de outro, com id trocado ou apagando: não
+    expect((await push(outsider, 'songSyncs', sync(outsider, 9), 2)).status).toBe('rejected');
+    expect((await push(s.member, 'songSyncs', sync(s.owner, 9), 2)).status).toBe('rejected');
+    expect((await push(s.member, 'songSyncs', { ...sync(s.member, 9), id: id() })).status).toBe(
+      'rejected',
+    );
+    expect((await push(s.member, 'songSyncs', sync(s.member, 9), 2, 'delete')).status).toBe(
+      'rejected',
+    );
+    expect((await pullAll(outsider)).changes.songSyncs ?? []).toEqual([]);
+
+    // saiu do grupo: não grava mais
+    await push(s.owner, 'groupMembers', { ...m, deleted: true }, 2, 'delete');
+    expect((await push(s.member, 'songSyncs', sync(s.member, 9), 2)).status).toBe('rejected');
   });
 
   it('limita grupos por usuário', async () => {

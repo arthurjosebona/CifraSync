@@ -79,6 +79,19 @@ O **`commit-and-tag-version`** lê os Conventional Commits desde a última tag. 
 
 **Hotfix:** mesmo procedimento, partindo da `main` em `hotfix/X.Y.Z`. O passo 2 incrementa o PATCH.
 
+## Publicações na Vercel e branches do banco
+
+Só `main` (produção) e `develop` (homologação) publicam na Vercel. Cada branch publicada cria um branch no Neon, e o plano gratuito aceita 10 ([ADR 0011](../adr/0011-publicacoes-so-de-main-e-develop.md)). A regra está em `git.deploymentEnabled`, no `apps/web/vercel.json`, e um teste a protege.
+
+- PRs de `feature/*`, `release/*`, `hotfix/*` e `chore/*` não têm o check da Vercel nem site de prévia. Isso é esperado.
+- O Neon deve ter só `main` e `preview/develop`.
+
+**Se a Vercel falhar com "One or more integration resources failed to provision":** abra *Provisioning Integrations* na publicação. Se disser "Branch limit reached":
+
+1. Na Vercel, em *Storage*, abra o banco e clique em *Open in Neon* → *Branches* → *Clean up branches*.
+2. Marque um por um os `preview/*` de PRs já integrados. **Não use *Delete all Preview branches***, que apaga também o `preview/develop`, e nunca apague a `main`, que é a produção.
+3. Refaça a publicação e descubra por que outra branch publicou: confira o `vercel.json` dela.
+
 ## Autoria com IA
 
 O projeto é do autor e feito com auxílio de IA. Commits produzidos com a IA terminam com:

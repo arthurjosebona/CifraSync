@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CifraDB } from './db';
@@ -5,6 +6,7 @@ import { clearAccountData } from './engine';
 import { uuidv7 } from './ids';
 import {
   addSetlistItem,
+  copySongToLibrary,
   deleteSetlist,
   deleteSong,
   deleteSoundFont,
@@ -14,6 +16,7 @@ import {
   getPlayback,
   getSettingsRows,
   getSong,
+  getSongSync,
   getSoundFontData,
   listSetlistItems,
   listSetlists,
@@ -26,6 +29,7 @@ import {
   saveSetlist,
   saveSettings,
   saveSong,
+  saveSongSync,
   saveSoundFont,
 } from './repo';
 import { matchesQuery, normalize, songWords } from './search';
@@ -44,6 +48,45 @@ describe('uuidv7', () => {
     const b = uuidv7(2_000);
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(a < b).toBe(true);
+  });
+});
+
+describe('sincronia do playback', () => {
+  const input = (songId: string, time: number) => ({
+    songId,
+    fileName: 'base.mp3',
+    fileHash: 'abc',
+    points: [{ bar: 1, time }],
+    bpm: 80,
+  });
+
+  it('uma por música, com o autor; acompanha a cópia e some com a música', async () => {
+    const song = await saveSong(db, { title: 'Estrada' });
+    await saveSongSync(db, input(song.id, 1));
+    await saveSongSync(db, input(song.id, 2));
+    const saved = await getSongSync(db, song.id);
+    expect(saved).toMatchObject({ id: song.id, points: [{ bar: 1, time: 2 }] });
+    expect(saved!.userId).toBe(await getCurrentUserId(db));
+    expect(await db.outbox.where('[table+rowId]').equals(['songSyncs', song.id]).count()).toBe(1);
+
+    const copy = await copySongToLibrary(db, song.id);
+    expect(await getSongSync(db, copy!.id)).toMatchObject({ songId: copy!.id, bpm: 80 });
+
+    await deleteSong(db, song.id);
+    expect(await getSongSync(db, song.id)).toBeUndefined();
+  });
+
+  it('ao atualizar o app, o próximo pull recomeça do zero e nada se perde', async () => {
+    const name = `antigo-${uuidv7()}`;
+    const old = new Dexie(name);
+    old.version(3).stores({ songs: 'id', meta: 'key' });
+    await old.table('songs').put({ id: 's1', title: 'Estrada' });
+    await old.table('meta').put({ key: 'cursors', value: { me: 10, 'group:g': 7 } });
+    old.close();
+    const updated = new CifraDB(name);
+    expect((await updated.meta.get('cursors'))?.value).toEqual({ me: 0, 'group:g': 0 });
+    expect(await updated.songs.count()).toBe(1);
+    await updated.delete();
   });
 });
 

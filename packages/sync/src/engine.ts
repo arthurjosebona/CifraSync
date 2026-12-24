@@ -51,6 +51,7 @@ const TABLES: SyncedTable[] = [
   'groupMembers',
   'groupSetlists',
   'userSettings',
+  'songSyncs',
 ];
 
 function toLocal(table: SyncedTable, row: Row): Row {
@@ -73,7 +74,7 @@ async function metaGet<T>(db: CifraDB, key: string): Promise<T | undefined> {
 export async function adoptLocalData(db: CifraDB, userId: string): Promise<void> {
   await db.transaction(
     'rw',
-    [db.songs, db.setlists, db.userSettings, db.outbox, db.meta],
+    [db.songs, db.setlists, db.userSettings, db.songSyncs, db.outbox, db.meta],
     async () => {
       const localId = await metaGet<string>(db, 'localUserId');
       await db.meta.put({ key: 'userId', value: userId });
@@ -81,6 +82,9 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
       await db.songs.where('ownerId').equals(localId).modify({ ownerId: userId });
       await db.setlists.where('ownerId').equals(localId).modify({ ownerId: userId });
       await db.userSettings.where('userId').equals(localId).modify({ userId });
+      await db.songSyncs.toCollection().modify((s) => {
+        if (s.userId === localId) s.userId = userId;
+      });
       await db.outbox.toCollection().modify((m) => {
         if (m.data.ownerId === localId) m.data.ownerId = userId;
         if (m.data.userId === localId) m.data.userId = userId;
@@ -295,7 +299,10 @@ export class SyncEngine {
           }
           await table.put(toLocal(t, row));
           // música excluída em outro aparelho: o áudio daqui não serve mais
-          if (t === 'songs' && row.deleted) await this.db.playbacks.delete(row.id);
+          if (t === 'songs' && row.deleted) {
+            await this.db.playbacks.delete(row.id);
+            await this.db.songSyncs.delete(row.id);
+          }
         }
       }
       if (res.profiles.length) await this.db.profiles.bulkPut(res.profiles);
@@ -336,6 +343,7 @@ export class SyncEngine {
         if (!usedElsewhere) {
           await this.db.songs.delete(it.songId);
           await this.db.playbacks.delete(it.songId);
+          await this.db.songSyncs.delete(it.songId);
         }
       }
     }
