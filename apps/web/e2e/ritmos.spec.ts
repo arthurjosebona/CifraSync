@@ -19,7 +19,7 @@ const SCORE = {
   ],
 };
 
-async function importScore(page: Page) {
+async function importScore(page: Page, title = SCORE.title) {
   await page.goto('/importar');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Escolher arquivos' }).click();
@@ -28,7 +28,7 @@ async function importScore(page: Page) {
   ).setFiles({
     name: 'teste.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(SCORE)),
+    buffer: Buffer.from(JSON.stringify({ ...SCORE, title })),
   });
   await page.waitForURL(/\/musicas\/[0-9a-f-]+$/);
   await page.getByRole('button', { name: 'Tocar', exact: true }).click();
@@ -284,4 +284,67 @@ test('ritmo com oito instrumentos de arquivo toca e não trava a tela', async ({
   await page.getByRole('button', { name: 'Pausar', exact: true }).click();
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(page.locator('.score-sheet')).toHaveCount(0);
+});
+
+test('ajuste fino adianta o ritmo, fica na música e pode virar o padrão', async ({ page }) => {
+  // instante de cada som: o metrônomo é a onda quadrada; o baixo, a personalizada e grave
+  await page.addInitScript(() => {
+    const w = window as unknown as { starts: { type: string; at: number }[] };
+    w.starts = [];
+    if (!('AudioContext' in window)) return;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, at = 0) {
+      const bass = this.type === 'custom' && this.frequency.value < 200;
+      w.starts.push({ type: bass ? 'bass' : this.type, at });
+      return start.call(this, at);
+    };
+  });
+  await importScore(page);
+  await page.getByRole('button', { name: 'Som da partitura' }).click();
+  await addStyle(page);
+  const p = panel(page);
+  const tune = p.getByRole('group', { name: 'Ajuste fino do ritmo' });
+  await p.getByRole('combobox', { name: 'Mix' }).selectOption({ label: 'Só baixo' });
+  await expect(tune.locator('output')).toHaveText('no tempo');
+  for (let i = 0; i < 6; i++) await tune.getByRole('button', { name: '−20 ms' }).click();
+  await expect(tune.locator('output')).toHaveText('120 ms antes');
+
+  if (await page.evaluate(() => 'AudioContext' in window)) {
+    await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+    const bass = () =>
+      page.evaluate(() => {
+        const { starts } = window as unknown as { starts: { type: string; at: number }[] };
+        const clicks = starts.filter((s) => s.type === 'square').map((s) => s.at);
+        // distância, em ms, até a batida mais próxima
+        return starts
+          .filter((s) => s.type === 'bass')
+          .map((s) => clicks.map((c) => s.at - c).sort((a, b) => Math.abs(a) - Math.abs(b))[0]!)
+          .map((d) => Math.round(d * 1000));
+      });
+    // inclui o primeiro tempo, que não pode sair atrasado nem sumir
+    await expect.poll(async () => (await bass()).length).toBeGreaterThan(2);
+    expect((await bass()).slice(0, 2)).toEqual([-120, -120]);
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+  }
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await expect(tune.locator('output')).toHaveText('120 ms antes');
+  await tune.getByRole('button', { name: 'Salvar como padrão' }).click();
+  await expect(tune.getByRole('button', { name: 'Salvar como padrão' })).toHaveCount(0);
+
+  // outra música já começa com o padrão, e o ajuste dela não mexe na primeira
+  const first = page.url();
+  await importScore(page, 'Outra guarânia');
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await p.getByRole('button', { name: 'Escolher ritmo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Escolher ritmo' });
+  await dialog.getByRole('button', { name: /^Guarania/ }).click();
+  await dialog.getByRole('button', { name: 'Pronto' }).click();
+  await expect(tune.locator('output')).toHaveText('120 ms antes');
+  await tune.getByRole('button', { name: '+5 ms' }).click();
+  await expect(tune.locator('output')).toHaveText('115 ms antes');
+  await page.goto(first);
+  await page.getByRole('button', { name: 'Ritmo', exact: true }).click();
+  await expect(tune.locator('output')).toHaveText('120 ms antes');
 });

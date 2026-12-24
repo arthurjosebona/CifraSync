@@ -23,6 +23,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { db } from './data';
+import { useRhythmOffset } from './rhythm-offset';
 import type { ScorePlayer, SoundSource } from './score-player';
 import type { ScorePrefs } from './score-prefs';
 import { backingFont, useSoundFonts, voiceSource } from './soundfont';
@@ -202,6 +203,9 @@ export function useSongRhythm({
       );
   }, [player, setup, mixText, prefs.backingVolume]);
 
+  const offset = useRhythmOffset(songId, row?.styleId);
+  useEffect(() => player.setBackingOffset(offset.ms / 1000), [player, offset.ms]);
+
   // ------------------------------------------------------------ alterações
   const scope: SongRhythm['scope'] = rows?.own?.active ? 'user' : 'group';
   const save = async (patch: Partial<SongRhythmInput>) => {
@@ -278,6 +282,7 @@ export function useSongRhythm({
     style,
     /** O ritmo da música não está neste aparelho. */
     missing: !!row && !!loadedFiles && !style,
+    offset,
     mix,
     mixes: mixesOf(mixes, row),
     /** Canais que este ritmo usa, com o som de cada um. */
