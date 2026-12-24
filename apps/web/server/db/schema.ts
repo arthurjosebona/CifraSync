@@ -237,6 +237,46 @@ export const songSyncs = pgTable(
   (t) => [index('song_syncs_song_seq_idx').on(t.songId, t.seq)],
 );
 
+export const songRhythms = pgTable(
+  'song_rhythms',
+  {
+    ...syncColumns(),
+    songId: text('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    scope: text('scope').notNull(),
+    active: boolean('active').notNull().default(true),
+    styleId: text('style_id').notNull(),
+    styleName: text('style_name').notNull(),
+    mixId: text('mix_id'),
+    mix: jsonb('mix').notNull().default({}),
+    part: text('part').notNull().default('A'),
+    autoFill: boolean('auto_fill').notNull().default(false),
+  },
+  (t) => [
+    index('song_rhythms_song_seq_idx').on(t.songId, t.seq),
+    index('song_rhythms_user_seq_idx').on(t.userId, t.seq),
+  ],
+);
+
+export const rhythmMixes = pgTable(
+  'rhythm_mixes',
+  {
+    ...syncColumns(),
+    userId: text('user_id').notNull(),
+    groupId: text('group_id').references(() => groups.id, { onDelete: 'cascade' }),
+    styleId: text('style_id').notNull(),
+    styleName: text('style_name').notNull(),
+    name: text('name').notNull(),
+    channels: jsonb('channels').notNull().default({}),
+  },
+  (t) => [
+    index('rhythm_mixes_user_seq_idx').on(t.userId, t.seq),
+    index('rhythm_mixes_group_seq_idx').on(t.groupId, t.seq),
+  ],
+);
+
 export const userSettings = pgTable(
   'user_settings',
   {

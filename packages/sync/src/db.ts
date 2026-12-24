@@ -7,13 +7,15 @@ import type {
   GroupMember,
   GroupSetlist,
   Profile,
+  RhythmMix,
   Setlist,
   SetlistItem,
   Song,
+  SongRhythm,
   SongSync,
   UserSettings,
 } from '@cifrasync/shared';
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Transaction } from 'dexie';
 
 /** Música no banco local: a entidade + palavras normalizadas para busca (não sincronizadas). */
 export type LocalSong = Song & { _words: string[] };
@@ -57,6 +59,21 @@ export interface SoundFontData {
   data: ArrayBuffer;
 }
 
+/** Arquivo de ritmo (estilo de teclado) deste aparelho. */
+export interface StyleFile {
+  /** Impressão digital do conteúdo. */
+  id: string;
+  name: string;
+  /** Pasta em que estava, para agrupar na escolha ("Gaúchos"). */
+  folder: string;
+  /** Fórmula de compasso ("3/4") e andamento do próprio ritmo. */
+  time: string;
+  bpm: number;
+  /** Trechos que ele tem ("Main A", "Fill In AA"…). */
+  sections: string[];
+  data: ArrayBuffer;
+}
+
 export type SyncedTable =
   | 'songs'
   | 'setlists'
@@ -65,7 +82,9 @@ export type SyncedTable =
   | 'groupMembers'
   | 'groupSetlists'
   | 'userSettings'
-  | 'songSyncs';
+  | 'songSyncs'
+  | 'songRhythms'
+  | 'rhythmMixes';
 
 export interface Mutation {
   /** Chave local autoincremental (ordem de envio). */
@@ -89,6 +108,17 @@ export interface MetaEntry {
   value: unknown;
 }
 
+/** A versão anterior ignorava as tabelas novas que já chegavam no pull: baixa tudo de novo. */
+async function pullAgain(tx: Transaction) {
+  const cursors = (await tx.table('meta').get('cursors'))?.value as
+    Record<string, number> | undefined;
+  if (cursors)
+    await tx.table('meta').put({
+      key: 'cursors',
+      value: Object.fromEntries(Object.keys(cursors).map((k) => [k, 0])),
+    });
+}
+
 export class CifraDB extends Dexie {
   songs!: EntityTable<LocalSong, 'id'>;
   setlists!: EntityTable<Setlist, 'id'>;
@@ -98,6 +128,9 @@ export class CifraDB extends Dexie {
   groupSetlists!: EntityTable<GroupSetlist, 'id'>;
   userSettings!: EntityTable<UserSettings, 'id'>;
   songSyncs!: EntityTable<SongSync, 'id'>;
+  songRhythms!: EntityTable<SongRhythm, 'id'>;
+  rhythmMixes!: EntityTable<RhythmMix, 'id'>;
+  styles!: EntityTable<StyleFile, 'id'>;
   profiles!: EntityTable<Profile, 'id'>;
   playbacks!: EntityTable<Playback, 'songId'>;
   soundfonts!: EntityTable<SoundFont, 'id'>;
@@ -121,18 +154,10 @@ export class CifraDB extends Dexie {
     });
     this.version(2).stores({ playbacks: 'songId' });
     this.version(3).stores({ soundfonts: 'id', soundfontData: 'id' });
-    // a versão anterior ignorava as sincronias que já chegavam no pull: baixa tudo de novo
-    this.version(4)
-      .stores({ songSyncs: 'id' })
-      .upgrade(async (tx) => {
-        const cursors = (await tx.table('meta').get('cursors'))?.value as
-          Record<string, number> | undefined;
-        if (cursors)
-          await tx.table('meta').put({
-            key: 'cursors',
-            value: Object.fromEntries(Object.keys(cursors).map((k) => [k, 0])),
-          });
-      });
+    this.version(4).stores({ songSyncs: 'id' }).upgrade(pullAgain);
+    this.version(5)
+      .stores({ songRhythms: 'id, songId', rhythmMixes: 'id, groupId', styles: 'id' })
+      .upgrade(pullAgain);
   }
 }
 

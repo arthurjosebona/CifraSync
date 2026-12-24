@@ -273,6 +273,10 @@ body {
 .score-sheet .vf-score-number {
   fill: var(--muted);
 }
+.score-sheet .vf-score-rhythm {
+  fill: var(--muted);
+}
+.score-sheet .vf-score-rhythm *,
 .score-sheet .vf-score-chord *,
 .score-sheet .vf-score-section *,
 .score-sheet .vf-score-number * {

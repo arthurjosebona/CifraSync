@@ -5,9 +5,11 @@ import {
   Group,
   GroupMember,
   GroupSetlist,
+  RhythmMix,
   Setlist,
   SetlistItem,
   Song,
+  SongRhythm,
   SongSync,
   UserSettings,
 } from '@cifrasync/shared';
@@ -17,8 +19,10 @@ import {
   groupMembers,
   groups,
   groupSetlists,
+  rhythmMixes,
   setlistItems,
   setlists,
+  songRhythms,
   songs,
   songSyncs,
   userSettings,
@@ -32,6 +36,8 @@ export const SYNC_TABLES = {
   groupMembers: { table: groupMembers, schema: GroupMember },
   groupSetlists: { table: groupSetlists, schema: GroupSetlist },
   songSyncs: { table: songSyncs, schema: SongSync },
+  songRhythms: { table: songRhythms, schema: SongRhythm },
+  rhythmMixes: { table: rhythmMixes, schema: RhythmMix },
   userSettings: { table: userSettings, schema: UserSettings },
 } as const;
 

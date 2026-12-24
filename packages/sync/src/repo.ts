@@ -8,9 +8,11 @@ import type {
   GroupRole,
   GroupSetlist,
   Profile,
+  RhythmMix,
   Setlist,
   SetlistItem,
   Song,
+  SongRhythm,
   SongSync,
   SyncColumns,
   UserSettings,
@@ -18,7 +20,15 @@ import type {
 import Dexie from 'dexie';
 import { generateKeyBetween } from 'fractional-indexing';
 
-import type { CifraDB, LocalSong, Mutation, Playback, SoundFont, SyncedTable } from './db';
+import type {
+  CifraDB,
+  LocalSong,
+  Mutation,
+  Playback,
+  SoundFont,
+  StyleFile,
+  SyncedTable,
+} from './db';
 import { uuidv7 } from './ids';
 import { matchesQuery, songWords, tokens } from './search';
 
@@ -159,12 +169,13 @@ function stripLocal(s: LocalSong | Song): Song {
 }
 
 export async function deleteSong(db: CifraDB, id: string): Promise<void> {
-  const tables = [db.songs, db.playbacks, db.songSyncs, db.outbox, db.meta];
+  const tables = [db.songs, db.playbacks, db.songSyncs, db.songRhythms, db.outbox, db.meta];
   await db.transaction('rw', tables, async () => {
     const s = await db.songs.get(id);
     if (!s || s.deleted) return;
     await db.playbacks.delete(id);
     await db.songSyncs.delete(id);
+    await db.songRhythms.where('songId').equals(id).delete();
     const row = await stamp(db, { ...stripLocal(s), deleted: true });
     await db.songs.put({ ...row, _words: [] });
     await enqueue(db, 'songs', 'delete', row as unknown as Row);
@@ -244,6 +255,152 @@ export async function saveSongSync(db: CifraDB, input: SongSyncInput): Promise<v
     await db.songSyncs.put(row);
     await enqueue(db, 'songSyncs', 'upsert', row as unknown as Row);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Acompanhamento por ritmo
+// ---------------------------------------------------------------------------
+
+export type SongRhythmInput = Pick<
+  SongRhythm,
+  'styleId' | 'styleName' | 'mixId' | 'mix' | 'part' | 'autoFill'
+>;
+
+export interface SongRhythms {
+  group: SongRhythm | null;
+  /** O individual de quem usa este aparelho. */
+  own: SongRhythm | null;
+}
+
+export async function getSongRhythms(
+  db: CifraDB,
+  songId: string,
+  userId: string | undefined,
+): Promise<SongRhythms> {
+  const rows = (await db.songRhythms.where('songId').equals(songId).toArray()).filter(
+    (r) => !r.deleted,
+  );
+  const own = rows
+    .filter((r) => r.scope === 'user' && r.userId === userId)
+    // criado em dois aparelhos sem internet: vale o mexido por último
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return { group: rows.find((r) => r.scope === 'group') ?? null, own: own[0] ?? null };
+}
+
+/** Grava o acompanhamento do grupo ou o individual (que passa a ser o usado). */
+export async function saveSongRhythm(
+  db: CifraDB,
+  songId: string,
+  scope: SongRhythm['scope'],
+  input: SongRhythmInput,
+): Promise<void> {
+  await db.transaction('rw', db.songRhythms, db.outbox, db.meta, async () => {
+    const userId = await getCurrentUserId(db);
+    const existing =
+      scope === 'group'
+        ? await db.songRhythms.get(songId)
+        : (await getSongRhythms(db, songId, userId)).own;
+    const row = await stamp(db, {
+      ...(existing ?? {
+        ...newSyncColumns(scope === 'group' ? songId : undefined),
+        updatedByDevice: '',
+      }),
+      ...input,
+      songId,
+      scope,
+      userId,
+      active: true,
+      deleted: false,
+    } satisfies SongRhythm);
+    await db.songRhythms.put(row);
+    await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
+  });
+}
+
+/** Escolhe entre o individual e o do grupo, sem perder nenhum dos dois. */
+export async function setOwnRhythmActive(
+  db: CifraDB,
+  songId: string,
+  active: boolean,
+): Promise<void> {
+  await db.transaction('rw', db.songRhythms, db.outbox, db.meta, async () => {
+    const { own } = await getSongRhythms(db, songId, await getCurrentUserId(db));
+    if (!own || own.active === active) return;
+    const row = await stamp(db, { ...own, active });
+    await db.songRhythms.put(row);
+    await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
+  });
+}
+
+export async function deleteSongRhythm(db: CifraDB, id: string): Promise<void> {
+  await db.transaction('rw', db.songRhythms, db.outbox, db.meta, async () => {
+    const existing = await db.songRhythms.get(id);
+    if (!existing || existing.deleted) return;
+    const row = await stamp(db, {
+      ...existing,
+      deleted: true,
+      // no do grupo, o autor é quem mexeu por último
+      userId: await getCurrentUserId(db),
+    });
+    await db.songRhythms.put(row);
+    await enqueue(db, 'songRhythms', 'delete', row as unknown as Row);
+  });
+}
+
+export type RhythmMixInput = Pick<
+  RhythmMix,
+  'styleId' | 'styleName' | 'name' | 'channels' | 'groupId'
+> & { id?: string };
+
+export async function listRhythmMixes(db: CifraDB): Promise<RhythmMix[]> {
+  const rows = await db.rhythmMixes.filter((m) => !m.deleted).toArray();
+  return rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+}
+
+export async function saveRhythmMix(db: CifraDB, input: RhythmMixInput): Promise<RhythmMix> {
+  return db.transaction('rw', db.rhythmMixes, db.outbox, db.meta, async () => {
+    const { id, ...fields } = input;
+    const existing = id ? await db.rhythmMixes.get(id) : undefined;
+    const row = await stamp(db, {
+      ...(existing ?? {
+        ...newSyncColumns(id),
+        updatedByDevice: '',
+        userId: await getCurrentUserId(db),
+      }),
+      ...fields,
+      deleted: false,
+    } satisfies RhythmMix);
+    await db.rhythmMixes.put(row);
+    await enqueue(db, 'rhythmMixes', 'upsert', row as unknown as Row);
+    return row;
+  });
+}
+
+export async function deleteRhythmMix(db: CifraDB, id: string): Promise<void> {
+  await db.transaction('rw', db.rhythmMixes, db.outbox, db.meta, async () => {
+    const existing = await db.rhythmMixes.get(id);
+    if (!existing || existing.deleted) return;
+    const row = await stamp(db, { ...existing, deleted: true });
+    await db.rhythmMixes.put(row);
+    await enqueue(db, 'rhythmMixes', 'delete', row as unknown as Row);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Arquivos de ritmo (só neste aparelho)
+// ---------------------------------------------------------------------------
+
+export async function listStyleFiles(db: CifraDB): Promise<StyleFile[]> {
+  const rows = await db.styles.toArray();
+  return rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+}
+
+export async function saveStyleFiles(db: CifraDB, files: StyleFile[]): Promise<void> {
+  await db.styles.bulkPut(files);
+}
+
+export async function deleteStyleFile(db: CifraDB, id: string): Promise<void> {
+  await db.styles.delete(id);
 }
 
 // ---------------------------------------------------------------------------
@@ -647,6 +804,19 @@ export async function copySongToLibrary(db: CifraDB, songId: string): Promise<So
   if (sync) {
     const { fileName, fileHash, points, bpm } = sync;
     await saveSongSync(db, { songId: copy.id, fileName, fileHash, points, bpm });
+  }
+  const { group, own } = await getSongRhythms(db, songId, await getCurrentUserId(db));
+  const rhythm = own?.active ? own : group;
+  if (rhythm) {
+    const { styleId, styleName, mixId, mix, part, autoFill } = rhythm;
+    await saveSongRhythm(db, copy.id, 'group', {
+      styleId,
+      styleName,
+      mixId,
+      mix,
+      part,
+      autoFill,
+    });
   }
   return copy;
 }

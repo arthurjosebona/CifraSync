@@ -35,3 +35,4 @@ Registro dos pedidos feitos à IA, em ordem, para manter a rastreabilidade de co
 | [0020](0020-sincronia-por-bpm.md) | 2026-12-23 | SPEC → implementação | 03-partituras | Sincronia pelo BPM e BPM inteiro ao marcar compassos |
 | [0021](0021-limite-de-branches-do-neon.md) | 2026-12-24 | Manutenção | — | Só `main` e `develop` publicam na Vercel, por causa do limite do Neon |
 | [0022](0022-sincronia-do-grupo.md) | 2026-12-24 | SPEC → implementação | 03-partituras | Sincronia do playback compartilhada pelo grupo |
+| [0023](0023-ritmos.md) | 2026-12-24 | SPEC → implementação | 03-partituras | Acompanhamento por ritmos, com mixes e marcações por compasso |

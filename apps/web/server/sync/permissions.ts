@@ -5,6 +5,9 @@
  * |----------------------------------------|---------------------------------------------------|
  * | Música                                 | Só o dono                                         |
  * | Sincronia do playback                  | Dono da música + membros de grupo que a tem       |
+ * | Ritmo da música (do grupo)             | Dono da música + membros de grupo que a tem       |
+ * | Ritmo da música (individual)           | Só a própria pessoa                               |
+ * | Mix pronto de ritmo                    | Quem criou; o do grupo, qualquer membro           |
  * | Repertório e itens                     | Dono do repertório + editores de grupo que o têm  |
  * | Configurações                          | Só o próprio usuário                              |
  * | Grupo (nome)                           | Dono do grupo                                     |
@@ -122,6 +125,24 @@ export async function canWrite(
         !next.deleted &&
         (await hasSong(tx, String(next.songId), userId))
       );
+
+    case 'songRhythms':
+      if (next.userId !== userId) return false;
+      if (existing && (existing.scope !== next.scope || existing.songId !== next.songId))
+        return false;
+      if (next.scope === 'group') {
+        // um por música, com o id dela, como a sincronia
+        if (next.id !== next.songId) return false;
+      } else if (next.id === next.songId || (existing && existing.userId !== userId)) return false;
+      return hasSong(tx, String(next.songId), userId);
+
+    case 'rhythmMixes': {
+      // o autor não muda, e o mix não troca de grupo
+      if (next.userId !== (existing?.userId ?? userId)) return false;
+      if (existing && existing.groupId !== next.groupId) return false;
+      if (next.groupId) return !!(await activeMembership(tx, String(next.groupId), userId));
+      return next.userId === userId;
+    }
 
     case 'userSettings':
       return next.userId === userId && (!existing || existing.userId === userId);

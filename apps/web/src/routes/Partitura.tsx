@@ -3,6 +3,7 @@ import {
   bpmTimeMap,
   buildTimeline,
   formatKey,
+  measureContexts,
   parseKey,
   parseScore,
   steadySync,
@@ -19,6 +20,7 @@ import {
   AudioLines,
   ChevronLeft,
   ChevronRight,
+  Drum,
   Dumbbell,
   Music2,
   Pause,
@@ -34,6 +36,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
+import { RhythmPanel } from '../components/RhythmPanel';
 import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
 import { MissingSounds, SoundPicker } from '../components/SoundPicker';
 import { Button, Field, IconButton, Input, Select } from '../components/ui';
@@ -41,8 +44,18 @@ import { db, useSong } from '../lib/data';
 import { useMyId } from '../lib/groups';
 import { keyLabel } from '../lib/music';
 import { ownSyncOf, useFileHash, useSharedSync, useSongGroup } from '../lib/playback-sync';
+import { useSongRhythm } from '../lib/rhythm';
 import { ScorePlayer } from '../lib/score-player';
-import { MAX_BPM, MIN_BPM, practiceBpm, savePracticeBpm, useScorePrefs } from '../lib/score-prefs';
+import {
+  audioIsOff,
+  MAX_BPM,
+  MIN_BPM,
+  practiceBpm,
+  savePracticeBpm,
+  setAudioOff,
+  useScorePrefs,
+} from '../lib/score-prefs';
+import { patchMeasure } from '../lib/score-edit';
 import { soundName } from '../lib/sound-catalog';
 import { useScoreSounds } from '../lib/soundfont';
 import { platform } from '../platform';
@@ -151,13 +164,18 @@ export function ScoreScreen({
   const [player] = useState(() => new ScorePlayer());
   const [playing, setPlaying] = useState({ playing: false, counting: false });
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'mix' | 'playback' | null>(null);
+  const [panel, setPanel] = useState<'mix' | 'playback' | 'ritmo' | null>(null);
   /** Parte cujo som está sendo escolhido. */
   const [soundOf, setSoundOf] = useState<string | null>(null);
   const [rate, setRate] = useState(1);
   const [bpmNow, setBpmNow] = useState<number | null>(null);
   const [semitonesNow, setSemitones] = useState<number | null>(initialSemitones);
-  const [usePlaybackAudio, setUsePlaybackAudio] = useState(true);
+  const [usePlaybackAudio, setPlaybackAudio] = useState(() => !audioIsOff(id));
+  /** Fica guardado: a música que usa o ritmo no lugar do áudio abre assim da próxima vez. */
+  const setUsePlaybackAudio = (on: boolean) => {
+    setPlaybackAudio(on);
+    if (id) setAudioOff(id, !on);
+  };
   /** Modo treino: só partitura e metrônomo, num BPM próprio que não altera o da música. */
   const [practice, setPractice] = useState<{
     bpm: number;
@@ -257,6 +275,19 @@ export function ScoreScreen({
       audio: prefs.playbackVolume,
     });
   }, [player, prefs, activeRate, guideOn, metronomeOn, syncing, muted, written]);
+
+  const rhythm = useSongRhythm({
+    songId: id,
+    myId,
+    score,
+    timeline,
+    player,
+    playing: playing.playing,
+    enabled: !practice && !syncing && !withAudio,
+    prefs,
+  });
+  const rhythmGroup = useSongGroup(id, rhythm.group?.userId);
+  const contexts = useMemo(() => (score ? measureContexts(score) : []), [score]);
 
   useEffect(() => {
     if (inStage) return; // o palco já cuida da tela ligada
@@ -512,6 +543,9 @@ export function ScoreScreen({
   const visible = score.parts.filter((p) => !hidden[p.id]).map((p) => p.id);
   const soundingKey = parseKey(score.key);
   const bars = timeline.bars.length;
+  const measureNow = timeline.bars[Math.min(bar, bars - 1)]!.measure;
+  const panelTitle =
+    panel === 'mix' ? 'Ajustes' : panel === 'ritmo' ? 'Acompanhamento' : 'Playback';
 
   return (
     <div className="flex h-full flex-col bg-bg">
@@ -636,17 +670,49 @@ export function ScoreScreen({
 
       {panel && (
         <section
-          aria-label={panel === 'mix' ? 'Ajustes' : 'Playback'}
+          aria-label={panelTitle}
           className="max-h-[55vh] shrink-0 overflow-y-auto border-t border-border bg-surface p-4"
         >
           <div className="mx-auto max-w-2xl">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-semibold">{panel === 'mix' ? 'Ajustes' : 'Playback'}</h2>
+              <h2 className="font-semibold">{panelTitle}</h2>
               <IconButton label="Fechar painel" onClick={() => setPanel(null)}>
                 <X className="size-5" />
               </IconButton>
             </div>
-            {panel === 'mix' ? (
+            {panel === 'ritmo' ? (
+              <RhythmPanel
+                rhythm={rhythm}
+                prefs={prefs}
+                setPrefs={setPrefs}
+                inGroup={!!rhythmGroup?.inGroup}
+                author={rhythm.group?.userId === myId ? 'você' : (rhythmGroup?.author ?? null)}
+                songTime={written.time}
+                measure={{
+                  index: measureNow,
+                  data: written.measures[measureNow]!,
+                  time: contexts[measureNow]!.time,
+                }}
+                playing={playing.playing}
+                audioOn={withAudio}
+                onToggle={toggle}
+                onUseInsteadOfAudio={() => {
+                  setUsePlaybackAudio(false);
+                  setPrefs({ backing: true });
+                }}
+                onMark={
+                  isMine
+                    ? (mark) =>
+                        void saveSong(db, {
+                          id: song.id,
+                          score: stringifyScore(
+                            patchMeasure(written, measureNow, { rhythm: mark }),
+                          ),
+                        })
+                    : undefined
+                }
+              />
+            ) : panel === 'mix' ? (
               <>
                 <label className="flex items-center gap-3 text-sm">
                   <span className="w-28 shrink-0 text-muted">Tamanho</span>
@@ -1117,7 +1183,7 @@ export function ScoreScreen({
                 </Select>
               </div>
             )}
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               <Toggle
                 on={guideOn}
                 label="Som da partitura"
@@ -1129,6 +1195,17 @@ export function ScoreScreen({
               >
                 <Music2 className="size-5" />
               </Toggle>
+              {rhythm.row && !practice && !withAudio && (
+                <Toggle
+                  on={prefs.backing && !rhythm.missing}
+                  label="Acompanhamento"
+                  onClick={() =>
+                    rhythm.missing ? setPanel('ritmo') : setPrefs({ backing: !prefs.backing })
+                  }
+                >
+                  <Drum className="size-5" />
+                </Toggle>
+              )}
               <Toggle
                 on={metronomeOn}
                 label="Metrônomo"
@@ -1149,6 +1226,15 @@ export function ScoreScreen({
                 <Dumbbell className="size-4" aria-hidden />
                 Treino
               </Button>
+              {!practice && (
+                <Button
+                  aria-expanded={panel === 'ritmo'}
+                  onClick={() => setPanel(panel === 'ritmo' ? null : 'ritmo')}
+                >
+                  <Drum className={`size-4 ${rhythm.row ? 'text-accent' : ''}`} aria-hidden />
+                  Ritmo
+                </Button>
+              )}
               {!practice && (
                 <Button
                   aria-expanded={panel === 'playback'}

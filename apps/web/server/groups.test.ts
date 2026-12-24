@@ -385,6 +385,91 @@ describe('grupos', () => {
     expect((await push(s.member, 'songSyncs', sync(s.member, 9), 2)).status).toBe('rejected');
   });
 
+  it('ritmo: o do grupo é de todos, o individual só de quem fez; mix pronto do grupo é de todos', async () => {
+    const s = await scenario('g8');
+    const outsider = await api.signUp('g8fora');
+    const rhythm = (u: User, scope: 'group' | 'user', rowId: string) => ({
+      ...base(),
+      id: rowId,
+      songId: s.song.id,
+      userId: u.userId,
+      scope,
+      active: true,
+      styleId: 'abc',
+      styleName: 'Guarânia',
+      mixId: null,
+      mix: { 9: { on: true, volume: 0.8 } },
+      part: 'A',
+      autoFill: true,
+    });
+    const mix = (u: User, groupId: string | null, rowId = id()) => ({
+      ...base(),
+      id: rowId,
+      userId: u.userId,
+      groupId,
+      styleId: 'abc',
+      styleName: 'Guarânia',
+      name: 'Só bateria',
+      channels: { 10: { on: false, volume: 1 } },
+    });
+    const m = {
+      ...base(),
+      id: id(),
+      groupId: s.group.id,
+      userId: s.member.userId,
+      role: 'member',
+      status: 'pending',
+    };
+    await push(s.owner, 'groupMembers', m);
+    await push(s.owner, 'groupSetlists', {
+      ...base(),
+      id: id(),
+      groupId: s.group.id,
+      setlistId: s.setlist.id,
+      addedBy: s.owner.userId,
+    });
+    const status = async (...a: Parameters<typeof push>) => (await push(...a)).status;
+    expect(await status(s.member, 'rhythmMixes', mix(s.member, s.group.id))).toBe('rejected');
+    await push(s.member, 'groupMembers', { ...m, status: 'active' }, 1);
+
+    // cada um com o seu, e o do grupo feito pelo membro
+    const own = id();
+    expect(await status(s.member, 'songRhythms', rhythm(s.member, 'group', s.song.id))).toBe('ok');
+    expect(await status(s.member, 'songRhythms', rhythm(s.member, 'user', own))).toBe('ok');
+    const personal = mix(s.member, null);
+    const shared = mix(s.member, s.group.id);
+    expect(await status(s.member, 'rhythmMixes', personal)).toBe('ok');
+    expect(await status(s.member, 'rhythmMixes', shared)).toBe('ok');
+
+    const ids = (rows: { id: string }[] | undefined) => (rows ?? []).map((x) => x.id).sort();
+    const atOwner = (await pullAll(s.owner)).changes;
+    expect(ids(atOwner.songRhythms)).toEqual([s.song.id]);
+    expect(atOwner.songRhythms![0]).toMatchObject({ mix: { 9: { volume: 0.8 } }, autoFill: true });
+    expect(ids(atOwner.rhythmMixes)).toEqual([shared.id]);
+    const atMember = (await pullAll(s.member)).changes;
+    expect(ids(atMember.songRhythms)).toEqual([s.song.id, own].sort());
+    expect(ids(atMember.rhythmMixes)).toEqual([personal.id, shared.id].sort());
+
+    // o dono edita e apaga o que é do grupo, mas não o individual de outro
+    const edited = { ...shared, name: 'Bateria e baixo' };
+    expect(await status(s.owner, 'rhythmMixes', edited, 1)).toBe('ok');
+    expect(await status(s.owner, 'songRhythms', rhythm(s.owner, 'group', s.song.id), 1)).toBe('ok');
+    expect(await status(s.owner, 'songRhythms', rhythm(s.owner, 'user', own), 1)).toBe('rejected');
+    expect(await status(s.owner, 'rhythmMixes', { ...personal, name: 'x' }, 1)).toBe('rejected');
+    // tomar para si, trocar de escopo ou usar o id da música no individual: não
+    expect(await status(s.owner, 'rhythmMixes', { ...shared, groupId: null }, 2)).toBe('rejected');
+    expect(await status(s.member, 'songRhythms', { ...rhythm(s.member, 'group', own) }, 1)).toBe(
+      'rejected',
+    );
+    expect(await status(s.member, 'songRhythms', rhythm(s.member, 'user', s.song.id), 2)).toBe(
+      'rejected',
+    );
+    expect(await status(outsider, 'songRhythms', rhythm(outsider, 'user', id()))).toBe('rejected');
+    expect(await status(outsider, 'rhythmMixes', mix(outsider, s.group.id))).toBe('rejected');
+    const gone = { ...rhythm(s.member, 'group', s.song.id), deleted: true };
+    expect(await status(s.member, 'songRhythms', gone, 2, 'delete')).toBe('ok');
+  });
+
   it('limita grupos por usuário', async () => {
     const u = await api.signUp('g6muitos');
     for (let i = 0; i < 10; i++) {
