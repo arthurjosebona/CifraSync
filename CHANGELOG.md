@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.14.0](https://github.com/arthurjosebona/CifraSync/compare/v0.13.1...v0.14.0) (2026-12-24)
+
+### Funcionalidades
+
+* **web:** ajuste fino do ritmo, por música e com padrão ([#56](https://github.com/arthurjosebona/CifraSync/issues/56)) ([1b83850](https://github.com/arthurjosebona/CifraSync/commit/1b838507943eecc13ac372eebc80d3720c2be5a4))
+
 ## [0.13.1](https://github.com/arthurjosebona/CifraSync/compare/v0.13.0...v0.13.1) (2026-12-24)
 
 ### Correções
