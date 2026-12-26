@@ -58,6 +58,7 @@ const scoreFile = (i: number) => ({
 });
 
 test('150 partituras de uma vez, pela Nova música, entram sem pergunta', async ({ page }) => {
+  test.slow(); // no WebKit de uma máquina modesta passa de 30 s
   await page.goto('/musicas/nova');
   const choose = async (files: ReturnType<typeof scoreFile>[], button: string) => {
     const chooser = page.waitForEvent('filechooser');
