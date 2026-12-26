@@ -99,6 +99,8 @@ export async function openMicrophone(
   deviceId: string | null,
   onFrame: (f: HeardFrame) => void,
   onEnded: () => void,
+  /** Som bruto, para gravar; `time` é o instante do fim do pedaço. */
+  onSamples?: (samples: Float32Array, time: number) => void,
 ): Promise<Microphone> {
   if (!navigator.mediaDevices?.getUserMedia || !ctx.audioWorklet)
     throw new DOMException('Sem acesso a entradas de som', 'NotSupportedError');
@@ -122,8 +124,10 @@ export async function openMicrophone(
     // sem ligação com a saída, alguns navegadores não processam o nó
     source.connect(tap).connect(mute).connect(ctx.destination);
     const analyser = new FrameAnalyser(ctx.sampleRate);
-    tap.port.onmessage = (e: MessageEvent<{ samples: Float32Array; time: number }>) =>
+    tap.port.onmessage = (e: MessageEvent<{ samples: Float32Array; time: number }>) => {
+      onSamples?.(e.data.samples, e.data.time);
       onFrame(analyser.push(e.data.samples, e.data.time));
+    };
     track.onended = onEnded;
     const settings = track.getSettings() as MediaTrackSettings & { latency?: number };
     return {

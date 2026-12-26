@@ -1,4 +1,4 @@
-import { BookOpen, Guitar, ListMusic, Settings, Users } from 'lucide-react';
+import { BookOpen, Guitar, ListMusic, Mic, Settings, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 
 import { ChangePasswordGate } from './ChangePassword';
@@ -8,6 +8,7 @@ const NAV = [
   { to: '/', label: 'Músicas', icon: BookOpen, end: true },
   { to: '/repertorios', label: 'Repertórios', icon: ListMusic, end: false },
   { to: '/grupos', label: 'Grupos', icon: Users, end: false },
+  { to: '/canto', label: 'Canto', icon: Mic, end: false },
   { to: '/dicionario', label: 'Acordes', icon: Guitar, end: false },
   { to: '/configuracoes', label: 'Ajustes', icon: Settings, end: false },
 ];
