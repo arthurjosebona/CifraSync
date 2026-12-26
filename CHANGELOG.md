@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.17.0](https://github.com/arthurjosebona/CifraSync/compare/v0.16.0...v0.17.0) (2026-12-26)
+
+### Funcionalidades
+
+* **partituras:** figura maior consome as seguintes no editor ([#67](https://github.com/arthurjosebona/CifraSync/issues/67)) ([6b86e3b](https://github.com/arthurjosebona/CifraSync/commit/6b86e3b5d8005302aaa6c68138b8ae5bf690a320))
+* **web:** área de Canto para treinar afinação e duas vozes ([#66](https://github.com/arthurjosebona/CifraSync/issues/66)) ([f241f36](https://github.com/arthurjosebona/CifraSync/commit/f241f36928d9648a39cb4a743f61c6d1530707db))
+
+### Correções
+
+* sync sem laço infinito, acordes com emoji e erro 413, com rotina de testes ([#65](https://github.com/arthurjosebona/CifraSync/issues/65)) ([071a74a](https://github.com/arthurjosebona/CifraSync/commit/071a74aebc9e34b9a6caac2e1b2d97b84ccbcffe))
+
 ## [0.16.0](https://github.com/arthurjosebona/CifraSync/compare/v0.15.0...v0.16.0) (2026-12-26)
 
 ### Funcionalidades
