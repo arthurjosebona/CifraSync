@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.16.0](https://github.com/arthurjosebona/CifraSync/compare/v0.15.0...v0.16.0) (2026-12-26)
+
+### Funcionalidades
+
+* edição em grupo, cifras no compasso, BPM digitável e importação múltipla ([#62](https://github.com/arthurjosebona/CifraSync/issues/62)) ([15d2f1e](https://github.com/arthurjosebona/CifraSync/commit/15d2f1efa80a9b87a92bb25ade413df1fd3b4fbc))
+
 ## [0.15.0](https://github.com/arthurjosebona/CifraSync/compare/v0.14.0...v0.15.0) (2026-12-24)
 
 ### Funcionalidades
