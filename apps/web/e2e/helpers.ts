@@ -39,6 +39,8 @@ export async function createSetlist(
         .getByRole('button', { name: new RegExp(`^${e}`) })
         .first()
         .click();
+      // só aparece na lista depois de salvo: recarregar antes disso perderia o item
+      await expect(page.getByRole('link', { name: e, exact: true }).last()).toBeVisible();
     } else {
       await search.fill('');
       await page.getByRole('button', { name: '+ Momento' }).click();
