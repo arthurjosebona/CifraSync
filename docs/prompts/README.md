@@ -37,3 +37,5 @@ Registro dos pedidos feitos à IA, em ordem, para manter a rastreabilidade de co
 | [0022](0022-sincronia-do-grupo.md) | 2026-12-24 | SPEC → implementação | 03-partituras | Sincronia do playback compartilhada pelo grupo |
 | [0023](0023-ritmos.md) | 2026-12-24 | SPEC → implementação | 03-partituras | Acompanhamento por ritmos, com mixes e marcações por compasso |
 | [0024](0024-edicao-em-grupo-e-cifras.md) | 2026-12-25 | SPEC → implementação | 01-mvp, 03-partituras | Edição em grupo, cifras no compasso, BPM digitável e importação de vários arquivos |
+| [0025](0025-canto.md) | 2026-12-26 | SPEC → implementação | 05-canto | Treino de afinação e duas vozes, com gravação e troca entre parceiros |
+| [0026](0026-figura-consome-as-seguintes.md) | 2026-12-26 | SPEC → implementação | 03-partituras | No editor, a figura maior consome as seguintes em vez de ser recusada |

@@ -502,6 +502,32 @@ test('o BPM se digita, e segurar o botão muda rápido', async ({ page }) => {
   await expect(bpm).toHaveValue('400');
 });
 
+test('figura maior consome as seguintes, até o fim do compasso', async ({ page }) => {
+  await newScore(page);
+  await page.keyboard.press('4');
+  for (const k of ['c', 'r', 'd', 'e']) await page.keyboard.press(k);
+  expect((await measures(page))[0]).toBe('C5/8 R/8 D5/8 E5/8');
+  const notes = page.locator('.score-sheet .vf-stavenote');
+  // o primeiro clique pega o compasso; o segundo, a nota
+  const note = (i: number) => notes.nth(i).locator('.vf-notehead').click({ force: true });
+  await note(0);
+  await expect(page.locator('.score-bars')).toHaveCount(1);
+  await note(0);
+  await expect(page.locator('.score-bars')).toHaveCount(0);
+  // com espaço livre, nada é consumido; com o compasso cheio, some o que vem depois
+  await page.keyboard.press('2');
+  expect((await measures(page))[0]).toBe('C5/2 R/8 D5/8 E5/8');
+  await page.keyboard.press('.');
+  expect((await measures(page))[0]).toBe('C5/2. D5/8 E5/8');
+  // a última não pode passar da barra nem consumir as anteriores
+  await note(2);
+  await page.keyboard.press('2');
+  await expect(page.getByText('Essa figura não cabe')).toBeVisible();
+  expect((await measures(page))[0]).toBe('C5/2. D5/8 E5/8');
+  await page.keyboard.press('Control+z');
+  expect((await measures(page))[0]).toBe('C5/2 R/8 D5/8 E5/8');
+});
+
 test('grava segurando a tecla: a figura do compasso sai ligada à do seguinte', async ({ page }) => {
   await newScore(page);
   await page.getByRole('tab', { name: 'Gravar' }).click();

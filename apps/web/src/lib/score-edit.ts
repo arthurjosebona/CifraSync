@@ -5,12 +5,14 @@ import {
   formatRhythmMarks,
   formatVoices,
   measureContexts,
+  NOTE_BASES,
   noteName,
   parseKey,
   parsePitch,
   parseRhythmMarks,
   parseVoices,
   PITCH_LETTERS,
+  pitchToMidi,
   pitchToStep,
   spellingForKey,
   timeTicks,
@@ -21,6 +23,7 @@ import {
   type ScoreElement,
   type ScoreMeasure,
   type ScorePart,
+  type TimeSig,
 } from '@cifrasync/core';
 
 import { spellTicks } from './score-rhythm';
@@ -107,17 +110,69 @@ const capacity = (score: Score, measure: number) =>
   timeTicks(measureContexts(score)[measure]!.time);
 
 const EPS = 2;
-const FULL = 'Compasso cheio. Apague uma nota ou use “Editar” para trocar a que está selecionada.';
 const NO_FIT = 'Essa figura não cabe no que falta deste compasso. Use uma mais curta.';
+const NO_FIT_TUPLET = 'Essa figura não cabe no que falta da quiáltera. Use uma mais curta.';
+
+/** Pausas que ocupam a sobra de uma figura consumida em parte. */
+function restsFor(pos: number, ticks: number, time: TimeSig): ScoreElement[] {
+  const figures = spellTicks(pos, ticks, time, true) ?? [];
+  return figures.map((f) => ({ ...f, pitches: [], tie: false }));
+}
+
+/** Tira `ticks` do começo dos blocos. Do que só foi alcançado em parte, a sobra vira pausa. */
+function consume(
+  following: ScoreElement[][],
+  ticks: number,
+  rests: (left: number) => ScoreElement[],
+): ScoreElement[][] {
+  let left = ticks;
+  let i = 0;
+  for (; i < following.length && left > EPS; i++) left -= elementsTicks(following[i]!);
+  return [...(left < -EPS ? rests(-left).map((e) => [e]) : []), ...following.slice(i)];
+}
+
+/** A nota que esta ligava foi consumida: a ligadura não pode sobrar solta. */
+function looseTie(item: ScoreElement, next: ScoreElement | undefined): ScoreElement {
+  if (!item.tie || next?.pitches.some((p) => item.pitches.some((q) => samePitch(p, q))))
+    return item;
+  return { ...item, tie: false };
+}
+const samePitch = (a: Pitch, b: Pitch) => pitchToMidi(a) === pitchToMidi(b);
+
+/**
+ * Põe um bloco (figura ou quiáltera) entre o que vem antes e o que vem depois. Usa primeiro o
+ * espaço livre do compasso; se faltar, consome o que vem depois. O que vem antes nunca muda.
+ * `null` se o bloco passa do fim do compasso.
+ */
+function place(
+  before: ScoreElement[],
+  block: ScoreElement[],
+  after: ScoreElement[],
+  cap: number,
+  time: TimeSig,
+): { block: ScoreElement[]; after: ScoreElement[] } | null {
+  const end = elementsTicks(before) + elementsTicks(block);
+  if (end > cap + EPS) return null;
+  const over = end + elementsTicks(after) - cap;
+  if (over <= EPS) return { block, after };
+  const rest = consume(blocks(after), over, (left) => restsFor(end, left, time)).flat();
+  return { block: [...block.slice(0, -1), looseTie(block.at(-1)!, rest[0])], after: rest };
+}
 
 function insertMany(score: Score, caret: Caret, items: ScoreElement[]): EditResult {
   const els = getElements(score, caret);
-  const used = elementsTicks(els);
   const cap = capacity(score, caret.measure);
   let at = Math.min(caret.index, els.length - 1) + 1;
-  if (used + elementsTicks(items) > cap + EPS) {
-    if (used < cap - EPS) return { score, caret, error: NO_FIT };
-    if (at < els.length) return { score, caret, error: FULL };
+  // nunca no meio de uma quiáltera
+  while (
+    at > 0 &&
+    at < els.length &&
+    els[at]!.tuplet &&
+    els[at]!.tuplet!.id === els[at - 1]!.tuplet?.id
+  )
+    at++;
+  const before = els.slice(0, at);
+  if (at === els.length && elementsTicks(before) >= cap - EPS) {
     // compasso completo e cursor no fim: continua no próximo (criando, se for o último)
     const next =
       caret.measure + 1 < score.measures.length ? score : insertMeasure(score, caret.measure);
@@ -127,17 +182,11 @@ function insertMany(score: Score, caret: Caret, items: ScoreElement[]): EditResu
     const r = insertMany(next, nextCaret, items);
     return r.error ? { score, caret, error: r.error } : r;
   }
-  // nunca no meio de uma quiáltera
-  while (
-    at > 0 &&
-    at < els.length &&
-    els[at]!.tuplet &&
-    els[at]!.tuplet!.id === els[at - 1]!.tuplet?.id
-  )
-    at++;
-  const out = [...els.slice(0, at), ...items, ...els.slice(at)];
+  const { time } = measureContexts(score)[caret.measure]!;
+  const placed = place(before, items, els.slice(at), cap, time);
+  if (!placed) return { score, caret, error: NO_FIT };
   return {
-    score: setElements(score, caret, out),
+    score: setElements(score, caret, [...before, ...placed.block, ...placed.after]),
     caret: { ...caret, index: at + items.length - 1 },
   };
 }
@@ -179,26 +228,96 @@ export function insertTuplet(score: Score, caret: Caret, base: NoteBase, num = 3
   return r.error ? r : { ...r, caret: { ...r.caret, index: r.caret.index - num } };
 }
 
+/** Duração escrita da quiáltera inteira (em figuras comuns), mesmo que falte algo nela. */
+function tupletSpace(els: readonly ScoreElement[], num: number): number {
+  const written = els.reduce((n, e) => n + elementTicks({ base: e.base, dots: e.dots }), 0);
+  const unit = [...NOTE_BASES]
+    .map((base) => elementTicks({ base, dots: 0 }))
+    .sort((a, b) => a - b)
+    .find((t) => t * num >= written - EPS);
+  return Math.max(written, (unit ?? 0) * num);
+}
+
+/** Muda figuras dentro da quiáltera: uma maior consome as seguintes dela, nunca as de fora. */
+function changeTuplet(
+  group: ScoreElement[],
+  picked: ReadonlySet<ScoreElement>,
+  change: (e: ScoreElement) => ScoreElement,
+  time: TimeSig,
+): ScoreElement[] | null {
+  if (group.every((e) => picked.has(e))) return group.map(change);
+  const tuplet = group[0]!.tuplet!;
+  const plain = (els: readonly ScoreElement[]) =>
+    els.map(({ tuplet: _t, ...e }): ScoreElement => e);
+  let out = group;
+  for (let i = 0; i < out.length; i++) {
+    const current = out[i]!;
+    if (!picked.has(current)) continue;
+    const next = change(current);
+    if (elementTicks(next) <= elementTicks(current)) {
+      out = [...out.slice(0, i), next, ...out.slice(i + 1)];
+      continue;
+    }
+    const before = out.slice(0, i);
+    const after = out.slice(i + 1);
+    const space = tupletSpace(out, tuplet.num);
+    const end = elementsTicks(plain([...before, next]));
+    if (end > space + EPS) return null;
+    // conta em figuras comuns; as que sobram inteiras continuam as mesmas
+    let over = end + elementsTicks(plain(after)) - space;
+    if (over <= EPS) {
+      out = [...before, next, ...after];
+      continue;
+    }
+    let k = 0;
+    for (; k < after.length && over > EPS; k++) over -= elementsTicks(plain([after[k]!]));
+    const rests = over < -EPS ? restsFor(end, -over, time).map((e) => ({ ...e, tuplet })) : [];
+    const rest = [...rests, ...after.slice(k)];
+    out = [...before, looseTie(next, rest[0]), ...rest];
+  }
+  return out;
+}
+
+/** Muda as figuras escolhidas de um compasso, da esquerda para a direita. */
+function changeFigures(
+  els: ScoreElement[],
+  picked: ReadonlySet<ScoreElement>,
+  change: (e: ScoreElement) => ScoreElement,
+  cap: number,
+  time: TimeSig,
+): ScoreElement[] | string {
+  let before: ScoreElement[] = [];
+  let queue = blocks(els);
+  while (queue.length) {
+    const [block, ...rest] = queue as [ScoreElement[], ...ScoreElement[][]];
+    queue = rest;
+    if (!block.some((e) => picked.has(e))) {
+      before = [...before, ...block];
+      continue;
+    }
+    const next = block[0]!.tuplet ? changeTuplet(block, picked, change, time) : block.map(change);
+    if (!next) return NO_FIT_TUPLET;
+    // só quem cresce consome: compasso importado com notas demais não perde nada à toa
+    if (elementsTicks(next) <= elementsTicks(block) + EPS) {
+      before = [...before, ...next];
+      continue;
+    }
+    const placed = place(before, next, queue.flat(), cap, time);
+    if (!placed) return NO_FIT;
+    before = [...before, ...placed.block];
+    queue = blocks(placed.after);
+  }
+  return before;
+}
+
 export function updateElement(
   score: Score,
   caret: Caret,
   change: (e: ScoreElement) => ScoreElement,
 ): EditResult {
-  const els = getElements(score, caret);
-  const current = els[caret.index];
-  if (!current) return { score, caret, error: 'Selecione uma nota primeiro.' };
-  const next = change(current);
-  const grow = elementTicks(next) - elementTicks(current);
-  if (grow > 0 && elementsTicks(els) + grow > capacity(score, caret.measure) + EPS)
-    return { score, caret, error: NO_FIT };
-  return {
-    score: setElements(
-      score,
-      caret,
-      els.map((e, i) => (i === caret.index ? next : e)),
-    ),
-    caret,
-  };
+  if (!getElements(score, caret)[caret.index])
+    return { score, caret, error: 'Selecione uma nota primeiro.' };
+  return updateElements(score, caret, [caret], change);
 }
 
 /** Apaga o elemento selecionado. Dentro de quiáltera vira pausa; toda em pausa, sai inteira. */
@@ -277,6 +396,7 @@ function mapSelected(
   return next;
 }
 
+/** Muda as figuras selecionadas. A que cresce sem espaço livre consome as que vêm depois dela. */
 export function updateElements(
   score: Score,
   caret: Caret,
@@ -284,17 +404,22 @@ export function updateElements(
   change: (e: ScoreElement) => ScoreElement,
 ): EditResult {
   if (!items.length) return { score, caret, error: 'Selecione uma nota primeiro.' };
-  let fits = true;
-  const next = mapSelected(score, caret, items, (els, picked) =>
-    els.map((e, i) => (picked(i) ? change(e) : e)),
-  );
+  const contexts = measureContexts(score);
+  let next = score;
   for (const measure of new Set(items.map((p) => p.measure))) {
     const at = { ...caret, measure };
-    const used = elementsTicks(getElements(next, at));
-    if (used > elementsTicks(getElements(score, at)) && used > capacity(score, measure) + EPS)
-      fits = false;
+    const els = getElements(score, at);
+    const picked = new Set(
+      items.flatMap((p) => (p.measure === measure && els[p.index] ? [els[p.index]!] : [])),
+    );
+    const { time } = contexts[measure]!;
+    const changed = changeFigures(els, picked, change, timeTicks(time), time);
+    if (typeof changed === 'string') return { score, caret, error: changed };
+    next = setElements(next, at, changed);
   }
-  return fits ? { score: next, caret } : { score, caret, error: NO_FIT };
+  // o elemento do cursor pode ter sido consumido
+  const index = Math.min(caret.index, getElements(next, caret).length - 1);
+  return { score: next, caret: { ...caret, index } };
 }
 
 /** Apaga fechando o espaço. Quiáltera só sai inteira; em parte, vira pausa. */

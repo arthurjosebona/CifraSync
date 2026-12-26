@@ -553,8 +553,12 @@ export default function PartituraEditor() {
     if (!score) return;
     if (bars) return commit(changeBars(score, bars, fn));
     if (!multi) return apply(updateElement(score, caret, fn), sound);
-    apply(updateElements(score, caret, multi.items, fn));
-    setMulti(multi);
+    const r = updateElements(score, caret, multi.items, fn);
+    apply(r);
+    // se alguma figura foi consumida, as posições selecionadas já são de outras notas
+    const count = (s: Score, measure: number) => getElements(s, { ...caret, measure }).length;
+    const same = multi.items.every((p) => count(score, p.measure) === count(r.score, p.measure));
+    if (same) setMulti(multi);
   };
   const items: NotePos[] = bars ? [] : (multi?.items ?? (selected ? [caret] : []));
   const anySelected = !!bars || items.length > 0;
