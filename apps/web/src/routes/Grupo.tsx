@@ -5,11 +5,13 @@ import {
   leaveGroup,
   removeMember,
   renameGroup,
+  saveSetlist,
   setMemberRole,
+  setSetlistOpen,
   shareSetlist,
   unshareSetlist,
 } from '@cifrasync/sync';
-import { ArrowLeft, ListMusic, LogOut, Search, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, ListMusic, LogOut, Plus, Search, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -221,8 +223,8 @@ export default function Grupo() {
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
             {setlists.map((gs) => (
-              <li key={gs.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
-                <ListMusic className="size-5 text-muted" aria-hidden />
+              <li key={gs.id} className="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2">
+                <ListMusic className="size-5 shrink-0 text-muted" aria-hidden />
                 <Link
                   to={`/repertorios/${gs.setlistId}`}
                   className="min-w-0 flex-1 hover:underline"
@@ -232,6 +234,23 @@ export default function Grupo() {
                     compartilhado por @{gs.addedByProfile?.username ?? '…'}
                   </div>
                 </Link>
+                {gs.addedBy === myId ? (
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={!!gs.openEdit}
+                      onChange={(e) => void setSetlistOpen(db, gs.id, e.target.checked).then(after)}
+                      className="size-5 accent-(--accent)"
+                    />
+                    Todos editam
+                  </label>
+                ) : (
+                  gs.openEdit && (
+                    <span className="rounded-md bg-surface-2 px-2 py-1 text-xs text-muted">
+                      todos editam
+                    </span>
+                  )
+                )}
                 {(gs.addedBy === myId || isOwner) && (
                   <IconButton
                     label="Tirar do grupo"
@@ -244,22 +263,47 @@ export default function Grupo() {
             ))}
           </ul>
         )}
-        {canShare && shareable.length > 0 && (
-          <div className="mt-3 max-w-sm">
-            <Select
-              aria-label="Compartilhar um repertório meu"
-              value=""
-              onChange={(e) =>
-                e.target.value && void shareSetlist(db, group.id, e.target.value).then(after)
-              }
+        {setlists.some((s) => s.addedBy === myId) && (
+          <p className="mt-2 text-sm text-muted">
+            Com “Todos editam”, o grupo inteiro muda o repertório e as músicas que você pôs nele:
+            cifra, partitura, sons, ritmo, tom e BPM. É a mesma música para todos, não uma cópia. Só
+            você pode excluí-la.
+          </p>
+        )}
+        {canShare && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              title="Repertório novo, que todos do grupo editam"
+              onClick={async () => {
+                const { id: setlistId } = await saveSetlist(db, {
+                  name: `Repertório de ${group.name}`.slice(0, 200),
+                });
+                await shareSetlist(db, group.id, setlistId, true);
+                after();
+                navigate(`/repertorios/${setlistId}`);
+              }}
             >
-              <option value="">Compartilhar um repertório meu…</option>
-              {shareable.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+              <Plus className="size-4" aria-hidden />
+              Novo repertório do grupo
+            </Button>
+            {shareable.length > 0 && (
+              <div className="max-w-sm min-w-60">
+                <Select
+                  aria-label="Compartilhar um repertório meu"
+                  value=""
+                  onChange={(e) =>
+                    e.target.value && void shareSetlist(db, group.id, e.target.value).then(after)
+                  }
+                >
+                  <option value="">Compartilhar um repertório meu…</option>
+                  {shareable.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
           </div>
         )}
       </section>

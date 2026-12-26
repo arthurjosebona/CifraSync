@@ -345,13 +345,6 @@ export function copyElements(score: Score, line: Line, items: readonly NotePos[]
   return out;
 }
 
-/** Área de transferência do editor: vale entre músicas, enquanto o app estiver aberto. */
-let clipboard: readonly ScoreElement[] = [];
-export const readClipboard = () => clipboard;
-export const writeClipboard = (items: readonly ScoreElement[]) => {
-  clipboard = items;
-};
-
 /** Junta cada quiáltera num bloco só. */
 function blocks(els: readonly ScoreElement[]): ScoreElement[][] {
   const out: ScoreElement[][] = [];

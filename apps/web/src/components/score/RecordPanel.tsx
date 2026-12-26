@@ -13,8 +13,8 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { NoteEvent } from '../../lib/pitch';
 import { getElements, type Caret } from '../../lib/score-edit';
 import type { ScorePlayer, SoundSource } from '../../lib/score-player';
-import { MAX_BPM, MIN_BPM } from '../../lib/score-prefs';
 import { recordingScore, transcribe, type RecordedNote } from '../../lib/score-record';
+import { BpmControl } from '../BpmControl';
 import { Button, Field, IconButton, Select } from '../ui';
 import { ListenPanel } from './ListenPanel';
 import { Piano } from './Piano';
@@ -297,8 +297,6 @@ export function RecordPanel({
     };
   }, []);
 
-  const changeBpm = (d: number) => setBpm((b) => Math.max(MIN_BPM, Math.min(MAX_BPM, b + d)));
-
   const chooseSource = (next: 'keys' | 'mic') => {
     setSource(next);
     hearing.current = null;
@@ -355,23 +353,13 @@ export function RecordPanel({
               <Circle className="size-4 fill-current" aria-hidden />
               Gravar do compasso {caret.measure + 1}
             </Button>
-            <div className="flex items-center">
-              <IconButton label="Diminuir 5 BPM da gravação" onClick={() => changeBpm(-5)}>
-                −5
-              </IconButton>
-              <IconButton label="Diminuir BPM da gravação" onClick={() => changeBpm(-1)}>
-                −
-              </IconButton>
-              <span className="min-w-28 text-center text-sm tabular-nums">
-                <strong>{bpm}</strong> <span className="text-muted">BPM (música: {songBpm})</span>
-              </span>
-              <IconButton label="Aumentar BPM da gravação" onClick={() => changeBpm(1)}>
-                +
-              </IconButton>
-              <IconButton label="Aumentar 5 BPM da gravação" onClick={() => changeBpm(5)}>
-                +5
-              </IconButton>
-            </div>
+            <BpmControl
+              value={bpm}
+              onChange={setBpm}
+              of="da gravação"
+              fives
+              suffix={`BPM (música: ${songBpm})`}
+            />
             <Field label="Menor figura">
               <Select
                 value={grid}

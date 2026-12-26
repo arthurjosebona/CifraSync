@@ -84,6 +84,11 @@ export const SetlistItem = SyncColumns.extend({
   /** Tom próprio neste repertório (semitons sobre o tom escrito); null = usa o da música. */
   transpose: z.number().int().min(-11).max(11).nullable(),
   note: z.string().max(500),
+  /**
+   * Quem pôs a música aqui, carimbado pelo servidor: num repertório aberto, só quem é dono da
+   * música a abre para o grupo editar. null = item anterior a este campo.
+   */
+  addedBy: Id.nullable().default(null),
 });
 export type SetlistItem = z.infer<typeof SetlistItem>;
 
@@ -108,6 +113,8 @@ export const GroupSetlist = SyncColumns.extend({
   groupId: Id,
   setlistId: Id,
   addedBy: Id,
+  /** Aberto: todos os membros do grupo editam o repertório e as músicas dele (ADR 0014). */
+  openEdit: z.boolean().default(false),
 });
 export type GroupSetlist = z.infer<typeof GroupSetlist>;
 

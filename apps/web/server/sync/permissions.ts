@@ -3,19 +3,23 @@
  *
  * | Ação                                   | Quem pode                                         |
  * |----------------------------------------|---------------------------------------------------|
- * | Música                                 | Só o dono                                         |
+ * | Música                                 | Dono; em repertório aberto, membros do grupo      |
+ * | Apagar música                          | Só o dono                                         |
  * | Sincronia do playback                  | Dono da música + membros de grupo que a tem       |
  * | Ritmo da música (do grupo)             | Dono da música + membros de grupo que a tem       |
  * | Ritmo da música (individual)           | Só a própria pessoa                               |
  * | Mix pronto de ritmo                    | Quem criou; o do grupo, qualquer membro           |
- * | Repertório e itens                     | Dono do repertório + editores de grupo que o têm  |
+ * | Repertório e itens                     | Dono do repertório + editores de grupo que o têm; |
+ * |                                        | se aberto, todos os membros do grupo              |
+ * | Abrir ou fechar repertório             | Só quem o compartilhou                            |
  * | Configurações                          | Só o próprio usuário                              |
  * | Grupo (nome)                           | Dono do grupo                                     |
  * | Membros e papéis                       | Dono do grupo (o membro pode sair / aceitar)      |
  * | Compartilhar repertório no grupo       | Dono/editor que é dono do repertório              |
  * | Remover repertório do grupo            | Quem adicionou ou o dono do grupo                 |
  */
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '../db/client.js';
 import {
@@ -45,30 +49,72 @@ export async function activeMembership(tx: Tx, groupId: string, userId: string) 
   return m && m.status === 'active' ? m : undefined;
 }
 
-/** O usuário pode editar o repertório? Dono, ou editor/dono de um grupo que o compartilha. */
+/**
+ * O usuário pode editar o repertório? Dono, ou editor/dono de um grupo que o compartilha; se o
+ * repertório estiver aberto, qualquer membro ativo.
+ */
 export async function canEditSetlist(tx: Tx, setlistId: string, userId: string): Promise<boolean> {
   const [s] = await tx.select().from(setlists).where(eq(setlists.id, setlistId)).limit(1);
   if (!s) return false;
   if (s.ownerId === userId) return true;
   const shared = await tx
-    .select({ groupId: groupSetlists.groupId })
+    .select({ role: groupMembers.role, open: groupSetlists.openEdit })
     .from(groupSetlists)
-    .where(and(eq(groupSetlists.setlistId, setlistId), eq(groupSetlists.deleted, false)));
-  if (!shared.length) return false;
-  const roles = await tx
-    .select({ role: groupMembers.role, status: groupMembers.status })
-    .from(groupMembers)
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groupSetlists.groupId))
     .where(
       and(
-        inArray(
-          groupMembers.groupId,
-          shared.map((g) => g.groupId),
-        ),
+        eq(groupSetlists.setlistId, setlistId),
+        eq(groupSetlists.deleted, false),
         eq(groupMembers.userId, userId),
+        eq(groupMembers.status, 'active'),
         eq(groupMembers.deleted, false),
       ),
     );
-  return roles.some((r) => r.status === 'active' && (r.role === 'editor' || r.role === 'owner'));
+  return shared.some((r) => r.open || r.role === 'editor' || r.role === 'owner');
+}
+
+/**
+ * O usuário pode editar esta música de outra pessoa? Só se ela estiver num repertório aberto de um
+ * grupo em que os dois estão, posta lá pelo próprio dono. Sem essa última regra, bastaria alguém
+ * pôr a música alheia num repertório aberto seu para poder mexer nela.
+ */
+export async function canEditSharedSong(
+  tx: Tx,
+  song: { id: string; ownerId: string },
+  userId: string,
+): Promise<boolean> {
+  const owner = alias(groupMembers, 'dono');
+  const [open] = await tx
+    .select({ id: groupSetlists.id })
+    .from(setlistItems)
+    .innerJoin(setlists, eq(setlists.id, setlistItems.setlistId))
+    .innerJoin(groupSetlists, eq(groupSetlists.setlistId, setlists.id))
+    .innerJoin(groups, eq(groups.id, groupSetlists.groupId))
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groups.id))
+    .innerJoin(owner, eq(owner.groupId, groups.id))
+    .where(
+      and(
+        eq(setlistItems.songId, song.id),
+        eq(setlistItems.deleted, false),
+        or(
+          eq(setlistItems.addedBy, song.ownerId),
+          // itens antigos, sem registro de quem pôs: vale o dono do repertório
+          and(isNull(setlistItems.addedBy), eq(setlists.ownerId, song.ownerId)),
+        ),
+        eq(setlists.deleted, false),
+        eq(groupSetlists.deleted, false),
+        eq(groupSetlists.openEdit, true),
+        eq(groups.deleted, false),
+        eq(groupMembers.userId, userId),
+        eq(groupMembers.status, 'active'),
+        eq(groupMembers.deleted, false),
+        eq(owner.userId, song.ownerId),
+        eq(owner.status, 'active'),
+        eq(owner.deleted, false),
+      ),
+    )
+    .limit(1);
+  return !!open;
 }
 
 /** O usuário tem a música? Dono, ou membro ativo (de qualquer papel) de um grupo que a compartilha. */
@@ -115,7 +161,18 @@ export async function canWrite(
 ): Promise<boolean> {
   switch (table) {
     case 'songs':
-      return next.ownerId === userId && (!existing || existing.ownerId === userId);
+      if (!existing || existing.ownerId === userId) return next.ownerId === userId;
+      // de outra pessoa: edita, mas não apaga, não ressuscita e não toma para si
+      return (
+        next.ownerId === existing.ownerId &&
+        !next.deleted &&
+        !existing.deleted &&
+        (await canEditSharedSong(
+          tx,
+          { id: existing.id, ownerId: String(existing.ownerId) },
+          userId,
+        ))
+      );
 
     case 'songSyncs':
       // uma por música: o id é o dela. Não se apaga, só se troca por outra
@@ -203,7 +260,10 @@ export async function canWrite(
       }
       // remover: quem adicionou ou o dono do grupo
       if (existing.setlistId !== next.setlistId || existing.groupId !== next.groupId) return false;
-      return existing.addedBy === userId || g.ownerId === userId;
+      if (existing.addedBy !== next.addedBy) return false;
+      if (existing.addedBy === userId) return true;
+      // o dono do grupo só tira: compartilhar de novo ou abrir é decisão de quem compartilhou
+      return g.ownerId === userId && next.deleted && next.openEdit === existing.openEdit;
     }
   }
 }
