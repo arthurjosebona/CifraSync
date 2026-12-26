@@ -11,6 +11,7 @@
   "include": [
     "src",
     "e2e",
+    "load",
     "server",
     "api",
     "vite.config.ts",

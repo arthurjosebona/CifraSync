@@ -24,6 +24,8 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
     - A pessoa pode ajustar só para si, no próprio aparelho, e depois voltar à do grupo ou levar o ajuste para todos.
     - Com a música tocando, a mudança de um colega espera a pausa.
 8. **Editor:** notas pelo teclado do computador ou pelo piano na tela, edição da nota selecionada, compassos, partes, cifras, letra, repetições, desfazer e refazer, ouvir a partir de um compasso.
+    - **Figura maior consome as seguintes:** ao inserir ou aumentar uma figura, ela usa o espaço livre do compasso e, se faltar, consome as notas e pausas que vêm depois. Do que foi alcançado só em parte, a sobra vira pausa.
+    - O que vem antes nunca é consumido, e a figura não passa do fim do compasso (nem da quiáltera em que está): nesse caso o app avisa e nada muda.
 9. **IA:** o app tem as instruções prontas para copiar, usar com o PDF numa IA e colar a resposta de volta. Ao receber o JSON, aponta o que não entendeu e os compassos cuja soma não fecha.
 10. Dá para importar (.json) e exportar a partitura. O backup inclui as partituras, mas não os áudios.
 11. **No repertório**, a partitura toca dentro do palco: ← e → (e Page Up/Page Down) trocam de música; ↑ e ↓ rolam a partitura e, na ponta, trocam de música. Fora do repertório, ← e → andam pelos compassos.

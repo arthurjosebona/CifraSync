@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Drum,
   Dumbbell,
+  Mic,
   Music2,
   Pause,
   Pencil,
@@ -1199,6 +1200,15 @@ export function ScoreScreen({
                 <Dumbbell className="size-4" aria-hidden />
                 Treino
               </Button>
+              {!practice && !queue && (
+                <Button
+                  title="Treinar afinação e duas vozes com esta partitura"
+                  onClick={() => navigate(`/canto/${song.id}`, { state: { semitones } })}
+                >
+                  <Mic className="size-4" aria-hidden />
+                  Cantar
+                </Button>
+              )}
               {!practice && (
                 <Button
                   aria-expanded={panel === 'ritmo'}

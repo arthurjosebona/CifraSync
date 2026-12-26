@@ -21,6 +21,12 @@
   --song-voice2: #6d28d9;
   --song-tab: #4b5563;
   --song-note: #c2410c;
+  /* canto: resultado de cada nota e a linha cantada */
+  --sing-ok: #15803d;
+  --sing-near: #b45309;
+  --sing-off: #c0392b;
+  --sing-other: #6d28d9;
+  --sing-line: #0369a1;
   color-scheme: light;
 }
 
@@ -41,6 +47,11 @@
   --song-voice2: #b39ddb;
   --song-tab: #bdbdbd;
   --song-note: #ff8a65;
+  --sing-ok: #81c784;
+  --sing-near: #ffb74d;
+  --sing-off: #ff6b5b;
+  --sing-other: #b39ddb;
+  --sing-line: #4fc3f7;
   color-scheme: dark;
 }
 

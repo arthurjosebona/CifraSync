@@ -46,7 +46,51 @@ describe('editor de partitura', () => {
     expect(r.error).toBeTruthy();
     expect(r.score).toBe(s);
     expect(updateElement(s, { ...start, index: 0 }, (e) => ({ ...e, base: 1 })).error).toBeTruthy();
-    expect(insertElement(score('C4/1'), start, note('D4')).error).toBeTruthy();
+  });
+
+  describe('figura maior consome as seguintes', () => {
+    const grow = (text: string, index: number, base: 1 | 2 | 4 | 8, dots = 0) => {
+      const r = updateElement(score(text), { ...start, index }, (e) => ({ ...e, base, dots }));
+      return r.error ? 'erro' : texts(r.score)[0];
+    };
+    it('pausa ou nota, inteira ou em parte', () => {
+      expect(grow('C4/8 R/8 D4/4 E4/2', 0, 4)).toBe('C4/4 D4/4 E4/2');
+      expect(grow('C4/8 F4/8 D4/4 E4/2', 0, 4)).toBe('C4/4 D4/4 E4/2');
+      expect(grow('C4/4 D4/4 E4/2', 0, 2, 1)).toBe('C4/2. R/4');
+      expect(grow('C4/4 D4/8 E4/8 F4/2', 0, 4, 1)).toBe('C4/4. E4/8 F4/2');
+    });
+    it('usa antes o espaço livre: encurtar e voltar não perde nada', () => {
+      expect(grow('C4/4 D4/4 E4/4 F4/4', 0, 8)).toBe('C4/8 D4/4 E4/4 F4/4');
+      expect(grow('C4/8 D4/4 E4/4 F4/4', 0, 4)).toBe('C4/4 D4/4 E4/4 F4/4');
+    });
+    it('não passa do compasso nem consome o que vem antes', () => {
+      expect(grow('C4/2 D4/4 E4/4', 2, 2)).toBe('erro');
+      const s = { ...score('C4/4'), time: '2/4' };
+      expect(insertElement(s, { ...start, index: 0 }, note('D4', 2)).error).toBeTruthy();
+      const full = { ...score('C4/4 E4/4'), time: '2/4' };
+      expect(insertElement(full, { ...start, index: 0 }, note('D4', 2)).error).toBeTruthy();
+      expect(texts(insertElement(full, { ...start, index: 0 }, note('D4')).score)).toEqual([
+        'C4/4 D4/4',
+      ]);
+      expect(texts(insertElement(full, start, note('D4', 2)).score)).toEqual(['D4/2']);
+    });
+    it('no próximo compasso também, e a quiáltera entra por cima', () => {
+      const r = insertElement(score('C4/1', 'D4/2 E4/2'), { ...start, index: 0 }, note('F4'));
+      expect(texts(r.score)).toEqual(['C4/1', 'F4/4 R/4 E4/2']);
+      expect(texts(insertTuplet(score('C4/2 D4/2'), start, 8).score)).toEqual([
+        '3{R/8 R/8 R/8} R/4 D4/2',
+      ]);
+    });
+    it('dentro da quiáltera, só as notas dela', () => {
+      expect(grow('3{C4/8 D4/8 E4/8} F4/4 G4/2', 0, 4)).toBe('3{C4/4 E4/8} F4/4 G4/2');
+      expect(grow('3{C4/8 D4/8 E4/8} F4/4 G4/2', 2, 4)).toBe('erro');
+      expect(grow('3{C4/16 D4/8 E4/8} F4/4 G4/2', 0, 8)).toBe('3{C4/8 D4/8 E4/8} F4/4 G4/2');
+      expect(grow('D4/4 3{C4/8 D4/8 E4/8} G4/2', 0, 4, 1)).toBe('D4/4. R/8 G4/2');
+    });
+    it('a ligadura não fica solta', () => {
+      expect(grow('C4/4~ C4/4 D4/2', 0, 2)).toBe('C4/2 D4/2');
+      expect(grow('C4/4~ C4/2.', 0, 2)).toBe('C4/2 R/2');
+    });
   });
 
   it('tercina: entra vazia e as notas seguintes a preenchem', () => {
@@ -161,7 +205,11 @@ describe('editor de partitura', () => {
       expect(texts(updateElements(s, start, items, (e) => ({ ...e, base: 8 })).score)).toEqual([
         'C4/8 D4/4 E4/8 F4/4',
       ]);
-      expect(updateElements(s, start, items, (e) => ({ ...e, base: 2 })).error).toBeTruthy();
+      expect(texts(updateElements(s, start, items, (e) => ({ ...e, base: 2 })).score)).toEqual([
+        'C4/2 E4/2',
+      ]);
+      const last = [at(0, 3)];
+      expect(updateElements(s, start, last, (e) => ({ ...e, base: 2 })).error).toBeTruthy();
     });
   });
 });

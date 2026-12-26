@@ -26,6 +26,8 @@ import type {
   LocalSong,
   Mutation,
   Playback,
+  VocalAudio,
+  VocalTake,
   SoundFont,
   StyleFile,
   SyncedTable,
@@ -245,6 +247,40 @@ export async function savePlayback(db: CifraDB, playback: Playback): Promise<voi
 
 export async function deletePlayback(db: CifraDB, songId: string): Promise<void> {
   await db.playbacks.delete(songId);
+}
+
+// ---------------------------------------------------------------------------
+// Gravações de canto (só neste aparelho)
+// ---------------------------------------------------------------------------
+
+export async function saveVocalTake(
+  db: CifraDB,
+  take: VocalTake,
+  audio: Omit<VocalAudio, 'id'>,
+): Promise<void> {
+  await db.transaction('rw', db.vocalTakes, db.vocalAudio, async () => {
+    await db.vocalTakes.put(take);
+    await db.vocalAudio.put({ ...audio, id: take.id });
+  });
+}
+
+/** Da mais recente para a mais antiga; sem música, as de todas. */
+export async function listVocalTakes(db: CifraDB, songId?: string): Promise<VocalTake[]> {
+  const rows = await (songId === undefined
+    ? db.vocalTakes.toArray()
+    : db.vocalTakes.where('songId').equals(songId).toArray());
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getVocalAudio(db: CifraDB, id: string): Promise<VocalAudio | undefined> {
+  return db.vocalAudio.get(id);
+}
+
+export async function deleteVocalTakes(db: CifraDB, ids: string[]): Promise<void> {
+  await db.transaction('rw', db.vocalTakes, db.vocalAudio, async () => {
+    await db.vocalTakes.bulkDelete(ids);
+    await db.vocalAudio.bulkDelete(ids);
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import { and, eq, inArray, like, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 
@@ -139,6 +140,8 @@ export function createApp({ db, auth, webOrigins = [], adminUsernames = [] }: Ap
   registerAccountRoutes(app, { db, auth, adminUsernames });
 
   app.onError((err, c) => {
+    // erros HTTP esperados (ex.: 413 do limite de corpo) mantêm o próprio status
+    if (err instanceof HTTPException) return err.getResponse();
     console.error(err);
     return c.json({ error: 'Erro interno' }, 500);
   });
