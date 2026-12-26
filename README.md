@@ -34,6 +34,8 @@ pnpm --filter @cifrasync/web dev       # app em http://localhost:5173 (proxy de 
 | Comando | O que faz |
 |---|---|
 | `pnpm test` | Testes de todos os pacotes (inclui API e sync contra PGlite) |
+| `pnpm test:tudo` | Rotina completa: qualidade, testes, build, e2e e carga — ver [docs/testes](docs/testes/README.md) |
+| `pnpm test:carga` | Teste de carga: 30 músicos × 2 aparelhos sincronizando juntos |
 | `pnpm lint` · `pnpm typecheck` · `pnpm build` | Qualidade e build |
 | `pnpm --filter @cifrasync/web e2e` | Testes e2e do palco (Playwright) |
 | `pnpm --filter @cifrasync/desktop dev` | App desktop (precisa de [Rust](https://rustup.rs) e das dependências do Tauri) |

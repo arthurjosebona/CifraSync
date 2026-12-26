@@ -216,9 +216,11 @@ function renderLyric(segments: Segment[]): { text: string; map: number[] } {
   const map: number[] = [];
   for (const s of segments) {
     if (s.voice2) text += '((';
-    for (const ch of s.text) {
+    // conta em unidades UTF-16, como parseLyric: com emoji na letra, contar por caractere
+    // deslocava os acordes seguintes uma coluna a cada gravação
+    for (let i = 0; i < s.text.length; i++) {
       map.push(text.length);
-      text += ch;
+      text += s.text[i];
     }
     if (s.voice2) text += '))';
   }

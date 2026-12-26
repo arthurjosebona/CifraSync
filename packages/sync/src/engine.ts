@@ -251,6 +251,16 @@ export class SyncEngine {
         throw e;
       }
       await this.applyPushResults(batch, results);
+      // resposta incompleta (proxy, versão diferente da API...): as mutações sem resultado
+      // voltam para a fila e o ciclo para — senão o mesmo lote seria reenviado para sempre
+      const answered = new Set(results.map((r) => r.mid));
+      const unanswered = batch.filter((m) => !answered.has(m.mid));
+      if (unanswered.length) {
+        await this.db.outbox.bulkUpdate(
+          unanswered.map((m) => ({ key: m.localSeq!, changes: { inFlight: false } })),
+        );
+        throw new Error('Resposta incompleta do servidor');
+      }
     }
   }
 
