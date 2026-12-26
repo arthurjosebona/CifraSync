@@ -35,3 +35,4 @@ Modelo:
 | [0012](0012-sincronia-do-playback-por-grupo.md) | Sincronia do playback compartilhada pelo grupo | Aceita |
 | [0013](0013-acompanhamento-por-ritmos.md) | Acompanhamento por arquivos de ritmo | Proposta |
 | [0014](0014-edicao-em-grupo.md) | Edição das músicas pelo grupo, por repertório aberto | Aceita |
+| [0015](0015-canto-e-gravacoes-de-voz.md) | Canto: avaliação da voz e gravações | Proposta |

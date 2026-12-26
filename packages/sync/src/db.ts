@@ -74,6 +74,82 @@ export interface StyleFile {
   data: ArrayBuffer;
 }
 
+/** Linha cantada: uma voz da pauta e, onde houver acorde, a nota de cima ou a de baixo. */
+export interface VocalLine {
+  part: string;
+  voice: number;
+  pick: 'top' | 'bottom';
+}
+
+export interface VocalBar {
+  /** Índice do compasso escrito. */
+  measure: number;
+  /** Só prepara a entrada: toca, mas não é avaliado. */
+  lead?: boolean;
+}
+
+/** O que foi cantado: basta para montar de novo o mesmo trecho, no mesmo tempo. */
+export interface VocalPassage {
+  bars: VocalBar[];
+  line: VocalLine;
+  other: VocalLine | null;
+  /** Mudança de tom sobre a partitura escrita. */
+  semitones: number;
+  /** Oitavas inteiras somadas só às vozes. */
+  octave: number;
+  bpm: number;
+}
+
+export type VocalVerdict =
+  'afinada' | 'baixa' | 'alta' | 'outra-nota' | 'outra-oitava' | 'outra-voz' | 'nao-cantada';
+
+export interface VocalNoteResult {
+  midi: number;
+  measure: number;
+  lastMeasure: number;
+  /** Segundos desde o começo do trecho. */
+  start: number;
+  end: number;
+  verdict: VocalVerdict;
+  /** Desvio da nota pedida, em cents; null = não cantada. */
+  cents: number | null;
+}
+
+/**
+ * Gravação de canto. Fica só neste aparelho, nunca na sincronização; o áudio está em outra
+ * tabela, para as listas não o carregarem.
+ */
+export interface VocalTake {
+  id: string;
+  songId: string;
+  title: string;
+  createdAt: string;
+  /** imported = veio de outra pessoa, para servir de guia. */
+  kind: 'own' | 'imported';
+  passage: VocalPassage;
+  lineName: string;
+  /** Duração do trecho. */
+  seconds: number;
+  /** Quanto o áudio começa antes do trecho. */
+  lead: number;
+  /** Bytes do áudio. */
+  size: number;
+  /** Parou antes do fim. */
+  partial?: boolean;
+  tolerance?: number;
+  result?: VocalNoteResult[];
+  /** Gravação que servia de guia. */
+  guideId?: string;
+}
+
+export interface VocalAudio {
+  id: string;
+  /** WAV mono de 16 bits. */
+  data: ArrayBuffer;
+  /** Altura cantada: pares (segundos, semitons) em Float32; NaN = silêncio. */
+  curve?: ArrayBuffer;
+}
+
 export type SyncedTable =
   | 'songs'
   | 'setlists'
@@ -137,6 +213,8 @@ export class CifraDB extends Dexie {
   playbacks!: EntityTable<Playback, 'songId'>;
   soundfonts!: EntityTable<SoundFont, 'id'>;
   soundfontData!: EntityTable<SoundFontData, 'id'>;
+  vocalTakes!: EntityTable<VocalTake, 'id'>;
+  vocalAudio!: EntityTable<VocalAudio, 'id'>;
   outbox!: EntityTable<Mutation, 'localSeq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -160,6 +238,7 @@ export class CifraDB extends Dexie {
     this.version(5)
       .stores({ songRhythms: 'id, songId', rhythmMixes: 'id, groupId', styles: 'id' })
       .upgrade(pullAgain);
+    this.version(6).stores({ vocalTakes: 'id, songId', vocalAudio: 'id' });
   }
 }
 

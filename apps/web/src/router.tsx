@@ -25,6 +25,8 @@ export const router = createBrowserRouter([
       { path: 'repertorios/:id', element: page(() => import('./routes/Repertorio')) },
       { path: 'grupos', element: page(() => import('./routes/Grupos')) },
       { path: 'grupos/:id', element: page(() => import('./routes/Grupo')) },
+      { path: 'canto', element: page(() => import('./routes/Canto')) },
+      { path: 'canto/notas', element: page(() => import('./routes/CantoNotas')) },
       { path: 'dicionario', element: page(() => import('./routes/Dicionario')) },
       { path: 'configuracoes', element: page(() => import('./routes/Configuracoes')) },
       { path: 'entrar', element: page(() => import('./routes/Login')) },
@@ -38,5 +40,6 @@ export const router = createBrowserRouter([
   { path: 'palco/musica/:id', element: page(() => import('./routes/Palco')) },
   { path: 'palco/repertorio/:id', element: page(() => import('./routes/Palco')) },
   { path: 'partitura/:id', element: page(() => import('./routes/Partitura')) },
+  { path: 'canto/:id', element: page(() => import('./routes/CantoMusica')) },
   { path: 'partitura/:id/editar', element: page(() => import('./routes/PartituraEditor')) },
 ]);

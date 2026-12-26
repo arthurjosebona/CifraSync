@@ -12,6 +12,7 @@ import {
   deleteSong,
   deleteSongRhythm,
   deleteSoundFont,
+  deleteVocalTakes,
   duplicateSetlist,
   getCurrentUserId,
   getDeviceId,
@@ -21,11 +22,13 @@ import {
   getSongRhythms,
   getSongSync,
   getSoundFontData,
+  getVocalAudio,
   listRhythmMixes,
   listSetlistItems,
   listSetlists,
   listSongs,
   listSoundFonts,
+  listVocalTakes,
   moveSetlistItem,
   pendingCount,
   removeSetlistItem,
@@ -39,6 +42,7 @@ import {
   saveSongSync,
   setOwnRhythmActive,
   saveSoundFont,
+  saveVocalTake,
 } from './repo';
 import { matchesQuery, normalize, songWords } from './search';
 
@@ -374,5 +378,35 @@ describe('partitura e playback', () => {
     expect(await pendingCount(db)).toBe(1); // só a música vai para a fila
     await deleteSong(db, s.id);
     expect(await getPlayback(db, s.id)).toBeUndefined();
+  });
+
+  it('gravações de canto não entram na sincronização e não somem com a música', async () => {
+    const s = await saveSong(db, { title: 'Dueto' });
+    const line = { part: 'voz', voice: 0, pick: 'top' as const };
+    const take = {
+      id: 't1',
+      songId: s.id,
+      title: s.title,
+      createdAt: '2026-12-26T10:00:00.000Z',
+      kind: 'own' as const,
+      passage: { bars: [{ measure: 0 }], line, other: null, semitones: 0, octave: 0, bpm: 80 },
+      lineName: 'Voz',
+      seconds: 3,
+      lead: 0.5,
+      size: 3,
+    };
+    await saveVocalTake(db, take, { data: new Uint8Array([1, 2, 3]).buffer });
+    await saveVocalTake(
+      db,
+      { ...take, id: 't2', createdAt: '2026-12-27T10:00:00.000Z' },
+      { data: new ArrayBuffer(3) },
+    );
+    expect(await pendingCount(db)).toBe(1); // só a música vai para a fila
+    await deleteSong(db, s.id);
+    expect((await listVocalTakes(db, s.id)).map((t) => t.id)).toEqual(['t2', 't1']);
+    expect((await getVocalAudio(db, 't1'))!.data.byteLength).toBe(3);
+    await deleteVocalTakes(db, ['t1']);
+    expect(await getVocalAudio(db, 't1')).toBeUndefined();
+    expect(await listVocalTakes(db)).toHaveLength(1);
   });
 });
