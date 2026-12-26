@@ -96,6 +96,27 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
+  carga:
+    name: carga
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Teste de carga (30 músicos × 2 aparelhos, servidor local)
+        env:
+          CARGA_SEGUNDOS: '15'
+        run: pnpm test:carga
+
   desktop:
     name: desktop (cargo check)
     needs: ci

@@ -6,7 +6,8 @@ docs/
 ├─ specs/           # Uma pasta por feature: SPEC.md → PLAN.md → TASKS.md
 ├─ prompts/         # Prompts enviados à IA, versionados em ordem
 ├─ adr/             # Decisões de arquitetura (Architecture Decision Records)
-└─ processo/        # Como trabalhamos: fluxo SDD, templates e versionamento
+├─ processo/        # Como trabalhamos: fluxo SDD, templates e versionamento
+└─ testes/          # Rotina de testes e checklist para o dia do evento
 ```
 
 ## `contexto/`
@@ -32,6 +33,13 @@ Uma pasta numerada por feature, seguindo os templates de [`processo/sdd/template
 | [02-contas-e-administracao](specs/02-contas-e-administracao/SPEC.md) | Cadastro sem e-mail, troca de senha e administração | Implementado · [PLAN](specs/02-contas-e-administracao/PLAN.md) · [TASKS](specs/02-contas-e-administracao/TASKS.md) |
 | [03-partituras](specs/03-partituras/SPEC.md) | Partituras tocáveis com playback, editor e conversão por IA | Implementado · [PLAN](specs/03-partituras/PLAN.md) · [TASKS](specs/03-partituras/TASKS.md) |
 | [04-importacao-em-massa](specs/04-importacao-em-massa/SPEC.md) | Importação de várias músicas e repertórios de uma vez | Implementado |
+
+## `testes/`
+
+| Arquivo | Conteúdo |
+|---|---|
+| [README.md](testes/README.md) | Como rodar a rotina completa (`pnpm test:tudo`), o que cada tipo de teste cobre, bugs encontrados e riscos conhecidos |
+| [checklist-dia-do-evento.md](testes/checklist-dia-do-evento.md) | Checklist manual para a véspera e o dia de uso (missa, show) |
 
 ## `prompts/`
 

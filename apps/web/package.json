@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test",
+    "test:carga": "tsx --conditions=source load/carga.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx server/db/migrate.ts",
     "dev:api": "tsx watch server/dev.ts",
