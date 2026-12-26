@@ -12,6 +12,8 @@ export * from './voicings';
 export * from './score';
 export * from './score-timeline';
 export * from './score-transpose';
+export * from './score-chords';
+export * from './score-merge';
 export * from './rhythm-marks';
 export * from './style';
 export * from './backing';

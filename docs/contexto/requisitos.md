@@ -32,7 +32,7 @@ Requisitos numerados (`RF-xx`) para serem citados nas tasks e nos commits/PRs. P
 | RF-23 | Duplicar repertório; copiar lista como texto (WhatsApp) | P1 |
 | RF-24 | **Grupos (bandas)**: criar grupo, convidar membro **pelo nome de usuário** (busca por prefixo, mín. 3 caracteres), remover membro, sair do grupo | P0 |
 | RF-25 | Compartilhar um repertório inteiro com o grupo → todos os membros recebem repertório **e as músicas dele** sincronizados (sem cópia) | P0 |
-| RF-26 | Papéis: `owner` (gerencia membros, remove qualquer repertório), `editor` (edita repertórios do grupo), `member` (só lê). Músicas compartilhadas são lidas por todos e editadas só pelo dono da música | P0 |
+| RF-26 | Papéis: `owner` (gerencia membros, remove qualquer repertório), `editor` (edita repertórios do grupo), `member` (só lê). Músicas compartilhadas são lidas por todos e editadas só pelo dono da música, ou por todos se o repertório estiver aberto ([ADR 0014](../adr/0014-edicao-em-grupo.md)) | P0 |
 | RF-27 | "Copiar para minha biblioteca" uma música recebida do grupo (cópia editável) | P1 |
 | RF-28 | Convite pendente (o convidado aceita/recusa) | P1 |
 

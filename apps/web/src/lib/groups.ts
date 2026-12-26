@@ -5,7 +5,15 @@
  * Leituras encadeadas com vários `await` fazem o Dexie deixar de observar as tabelas, e a tela
  * não atualizaria quando chegasse um grupo, um membro ou um repertório novo.
  */
-import type { Group, GroupMember, GroupSetlist, Profile, Setlist } from '@cifrasync/shared';
+import type {
+  Group,
+  GroupMember,
+  GroupSetlist,
+  Profile,
+  Setlist,
+  SetlistItem,
+  Song,
+} from '@cifrasync/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 
 import { db } from './data';
@@ -130,7 +138,74 @@ export function useGroupSetlists(): GroupWithSetlists[] | undefined {
   }, []);
 }
 
-/** Posso editar este repertório? Dono, ou editor/dono de um grupo que o compartilha. */
+/**
+ * Posso editar esta música? Minha, ou posta pelo dono num repertório aberto de um grupo em que
+ * nós dois estamos. É a mesma regra do servidor (server/sync/permissions.ts).
+ */
+export function useCanEditSong(song: Song | null | undefined): boolean | undefined {
+  return useLiveQuery(async () => {
+    if (!song) return false;
+    const [s, items] = await Promise.all([
+      snapshot(),
+      db.setlistItems.where('songId').equals(song.id).toArray(),
+    ]);
+    return !s.me || song.ownerId === s.me || songIsOpen(song, items, s);
+  }, [song?.id, song?.ownerId]);
+}
+
+export function songIsOpen(
+  song: Pick<Song, 'ownerId'>,
+  items: SetlistItem[],
+  s: Pick<Awaited<ReturnType<typeof snapshot>>, 'me' | 'groupSetlists' | 'members' | 'setlists'>,
+): boolean {
+  const active = (groupId: string, userId: string | undefined) =>
+    s.members.some((m) => m.groupId === groupId && m.userId === userId && m.status === 'active');
+  return items.some((i) => {
+    const setlist = s.setlists.get(i.setlistId);
+    if (i.deleted || !setlist || (i.addedBy ?? setlist.ownerId) !== song.ownerId) return false;
+    return s.groupSetlists.some(
+      (g) =>
+        g.openEdit &&
+        g.setlistId === i.setlistId &&
+        active(g.groupId, s.me) &&
+        active(g.groupId, song.ownerId),
+    );
+  });
+}
+
+/** A música está em algum repertório aberto: outra pessoa pode estar editando agora. */
+export function useSongShared(songId: string | undefined): boolean {
+  return (
+    useLiveQuery(async () => {
+      if (!songId) return false;
+      const items = await db.setlistItems.where('songId').equals(songId).toArray();
+      const open = await db.groupSetlists
+        .where('setlistId')
+        .anyOf(items.filter((i) => !i.deleted).map((i) => i.setlistId))
+        .toArray();
+      return open.some((g) => !g.deleted && g.openEdit);
+    }, [songId]) ?? false
+  );
+}
+
+/** Repertório aberto: todos do grupo editam as músicas. */
+export function useSetlistOpen(setlistId: string | undefined): boolean {
+  return (
+    useLiveQuery(
+      async () =>
+        !!setlistId &&
+        (await db.groupSetlists.where('setlistId').equals(setlistId).toArray()).some(
+          (g) => !g.deleted && g.openEdit,
+        ),
+      [setlistId],
+    ) ?? false
+  );
+}
+
+/**
+ * Posso editar este repertório? Dono, ou editor/dono de um grupo que o compartilha; se estiver
+ * aberto, qualquer membro.
+ */
 export function useCanEditSetlist(setlist: Setlist | null | undefined): boolean | undefined {
   return useLiveQuery(async () => {
     if (!setlist) return false;
@@ -144,7 +219,7 @@ export function useCanEditSetlist(setlist: Setlist | null | undefined): boolean 
             m.groupId === g.groupId &&
             m.userId === s.me &&
             m.status === 'active' &&
-            (m.role === 'editor' || m.role === 'owner'),
+            (g.openEdit || m.role === 'editor' || m.role === 'owner'),
         ),
       );
   }, [setlist?.id, setlist?.ownerId]);

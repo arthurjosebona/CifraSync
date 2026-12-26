@@ -287,6 +287,8 @@ body {
 .score-sheet .score-selected,
 .score-sheet .score-multi,
 .score-sheet .score-multi *,
+.score-sheet .score-chord-selected,
+.score-sheet .score-chord-selected *,
 .score-sheet .score-selected * {
   fill: var(--accent);
   stroke: var(--accent);
@@ -301,6 +303,10 @@ body {
 .score-mark {
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.score-bars {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .score-glyph {
   font-family: Bravura;

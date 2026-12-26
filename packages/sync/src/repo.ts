@@ -97,7 +97,14 @@ function toWire(row: Row): Record<string, unknown> {
  * Enfileira a mutação. Se já existe uma pendente (não em envio) para o mesmo registro,
  * substitui os dados por estes — o servidor recebe só o estado final.
  */
-async function enqueue(db: CifraDB, table: SyncedTable, op: Mutation['op'], row: Row) {
+async function enqueue(
+  db: CifraDB,
+  table: SyncedTable,
+  op: Mutation['op'],
+  row: Row,
+  /** Como o registro estava antes desta edição, para juntar com a edição de outra pessoa. */
+  before?: Row,
+) {
   const pending = await db.outbox
     .where('[table+rowId]')
     .equals([table, row.id])
@@ -117,6 +124,7 @@ async function enqueue(db: CifraDB, table: SyncedTable, op: Mutation['op'], row:
     data,
     createdAt: new Date().toISOString(),
     inFlight: false,
+    ...(before ? { base: toWire(before) } : {}),
   });
 }
 
@@ -159,7 +167,13 @@ export async function saveSong(db: CifraDB, input: SongInput): Promise<Song> {
     const merged = await stamp(db, { ...stripLocal(base), ...fields } as Song);
     const local: LocalSong = { ...merged, _words: songWords(merged) };
     await db.songs.put(local);
-    await enqueue(db, 'songs', 'upsert', merged as unknown as Row);
+    await enqueue(
+      db,
+      'songs',
+      'upsert',
+      merged as unknown as Row,
+      existing && (stripLocal(existing) as unknown as Row),
+    );
     return merged;
   });
 }
@@ -556,6 +570,7 @@ export async function addSetlistItem(
       position: generateKeyBetween(prev, next),
       transpose: item.kind === 'song' ? (item.transpose ?? null) : null,
       note: item.kind === 'song' ? (item.note ?? '') : '',
+      addedBy: await getCurrentUserId(db),
     } satisfies SetlistItem);
     await db.setlistItems.put(row);
     await enqueue(db, 'setlistItems', 'upsert', row as unknown as Row);
@@ -775,8 +790,13 @@ export const acceptInvite = (db: CifraDB, memberId: string) =>
 export const leaveGroup = (db: CifraDB, memberId: string) =>
   updateMember(db, memberId, { deleted: true }, 'delete');
 
-/** Compartilha um repertório meu com o grupo. */
-export async function shareSetlist(db: CifraDB, groupId: string, setlistId: string): Promise<void> {
+/** Compartilha um repertório meu com o grupo. `openEdit`: todos editam também as músicas dele. */
+export async function shareSetlist(
+  db: CifraDB,
+  groupId: string,
+  setlistId: string,
+  openEdit = false,
+): Promise<void> {
   await db.transaction('rw', db.groupSetlists, db.outbox, db.meta, async () => {
     const userId = await getCurrentUserId(db);
     const existing = await db.groupSetlists
@@ -789,8 +809,24 @@ export async function shareSetlist(db: CifraDB, groupId: string, setlistId: stri
       groupId,
       setlistId,
       addedBy: userId,
+      openEdit,
       deleted: false,
     } satisfies GroupSetlist);
+    await db.groupSetlists.put(row);
+    await enqueue(db, 'groupSetlists', 'upsert', row as unknown as Row);
+  });
+}
+
+/** Abre (ou fecha) um repertório que eu compartilhei para todos do grupo editarem. */
+export async function setSetlistOpen(
+  db: CifraDB,
+  groupSetlistId: string,
+  openEdit: boolean,
+): Promise<void> {
+  await db.transaction('rw', db.groupSetlists, db.outbox, db.meta, async () => {
+    const gs = await db.groupSetlists.get(groupSetlistId);
+    if (!gs || gs.deleted || !!gs.openEdit === openEdit) return;
+    const row = await stamp(db, { ...gs, openEdit });
     await db.groupSetlists.put(row);
     await enqueue(db, 'groupSetlists', 'upsert', row as unknown as Row);
   });

@@ -47,3 +47,115 @@ test('quem lidera o grupo vê o nome de cada integrante ao lado do papel', async
     }
   }
 });
+
+test('num repertório aberto, o membro edita a música do colega; fechado, só vê', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading').first()).toBeVisible();
+  const setup = (openEdit: boolean) =>
+    page.evaluate(
+      async ({ me, other, group, openEdit }) => {
+        const open = indexedDB.open('cifrasync');
+        const idb = await new Promise<IDBDatabase>((ok, fail) => {
+          open.onsuccess = () => ok(open.result);
+          open.onerror = () => fail(open.error);
+        });
+        const sync = { version: 1, seq: 1, deleted: false, updatedAt: '', updatedByDevice: '' };
+        const tables = ['meta', 'groups', 'groupMembers', 'profiles', 'songs', 'setlists'];
+        const tx = idb.transaction([...tables, 'setlistItems', 'groupSetlists'], 'readwrite');
+        const put = (table: string, row: object) => tx.objectStore(table).put(row);
+        put('meta', { key: 'userId', value: me });
+        put('groups', { ...sync, id: group, ownerId: other, name: 'Banda' });
+        const member = { ...sync, groupId: group, status: 'active' };
+        put('groupMembers', { ...member, id: 'm1', userId: me, role: 'member' });
+        put('groupMembers', { ...member, id: 'm2', userId: other, role: 'owner' });
+        put('profiles', { id: other, username: 'joao', name: 'João' });
+        put('songs', {
+          ...sync,
+          id: 's1',
+          ownerId: other,
+          title: 'Do João',
+          artist: '',
+          key: 'G',
+          capo: 0,
+          transpose: 0,
+          style: '',
+          bpm: 90,
+          durationSec: null,
+          scrollSpeed: null,
+          content: '',
+          score: JSON.stringify({
+            format: 'cifrasync-score',
+            version: 1,
+            title: 'Do João',
+            artist: '',
+            key: 'G',
+            time: '4/4',
+            bpm: 90,
+            parts: [{ id: 'melodia', name: 'Melodia', clef: 'treble', instrument: 'piano' }],
+            measures: [{ notes: { melodia: 'G4/1' } }],
+          }),
+          chordPrefs: {},
+          notes: '',
+        });
+        put('setlists', {
+          ...sync,
+          id: 'r1',
+          ownerId: other,
+          name: 'Domingo',
+          eventDate: null,
+          notes: '',
+        });
+        put('setlistItems', {
+          ...sync,
+          id: 'i1',
+          setlistId: 'r1',
+          kind: 'song',
+          songId: 's1',
+          label: null,
+          position: 'a0',
+          transpose: null,
+          note: '',
+          addedBy: other,
+        });
+        put('groupSetlists', {
+          ...sync,
+          id: 'gs',
+          groupId: group,
+          setlistId: 'r1',
+          addedBy: other,
+          openEdit,
+        });
+        await new Promise<void>((ok, fail) => {
+          tx.oncomplete = () => ok();
+          tx.onerror = () => fail(tx.error);
+        });
+        idb.close();
+      },
+      { me: ME, other: OTHER, group: GROUP, openEdit },
+    );
+
+  await setup(false);
+  await page.goto('/musicas/s1');
+  await expect(page.getByRole('button', { name: 'Copiar para minha biblioteca' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Editar partitura' })).toHaveCount(0);
+  await page.goto('/partitura/s1/editar');
+  await expect(page.getByText('Só quem criou esta música')).toBeVisible();
+
+  await setup(true);
+  await page.goto('/musicas/s1');
+  await expect(page.getByText('o que você mudar aqui muda para todos')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Excluir' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Editar partitura' }).click();
+  await expect(page.locator('.score-sheet svg')).toBeVisible();
+  await page.keyboard.press('k');
+  await page.keyboard.type('Em');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.waitForURL(/\/partitura\/s1$/);
+  await expect(page.locator('.score-sheet').getByText('Em', { exact: true })).toBeVisible();
+  // o som também: é a mesma música para todos
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await expect(page.getByRole('button', { name: /^Som de Melodia/ })).toBeVisible();
+});

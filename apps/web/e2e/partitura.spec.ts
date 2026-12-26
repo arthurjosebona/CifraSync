@@ -259,7 +259,9 @@ test('treina sem o playback, sobe o BPM e volta a tocar com ele', async ({ page 
   // começa em 70% do BPM, com partitura e metrônomo ligados
   await button('Treino').click();
   await expect(button('Treino')).toHaveAttribute('aria-pressed', 'true');
-  await expect(footer.getByText('170 de 240 BPM')).toBeVisible();
+  const bpm = footer.getByLabel('BPM', { exact: true });
+  await expect(bpm).toHaveValue('170');
+  await expect(footer.getByText('de 240 BPM')).toBeVisible();
   await expect(button('Metrônomo')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('Som da partitura')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('Playback')).toHaveCount(0);
@@ -268,7 +270,7 @@ test('treina sem o playback, sobe o BPM e volta a tocar com ele', async ({ page 
 
   // subir o BPM não para a música nem oferece salvar na música
   await button('Aumentar 5 BPM').click();
-  await expect(footer.getByText('175 de 240 BPM')).toBeVisible();
+  await expect(bpm).toHaveValue('175');
   await expect(button('Pausar')).toBeVisible();
   await expect(bar(page, '3/4')).toBeVisible({ timeout: 8000 });
   await expect(button('Salvar BPM')).toHaveCount(0);
@@ -276,9 +278,9 @@ test('treina sem o playback, sobe o BPM e volta a tocar com ele', async ({ page 
 
   // o treino continua de onde parou, e o BPM da música segue o mesmo
   await page.reload();
-  await expect(footer.getByText('240 BPM')).toBeVisible();
+  await expect(bpm).toHaveValue('240');
   await button('Treino').click();
-  await expect(footer.getByText('175 de 240 BPM')).toBeVisible();
+  await expect(bpm).toHaveValue('175');
   await expect(button('Tocar com playback')).toHaveCount(0);
   for (let i = 0; i < 13; i++) await button('Aumentar 5 BPM').click();
   await button('Tocar com playback').click();
@@ -340,8 +342,12 @@ test('seleciona, copia, recorta, cola e apaga pelo teclado e pelo mouse', async 
   const click = (i: number, ...modifiers: ('Shift' | 'Control')[]) =>
     notes.nth(i).locator('.vf-notehead').click({ modifiers, force: true });
 
+  // o primeiro clique pega o compasso, o segundo a nota;
   // Shift+clique pega o intervalo; Ctrl+clique tira uma e devolve
   await click(1);
+  await expect(page.locator('.score-bars')).toHaveCount(1);
+  await click(1);
+  await expect(page.locator('.score-bars')).toHaveCount(0);
   await click(3, 'Shift');
   await expect(marked).toHaveCount(3);
   await click(2, 'Control');
@@ -358,11 +364,13 @@ test('seleciona, copia, recorta, cola e apaga pelo teclado e pelo mouse', async 
 
   // Shift+seta estende; Delete silencia e Backspace fecha o espaço
   await click(0);
+  await click(0);
   await page.keyboard.press('Shift+ArrowRight');
   await expect(marked).toHaveCount(2);
   await page.keyboard.press('Delete');
   expect((await measures(page))[0]).toBe('R/4 R/4 E5/4 F5/4');
   await page.keyboard.press('Control+z');
+  await click(0);
   await click(0);
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('Backspace');
@@ -373,14 +381,133 @@ test('seleciona, copia, recorta, cola e apaga pelo teclado e pelo mouse', async 
   await page.keyboard.press('Shift+ArrowUp');
   expect((await measures(page)).slice(0, 2)).toEqual(['E6/4 F6/4', 'D6/4 E6/4 F6/4']);
   await page.keyboard.press('Escape');
-  await expect(marked).toHaveCount(0);
+  await expect(page.locator('.score-bars')).toHaveCount(0);
+});
+
+/** Compassos inteiros, lidos da aba JSON. */
+async function rows(page: Page) {
+  await page.getByRole('tab', { name: 'JSON / IA' }).click();
+  const json = await page.getByLabel('JSON da partitura').inputValue();
+  await page.getByRole('tab', { name: 'Notas' }).click();
+  return (JSON.parse(json) as { measures: { chords?: string; notes: { melodia?: string } }[] })
+    .measures;
+}
+
+test('dois cliques digitam a cifra, e Delete apaga só a cifra', async ({ page }) => {
+  await newScore(page);
+  for (const k of ['c', 'd', 'e', 'f']) await page.keyboard.press(k);
+  const head = (i: number) =>
+    page.locator('.score-sheet .vf-stavenote').nth(i).locator('.vf-notehead');
+  const entry = (n: number) => page.getByLabel(`Cifras do compasso ${n}`, { exact: true });
+  const chord = (name: string) => page.locator('.score-sheet').getByText(name, { exact: true });
+  const NOTES = 'C5/4 D5/4 E5/4 F5/4';
+
+  // a primeira vai para o começo
+  await head(0).dblclick({ force: true });
+  await expect(entry(1)).toBeFocused();
+  await page.keyboard.type('g');
+  await page.keyboard.press('Enter');
+  expect((await rows(page))[0]).toEqual({ notes: { melodia: NOTES }, chords: 'G@1' });
+  // espaço e a nova: vai para o meio
+  await head(0).dblclick({ force: true });
+  await expect(entry(1)).toHaveValue('G ');
+  await page.keyboard.type(' D/F#');
+  await page.keyboard.press('Tab');
+  await expect(entry(2)).toBeFocused();
+  await page.keyboard.press('Escape');
+  expect((await rows(page))[0]!.chords).toBe('G@1 D/F#@3');
+
+  // clicar na cifra e apagar: as notas ficam, mesmo insistindo no Delete
+  await chord('D/F#').click({ force: true });
+  await expect(page.locator('.score-chord-selected')).toHaveCount(1);
+  await page.keyboard.press('Delete');
+  expect((await rows(page))[0]).toEqual({ notes: { melodia: NOTES }, chords: 'G@1' });
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Delete');
+  expect((await rows(page))[0]).toEqual({ notes: { melodia: NOTES } });
+  await page.keyboard.press('Control+z');
+
+  // com a cifra selecionada, Alt+seta muda de tempo e digitar troca a cifra
+  await chord('G').click({ force: true });
+  await page.keyboard.press('Alt+ArrowRight');
+  expect((await rows(page))[0]!.chords).toBe('G@2');
+  await chord('G').click({ force: true });
+  await page.keyboard.type('am');
+  await page.keyboard.press('Enter');
+  expect((await rows(page))[0]!.chords).toBe('Am@2');
+});
+
+test('copia e cola o compasso inteiro, com as cifras e todas as pautas', async ({ page }) => {
+  const id = await importScore(page);
+  await page.goto(`/partitura/${id}/editar`);
+  const head = page.locator('.score-sheet .vf-stavenote').first().locator('.vf-notehead');
+  await head.click({ force: true });
+  await expect(page.locator('.score-bars')).toHaveCount(1);
+  await page.keyboard.press('Control+c');
+  await expect(page.getByText('1 compasso copiado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Compasso no fim' }).click();
+  // colar de novo segue adiante, criando o compasso
+  await page.keyboard.press('Control+v');
+  await page.keyboard.press('Control+v');
+  const all = await rows(page);
+  expect(all).toHaveLength(4);
+  for (const m of [all[2]!, all[3]!]) {
+    expect(m.notes).toEqual(all[0]!.notes);
+    expect(m.chords).toBe('G@1 D/F#@3');
+  }
+
+  // clicando de novo, só a nota: a cópia leva a cifra que está sobre ela
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await head.click({ force: true });
+  await head.click({ force: true });
+  await page.keyboard.press('Control+c');
+  await expect(page.getByText('1 figura copiada.')).toBeVisible();
+  await page.getByRole('button', { name: 'Compasso no fim' }).click();
+  await page.keyboard.press('Control+v');
+  expect((await rows(page)).at(-1)).toMatchObject({ notes: { melodia: 'G4/4' }, chords: 'G@1' });
+
+  await page.keyboard.press('Shift+?');
+  await expect(page.getByRole('region', { name: 'Atalhos' })).toBeVisible();
+});
+
+test('o BPM se digita, e segurar o botão muda rápido', async ({ page }) => {
+  await importScore(page);
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  const bpm = page.locator('footer').getByLabel('BPM', { exact: true });
+  await bpm.fill('133');
+  await bpm.press('Enter');
+  await expect(bpm).toHaveValue('133');
+  await expect(page.getByRole('button', { name: 'Salvar BPM' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Aumentar BPM' }).click();
+  await expect(bpm).toHaveValue('134');
+  await page.getByRole('button', { name: 'Diminuir BPM' }).hover();
+  await page.mouse.down();
+  await expect.poll(async () => Number(await bpm.inputValue())).toBeLessThan(120);
+  await page.mouse.up();
+  const now = await bpm.inputValue();
+  await page.getByRole('button', { name: 'Salvar BPM' }).click();
+  await expect(page.getByRole('button', { name: 'Salvar BPM' })).toHaveCount(0);
+  await page.reload();
+  await expect(bpm).toHaveValue(now);
+
+  // fora da faixa, fica no limite; vazio, volta ao que era
+  await bpm.fill('9999');
+  await bpm.press('Enter');
+  await expect(bpm).toHaveValue('400');
+  await bpm.fill('');
+  await bpm.press('Enter');
+  await expect(bpm).toHaveValue('400');
 });
 
 test('grava segurando a tecla: a figura do compasso sai ligada à do seguinte', async ({ page }) => {
   await newScore(page);
   await page.getByRole('tab', { name: 'Gravar' }).click();
   await page.getByRole('button', { name: 'Aumentar 5 BPM da gravação' }).click();
-  await expect(page.getByText('60 BPM (música: 90)')).toBeVisible();
+  await expect(page.getByLabel('BPM da gravação', { exact: true })).toHaveValue('60');
+  await expect(page.getByText('BPM (música: 90)')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(page.getByText('Contagem…')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Salvar' })).toBeDisabled();

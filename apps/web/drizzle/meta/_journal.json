@@ -50,6 +50,13 @@
       "when": 1798144732126,
       "tag": "0006_troca_de_ritmo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798247086846,
+      "tag": "0007_edicao_em_grupo",
+      "breakpoints": true
     }
   ]
 }

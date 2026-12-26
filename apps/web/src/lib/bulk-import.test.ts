@@ -85,6 +85,28 @@ describe('importação em massa', () => {
     expect(plan.issues).toHaveLength(2);
   });
 
+  it('150 partituras de uma vez entram todas', async () => {
+    const files = Array.from({ length: 150 }, (_, i) => ({
+      name: `musica-${i}.json`,
+      text: JSON.stringify({
+        format: 'cifrasync-score',
+        version: 1,
+        title: `Música ${i}`,
+        artist: 'Banda',
+        key: 'G',
+        time: '4/4',
+        bpm: 90,
+        parts: [{ id: 'melodia', name: 'Melodia', clef: 'treble', instrument: 'piano' }],
+        measures: Array.from({ length: 40 }, () => ({ notes: { melodia: 'G4/4 A4/4 B4/4 C5/4' } })),
+      }),
+    }));
+    const plan = await planImport(db, files);
+    expect(plan.issues).toEqual([]);
+    expect(await applyImport(db, plan)).toEqual({ songs: 150, setlists: 0 });
+    expect(await listSongs(db)).toHaveLength(150);
+    expect((await planImport(db, files)).existing).toHaveLength(150);
+  });
+
   it('se algo falha no meio, nada é gravado', async () => {
     const plan = await planImport(db, src(TEXT));
     const broken = { ...plan, setlists: [{ ...plan.setlists[0]!, items: null as never }] };

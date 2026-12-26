@@ -119,10 +119,11 @@ Indicador na barra: ✅ sincronizado · 🔄 sincronizando · ⏳ N alterações
 | Convidar/remover membro, mudar papel | `owner` |
 | Sair do grupo | Qualquer membro (o owner precisa transferir antes) |
 | Compartilhar um repertório no grupo | `owner`/`editor` que é **dono do repertório** |
-| Editar repertório compartilhado (itens, ordem, tons) | Dono do repertório + `editor`s do grupo |
+| Editar repertório compartilhado (itens, ordem, tons) | Dono do repertório + `editor`s do grupo; com "Todos editam", qualquer membro ativo |
+| Ligar ou desligar "Todos editam" | Quem compartilhou o repertório |
 | Remover repertório do grupo | Quem adicionou ou `owner` |
 | Ler repertório e músicas do grupo | Todos os membros `active` |
-| Editar uma música | **Só o dono da música** (membros podem "copiar para minha biblioteca" — RF-27) |
+| Editar uma música | O dono da música e, se ele a pôs num repertório com "Todos editam", os membros ativos do grupo ([ADR 0014](../adr/0014-edicao-em-grupo.md)). Excluir, só o dono (membros podem "copiar para minha biblioteca" — RF-27) |
 
 - **Convite pelo nome de usuário** (RF-24): `GET /api/users/search?q=joa` (prefixo, mín. 3 caracteres, máx. 10 resultados, devolve só `id`, `username`, `nome`, com rate limit) → `owner` cria `group_members` com `status = 'pending'` → convidado aceita/recusa na tela *Grupos* (RF-28; no MVP pode entrar direto como `active`).
 - Ao adicionar ao repertório de grupo uma música privada do dono, ela passa a ser legível pelos membros (sem cópia).

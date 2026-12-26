@@ -162,6 +162,7 @@ export const setlistItems = pgTable(
     position: text('position').notNull(),
     transpose: integer('transpose'),
     note: text('note').notNull().default(''),
+    addedBy: text('added_by'),
   },
   (t) => [
     index('setlist_items_setlist_seq_idx').on(t.setlistId, t.seq),
@@ -212,6 +213,7 @@ export const groupSetlists = pgTable(
       .notNull()
       .references(() => setlists.id, { onDelete: 'cascade' }),
     addedBy: text('added_by').notNull(),
+    openEdit: boolean('open_edit').notNull().default(false),
   },
   (t) => [
     uniqueIndex('group_setlists_group_setlist_uq').on(t.groupId, t.setlistId),

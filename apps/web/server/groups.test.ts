@@ -4,11 +4,15 @@
  */
 import 'fake-indexeddb/auto';
 
+import { emptyScore, parseScore, stringifyScore, type Score } from '@cifrasync/core';
 import {
+  addSetlistItem,
   adoptLocalData,
   CifraDB,
+  getSong,
   listSetlistItems,
   listSongs,
+  saveSong,
   SyncEngine,
   uuidv7,
   type Transport,
@@ -478,6 +482,203 @@ describe('grupos', () => {
     expect(await status(outsider, 'rhythmMixes', mix(outsider, s.group.id))).toBe('rejected');
     const gone = { ...rhythm(s.member, 'group', s.song.id), deleted: true };
     expect(await status(s.member, 'songRhythms', gone, 2, 'delete')).toBe('ok');
+  });
+
+  /** Repertório do dono, compartilhado, com o membro já ativo. */
+  async function shared(prefix: string, openEdit: boolean) {
+    const s = await scenario(prefix);
+    await push(s.owner, 'groupMembers', {
+      ...base(),
+      id: id(),
+      groupId: s.group.id,
+      userId: s.member.userId,
+      role: 'member',
+      status: 'pending',
+    });
+    const invite = (await pullAll(s.member)).changes.groupMembers.find(
+      (m: { userId: string }) => m.userId === s.member.userId,
+    );
+    await push(s.member, 'groupMembers', { ...invite, status: 'active' }, invite.version);
+    const link = {
+      ...base(),
+      id: id(),
+      groupId: s.group.id,
+      setlistId: s.setlist.id,
+      addedBy: s.owner.userId,
+      openEdit,
+    };
+    const r = await push(s.owner, 'groupSetlists', link);
+    expect(r.status).toBe('ok');
+    return { ...s, link: r.row };
+  }
+
+  it('repertório aberto: membro edita a música e a lista, mas não exclui nem toma a música', async () => {
+    const s = await shared('ab1', true);
+    const edited = await push(s.member, 'songs', { ...s.song, content: 'G\nlá do membro' }, 1);
+    expect(edited.status).toBe('ok');
+    expect(edited.row).toMatchObject({ ownerId: s.owner.userId, content: 'G\nlá do membro' });
+    expect((await push(s.member, 'setlists', { ...s.setlist, name: 'Outro' }, 1)).status).toBe(
+      'ok',
+    );
+    const song = edited.row;
+    expect(
+      (await push(s.member, 'songs', { ...song, deleted: true }, song.version, 'delete')).status,
+    ).toBe('rejected');
+    const taken = await push(
+      s.member,
+      'songs',
+      { ...song, ownerId: s.member.userId },
+      song.version,
+    );
+    const now = (await pullAll(s.owner)).changes.songs.find(
+      (x: { id: string }) => x.id === s.song.id,
+    );
+    expect(now, taken.status).toMatchObject({ ownerId: s.owner.userId, deleted: false });
+  });
+
+  it('só quem compartilhou abre ou fecha; fechado, o membro volta a só ver', async () => {
+    const s = await shared('ab2', false);
+    expect((await push(s.member, 'songs', { ...s.song, title: 'X' }, 1)).status).toBe('rejected');
+    expect(
+      (await push(s.member, 'groupSetlists', { ...s.link, openEdit: true }, s.link.version)).status,
+    ).toBe('rejected');
+    const open = await push(
+      s.owner,
+      'groupSetlists',
+      { ...s.link, openEdit: true },
+      s.link.version,
+    );
+    expect(open.status).toBe('ok');
+    const edited = await push(s.member, 'songs', { ...s.song, title: 'X' }, 1);
+    expect(edited.status).toBe('ok');
+    await push(s.owner, 'groupSetlists', { ...open.row, openEdit: false }, open.row.version);
+    expect(
+      (await push(s.member, 'songs', { ...edited.row, title: 'Y' }, edited.row.version)).status,
+    ).toBe('rejected');
+  });
+
+  it('pôr a música alheia num repertório aberto meu não me deixa editá-la', async () => {
+    const s = await shared('ab3', false);
+    const mine = {
+      ...base(),
+      id: id(),
+      ownerId: s.member.userId,
+      name: 'Meu',
+      eventDate: null,
+      notes: '',
+    };
+    await push(s.member, 'setlists', mine);
+    const group = { ...base(), id: id(), ownerId: s.member.userId, name: 'Outro grupo' };
+    await push(s.member, 'groups', group);
+    for (const [userId, role] of [
+      [s.member.userId, 'owner'],
+      [s.owner.userId, 'member'],
+    ])
+      await push(s.member, 'groupMembers', {
+        ...base(),
+        id: id(),
+        groupId: group.id,
+        userId,
+        role,
+        status: role === 'owner' ? 'active' : 'pending',
+      });
+    const invite = (await pullAll(s.owner)).changes.groupMembers.find(
+      (m: { userId: string; groupId: string }) =>
+        m.userId === s.owner.userId && m.groupId === group.id,
+    );
+    await push(s.owner, 'groupMembers', { ...invite, status: 'active' }, invite.version);
+    await push(s.member, 'groupSetlists', {
+      ...base(),
+      id: id(),
+      groupId: group.id,
+      setlistId: mine.id,
+      addedBy: s.member.userId,
+      openEdit: true,
+    });
+    // tenta se passar pelo dono da música ao pôr o item
+    await push(s.member, 'setlistItems', {
+      ...s.item,
+      ...base(),
+      id: id(),
+      setlistId: mine.id,
+      addedBy: s.owner.userId,
+    });
+    expect((await push(s.member, 'songs', { ...s.song, title: 'Tomei' }, 1)).status).toBe(
+      'rejected',
+    );
+  });
+
+  it('dois aparelhos editam a mesma partitura ao mesmo tempo e nada se perde', async () => {
+    const s = await shared('ab4', true);
+    const device = async (u: User) => {
+      const db = new CifraDB(`dupla-${uuidv7()}`);
+      await adoptLocalData(db, u.userId);
+      const call = async (path: string, body?: unknown) => {
+        const r = await api.call(path, { token: u.token, body });
+        if (r.status !== 200) throw new Error(`${path} ${r.status}`);
+        return r.json;
+      };
+      const transport: Transport = {
+        push: (body) => call('/sync/push', body),
+        pull: (cursors) =>
+          call(`/sync/pull?cursors=${encodeURIComponent(JSON.stringify(cursors))}`),
+      };
+      return { db, engine: new SyncEngine(db, transport) };
+    };
+    const a = await device(s.owner);
+    const b = await device(s.member);
+    const start: Score = {
+      ...emptyScore({ title: 'Juntos', artist: '', key: 'C', bpm: 90 }),
+      measures: [{ notes: { melodia: 'C4/1' } }, { notes: { melodia: 'D4/1' } }],
+    };
+    await a.engine.sync();
+    const song = await saveSong(a.db, { title: 'Juntos', score: stringifyScore(start) });
+    await addSetlistItem(a.db, s.setlist.id, { kind: 'song', songId: song.id });
+    await a.engine.sync();
+    await b.engine.sync();
+
+    const edit = async (db: CifraDB, change: (x: Score) => Score) => {
+      const now = parseScore((await getSong(db, song.id))!.score!).score!;
+      await saveSong(db, { id: song.id, score: stringifyScore(change(now)) });
+    };
+    const at = (i: number, m: object) => (x: Score) => ({
+      ...x,
+      measures: x.measures.map((k, n) => (n === i ? { ...k, ...m } : k)),
+    });
+    await edit(a.db, at(0, { notes: { melodia: 'G4/1' } }));
+    await edit(b.db, at(0, { chords: 'C@1' }));
+    await edit(b.db, at(1, { notes: { melodia: 'A4/1' } }));
+    await saveSong(b.db, { id: song.id, bpm: 120 });
+    for (const d of [a, b, a, b]) await d.engine.sync();
+
+    for (const d of [a, b]) {
+      const mine = (await listSongs(d.db)).filter((x) => x.title.startsWith('Juntos'));
+      expect(mine).toHaveLength(1); // sem cópia de conflito
+      expect(mine[0]).toMatchObject({ ownerId: s.owner.userId, bpm: 120 });
+      expect(parseScore(mine[0]!.score!).score!.measures).toEqual([
+        { notes: { melodia: 'G4/1' }, chords: 'C@1' },
+        { notes: { melodia: 'A4/1' } },
+      ]);
+    }
+
+    // o mesmo compasso pelos dois: a segunda versão vira cópia de quem escreveu
+    await edit(a.db, at(1, { notes: { melodia: 'E4/1' } }));
+    await edit(b.db, at(1, { notes: { melodia: 'F4/1' } }));
+    for (const d of [a, b, a, b]) await d.engine.sync();
+    const all = (await listSongs(b.db)).filter((x) => x.title.startsWith('Juntos'));
+    expect(all).toHaveLength(2);
+    expect(all.map((x) => x.ownerId).sort()).toEqual([s.owner.userId, s.member.userId].sort());
+    expect(all.find((x) => x.id === song.id)!.score).toContain('E4/1');
+    expect(all.find((x) => x.id !== song.id)!.score).toContain('F4/1');
+  });
+
+  it('membro cria a lista junto: a música dele no repertório aberto o dono também edita', async () => {
+    const s = await shared('ab5', true);
+    const mine = { ...s.song, ...base(), id: id(), ownerId: s.member.userId, title: 'Do membro' };
+    await push(s.member, 'songs', mine);
+    const item = { ...s.item, ...base(), id: id(), songId: mine.id, position: 'a1' };
+    expect((await push(s.member, 'setlistItems', item)).status).toBe('ok');
+    expect((await push(s.owner, 'songs', { ...mine, title: 'Mudei' }, 1)).status).toBe('ok');
   });
 
   it('limita grupos por usuário', async () => {
