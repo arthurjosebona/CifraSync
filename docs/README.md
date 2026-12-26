@@ -33,6 +33,7 @@ Uma pasta numerada por feature, seguindo os templates de [`processo/sdd/template
 | [02-contas-e-administracao](specs/02-contas-e-administracao/SPEC.md) | Cadastro sem e-mail, troca de senha e administração | Implementado · [PLAN](specs/02-contas-e-administracao/PLAN.md) · [TASKS](specs/02-contas-e-administracao/TASKS.md) |
 | [03-partituras](specs/03-partituras/SPEC.md) | Partituras tocáveis com playback, editor e conversão por IA | Implementado · [PLAN](specs/03-partituras/PLAN.md) · [TASKS](specs/03-partituras/TASKS.md) |
 | [04-importacao-em-massa](specs/04-importacao-em-massa/SPEC.md) | Importação de várias músicas e repertórios de uma vez | Implementado |
+| [05-canto](specs/05-canto/SPEC.md) | Treino de afinação e duas vozes, com gravação | Implementado, falta testar com voz real |
 
 ## `testes/`
 

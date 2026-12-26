@@ -106,7 +106,7 @@ export function AccountSection() {
                   : '';
                 if (
                   !confirm(
-                    `Sair da conta? Os dados deste aparelho serão apagados (continuam na conta), menos os áudios de playback, que ficam só aqui e serão perdidos.${warn}`,
+                    `Sair da conta? Os dados deste aparelho serão apagados (continuam na conta), menos os áudios de playback e as gravações de canto, que ficam só aqui e serão perdidos.${warn}`,
                   )
                 )
                   return;

@@ -305,6 +305,16 @@ export class ScorePlayer {
     return this.getTick(elapsed * 1000);
   }
 
+  /** Instante do relógio de áudio em que uma posição (segundos de mídia) é enviada à saída. */
+  getContextTime(media: number): number {
+    return this.ctxTimeOf(media);
+  }
+
+  /** Atraso entre enviar o som à saída e ele ser ouvido, quando o aparelho informa. */
+  getOutputDelay(): number {
+    return this.ctx?.outputLatency || this.ctx?.baseLatency || 0;
+  }
+
   /** Segundos até o compasso 1 (introdução do playback); 0 depois disso. */
   getIntroRemaining(): number {
     return Math.max(0, (tickToTime(this.map, 0) - this.getMediaTime()) / this.rate);
