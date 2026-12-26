@@ -99,6 +99,9 @@ async function applyOne(
     };
   }
   const next = parsed.data as unknown as Row;
+  // quem trouxe a música para o repertório: nunca vale o que o aparelho diz
+  if (m.table === 'setlistItems')
+    next.addedBy = existing && existing.songId === next.songId ? existing.addedBy : userId;
 
   if (!(await canWrite(tx, userId, m.table, existing, next))) {
     return { mid: m.mid, status: 'rejected', reason: 'Sem permissão', row: existing ?? null };
@@ -128,6 +131,8 @@ async function applyOne(
       await tx.insert(table).values({
         ...values,
         id: copyId,
+        // a cópia é de quem escreveu, mesmo quando a música é de outra pessoa do grupo
+        ownerId: userId,
         version: 1,
         title: `${String(next.title)} (conflito)`.slice(0, 200),
       } as never);

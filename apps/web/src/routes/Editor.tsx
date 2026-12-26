@@ -1,6 +1,7 @@
 import { detectKey, formatKey, parseKey, parseSong, type FormatReport } from '@cifrasync/core';
+import type { Song } from '@cifrasync/shared';
 import { saveSong, uuidv7 } from '@cifrasync/sync';
-import { ArrowLeft, Save, Wand2 } from 'lucide-react';
+import { ArrowLeft, FileUp, Save, Wand2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
@@ -8,8 +9,13 @@ import { CifraEditor, type CifraEditorApi } from '../components/CifraEditor';
 import { Page } from '../components/Page';
 import { SongView } from '../components/SongView';
 import { Button, Field, IconButton, Input, Textarea } from '../components/ui';
+import { IMPORT_TYPES } from '../lib/bulk-import';
 import { db, useSong } from '../lib/data';
+import { useCanEditSong, useSongShared } from '../lib/groups';
 import { isScoreSong } from '../lib/music';
+import { handOverFiles } from '../lib/pending-files';
+import { saveEdited, useFastSync } from '../lib/song-edit';
+import { platform } from '../platform';
 
 interface Form {
   title: string;
@@ -59,6 +65,10 @@ export default function Editor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const existing = useSong(id);
+  const canEdit = useCanEditSong(existing);
+  useFastSync(useSongShared(id));
+  /** A música como estava ao abrir: separa as minhas mudanças das de outra pessoa do grupo. */
+  const [opened, setOpened] = useState<Song | null>(null);
   const editor = useRef<CifraEditorApi>(null);
 
   const [form, setForm] = useState<Form>(EMPTY);
@@ -72,6 +82,7 @@ export default function Editor() {
 
   if (existing && existing.id !== loadedId) {
     setLoadedId(existing.id);
+    setOpened(existing);
     setForm({
       title: existing.title,
       artist: existing.artist,
@@ -108,8 +119,7 @@ export default function Editor() {
     setSaving(true);
     try {
       const bpm = Number(form.bpm);
-      const saved = await saveSong(db, {
-        id: id ?? newId,
+      const changes = {
         title: form.title.trim(),
         artist: form.artist.trim(),
         key: form.key ? formatKey(parseKey(form.key)!) : null,
@@ -119,16 +129,35 @@ export default function Editor() {
         durationSec: parseDuration(form.duration),
         content: asScore ? '' : form.content,
         notes: form.notes,
-      });
-      navigate(!id && asScore ? `/partitura/${saved.id}/editar` : `/musicas/${saved.id}`, {
+      };
+      if (opened) {
+        if (!(await saveEdited(opened, changes))) return;
+      } else await saveSong(db, { id: newId, ...changes });
+      navigate(!id && asScore ? `/partitura/${newId}/editar` : `/musicas/${id ?? newId}`, {
         replace: true,
       });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
       setSaving(false);
     }
   };
 
-  if (id && existing === undefined) return null;
+  if (id && (existing === undefined || canEdit === undefined)) return null;
+  if (existing && !canEdit)
+    return (
+      <Page title={existing.title}>
+        <p>Só quem criou esta música pode editar. Você pode copiá-la para a sua biblioteca.</p>
+      </Page>
+    );
+
+  /** Um ou vários arquivos de uma vez viram músicas novas. */
+  const openFiles = async () => {
+    const files = await platform().openFiles(IMPORT_TYPES);
+    if (!files.length) return;
+    handOverFiles(files);
+    navigate('/importar', { replace: true });
+  };
 
   const suggestKey = () => {
     const guess = detectKey(doc);
@@ -218,23 +247,32 @@ export default function Editor() {
       </div>
 
       {!id && (
-        <div
-          role="radiogroup"
-          aria-label="Tipo da música"
-          className="mb-4 inline-flex rounded-lg border border-border p-1"
-        >
-          {(['cifra', 'partitura'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={kind === k}
-              onClick={() => setKind(k)}
-              className={`min-h-11 rounded-md px-4 text-sm ${kind === k ? 'bg-accent text-accent-contrast' : 'text-muted'}`}
-            >
-              {k === 'cifra' ? 'Cifra' : 'Partitura'}
-            </button>
-          ))}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div
+            role="radiogroup"
+            aria-label="Tipo da música"
+            className="inline-flex rounded-lg border border-border p-1"
+          >
+            {(['cifra', 'partitura'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={`min-h-11 rounded-md px-4 text-sm ${kind === k ? 'bg-accent text-accent-contrast' : 'text-muted'}`}
+              >
+                {k === 'cifra' ? 'Cifra' : 'Partitura'}
+              </button>
+            ))}
+          </div>
+          <Button
+            title="Cifras (.txt, .cho) ou partituras (.json): escolha quantos quiser, ou todos com Ctrl+A"
+            onClick={() => void openFiles()}
+          >
+            <FileUp className="size-4" aria-hidden />
+            Abrir arquivos
+          </Button>
         </div>
       )}
 

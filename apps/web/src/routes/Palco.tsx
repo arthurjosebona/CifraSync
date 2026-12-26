@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { StageContent, type StageContentApi, type TapZone } from '../components/stage/StageContent';
 import { db, useSetlist, useSetlistItems, useSettings, useSong, useSongs } from '../lib/data';
-import { useMyId } from '../lib/groups';
+import { useCanEditSong } from '../lib/groups';
 import { isScoreSong, keyLabel, songDisplay } from '../lib/music';
 import { platform } from '../platform';
 import { ScoreScreen } from './Partitura';
@@ -49,7 +49,6 @@ export default function Palco() {
   const isSetlist = pathname.startsWith('/palco/repertorio');
   const { settings, loaded: settingsLoaded } = useSettings();
   const stage = settings.stage;
-  const myId = useMyId();
 
   const single = useSong(isSetlist ? undefined : id);
   const setlist = useSetlist(isSetlist ? id : undefined);
@@ -262,7 +261,7 @@ export default function Palco() {
     else content.current?.prev();
   };
 
-  const canSaveToSong = !!song && (!myId || song.ownerId === myId);
+  const canSaveToSong = useCanEditSong(song) ?? false;
   const saveKeyToSong = async () => {
     if (!song || !entry) return;
     await saveSong(db, { id: song.id, transpose: st });

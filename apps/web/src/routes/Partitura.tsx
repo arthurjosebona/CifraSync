@@ -7,7 +7,6 @@ import {
   parseKey,
   parseScore,
   steadySync,
-  stringifyScore,
   syncedTimeMap,
   syncScale,
   transposeScore,
@@ -36,12 +35,13 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
+import { BpmControl } from '../components/BpmControl';
 import { RhythmPanel } from '../components/RhythmPanel';
 import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
 import { MissingSounds, SoundPicker } from '../components/SoundPicker';
 import { Button, Field, IconButton, Input, Select } from '../components/ui';
 import { db, useSong } from '../lib/data';
-import { useMyId } from '../lib/groups';
+import { useCanEditSong, useMyId, useSongShared } from '../lib/groups';
 import { keyLabel } from '../lib/music';
 import { ownSyncOf, useFileHash, useSharedSync, useSongGroup } from '../lib/playback-sync';
 import { useSongRhythm } from '../lib/rhythm';
@@ -56,6 +56,7 @@ import {
   useScorePrefs,
 } from '../lib/score-prefs';
 import { patchMeasure } from '../lib/score-edit';
+import { updateScore, useFastSync, useSteadyScore } from '../lib/song-edit';
 import { soundName } from '../lib/sound-catalog';
 import { useScoreSounds } from '../lib/soundfont';
 import { platform } from '../platform';
@@ -159,6 +160,9 @@ export function ScoreScreen({
   const myId = useMyId();
   const audio = useLiveQuery(async () => (id ? ((await getPlayback(db, id)) ?? null) : null), [id]);
   const isMine = !!song && (!myId || song.ownerId === myId);
+  /** Minha, ou de um repertório que o grupo todo edita. */
+  const canEdit = useCanEditSong(song) ?? false;
+  useFastSync(useSongShared(id));
 
   const [prefs, setPrefs] = useScorePrefs();
   const [player] = useState(() => new ScorePlayer());
@@ -199,7 +203,7 @@ export function ScoreScreen({
   const exit = () => (queue ? queue.onExit() : navigate(-1));
 
   // ------------------------------------------------------------ partitura e tempo
-  const scoreText = song?.score;
+  const scoreText = useSteadyScore(song, playing.playing);
   const written = useMemo(() => (scoreText ? parseScore(scoreText).score : null), [scoreText]);
   const semitones = semitonesNow ?? song?.transpose ?? 0;
   const score = useMemo(
@@ -339,11 +343,14 @@ export function ScoreScreen({
     player.stop();
     setPractice(null);
   };
-  const changePracticeBpm = (delta: number) => {
-    if (!practice || !id) return;
-    const next = Math.max(MIN_BPM, Math.min(MAX_BPM, practice.bpm + delta));
-    setPractice({ ...practice, bpm: next });
-    savePracticeBpm(id, next);
+  const changeBpm = (next: number) => {
+    if (practice && id) {
+      setPractice({ ...practice, bpm: next });
+      savePracticeBpm(id, next);
+      return;
+    }
+    // o número mostrado já conta a velocidade escolhida
+    setBpmNow(Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(next / activeRate))));
   };
 
   // ------------------------------------------------------------ playback e sincronia
@@ -377,17 +384,14 @@ export function ScoreScreen({
     });
     // também dentro da partitura: é de lá que as versões antigas do app e o backup leem
     if (isMine)
-      await saveSong(db, {
-        id: song.id,
-        score: stringifyScore({
-          ...written,
-          playback: {
-            points: rounded,
-            ...(steady ? { bpm: steady } : {}),
-            file: audio.name,
-          },
-        }),
-      });
+      await updateScore(song.id, (s) => ({
+        ...s,
+        playback: {
+          points: rounded,
+          ...(steady ? { bpm: steady } : {}),
+          file: audio.name,
+        },
+      }));
   };
 
   const chooseAudio = async () => {
@@ -528,7 +532,7 @@ export function ScoreScreen({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
         <p>{song ? 'Esta música ainda não tem partitura.' : 'Música não encontrada.'}</p>
-        {song && isMine && !song.content.trim() && (
+        {song && canEdit && !song.content.trim() && (
           <Link to={`/partitura/${song.id}/editar`} replace className="text-accent underline">
             Criar partitura
           </Link>
@@ -539,7 +543,7 @@ export function ScoreScreen({
       </div>
     );
 
-  const picking = isMine ? written.parts.find((p) => p.id === soundOf) : undefined;
+  const picking = canEdit ? written.parts.find((p) => p.id === soundOf) : undefined;
   const visible = score.parts.filter((p) => !hidden[p.id]).map((p) => p.id);
   const soundingKey = parseKey(score.key);
   const bars = timeline.bars.length;
@@ -602,7 +606,7 @@ export function ScoreScreen({
             })}
           </Select>
         </div>
-        {isMine && !syncing && (
+        {canEdit && !syncing && (
           <IconButton
             label="Editar partitura"
             onClick={() => {
@@ -656,14 +660,16 @@ export function ScoreScreen({
         <SoundPicker
           part={picking}
           player={player}
-          onChange={({ instrument, sound }) => {
-            const parts = written.parts.map((p) => {
-              if (p.id !== picking.id) return p;
-              const { sound: _s, ...rest } = p;
-              return { ...rest, instrument, ...(sound ? { sound } : {}) };
-            });
-            void saveSong(db, { id: song.id, score: stringifyScore({ ...written, parts }) });
-          }}
+          onChange={({ instrument, sound }) =>
+            void updateScore(song.id, (s) => ({
+              ...s,
+              parts: s.parts.map((p) => {
+                if (p.id !== picking.id) return p;
+                const { sound: _s, ...rest } = p;
+                return { ...rest, instrument, ...(sound ? { sound } : {}) };
+              }),
+            }))
+          }
           onClose={() => setSoundOf(null)}
         />
       )}
@@ -701,12 +707,9 @@ export function ScoreScreen({
                   setPrefs({ backing: true });
                 }}
                 onMark={
-                  isMine
+                  canEdit
                     ? (mark, at) =>
-                        saveSong(db, {
-                          id: song.id,
-                          score: stringifyScore(patchMeasure(written, at, { rhythm: mark })),
-                        })
+                        updateScore(song.id, (s) => patchMeasure(s, at, { rhythm: mark }))
                     : undefined
                 }
               />
@@ -755,7 +758,7 @@ export function ScoreScreen({
                     <span className="w-28 shrink-0 truncate text-muted">
                       {score.parts.length > 1 ? `Som: ${p.name}` : 'Som'}
                     </span>
-                    {isMine ? (
+                    {canEdit ? (
                       <Button
                         className="min-w-0"
                         aria-label={`Som de ${p.name}: ${soundName(p)}`}
@@ -889,7 +892,7 @@ export function ScoreScreen({
                       Fixar em {score && steadySync(score, timeline, points)?.bpm} BPM
                     </Button>
                   )}
-                  {audioBpm && isMine && Math.round(audioBpm) !== savedBpm && (
+                  {audioBpm && canEdit && Math.round(audioBpm) !== savedBpm && (
                     <Button
                       onClick={() => {
                         setBpmNow(null);
@@ -1100,46 +1103,18 @@ export function ScoreScreen({
               )}
             </span>
 
-            <div className="flex items-center">
-              {practice && (
-                <IconButton label="Diminuir 5 BPM" onClick={() => changePracticeBpm(-5)}>
-                  −5
-                </IconButton>
-              )}
-              {!audioBpm && (
-                <IconButton
-                  label="Diminuir BPM"
-                  onClick={() =>
-                    practice
-                      ? changePracticeBpm(-1)
-                      : setBpmNow(Math.max(MIN_BPM, Math.round(bpm) - 1))
-                  }
-                >
-                  −
-                </IconButton>
-              )}
+            {audioBpm ? (
               <span className="min-w-20 text-center text-sm tabular-nums">
-                <strong>{Math.round(shownBpm)}</strong>{' '}
-                <span className="text-muted">{practice ? `de ${targetBpm} BPM` : 'BPM'}</span>
+                <strong>{Math.round(shownBpm)}</strong> <span className="text-muted">BPM</span>
               </span>
-              {!audioBpm && (
-                <IconButton
-                  label="Aumentar BPM"
-                  onClick={() =>
-                    practice
-                      ? changePracticeBpm(1)
-                      : setBpmNow(Math.min(MAX_BPM, Math.round(bpm) + 1))
-                  }
-                >
-                  +
-                </IconButton>
-              )}
-              {practice && (
-                <IconButton label="Aumentar 5 BPM" onClick={() => changePracticeBpm(5)}>
-                  +5
-                </IconButton>
-              )}
-            </div>
+            ) : (
+              <BpmControl
+                value={shownBpm}
+                onChange={changeBpm}
+                fives={!!practice}
+                suffix={practice ? `de ${targetBpm} BPM` : 'BPM'}
+              />
+            )}
             {practice && audio && practice.bpm >= targetBpm && (
               <Button
                 variant="primary"
@@ -1153,7 +1128,7 @@ export function ScoreScreen({
                 Tocar com playback
               </Button>
             )}
-            {!practice && bpm !== savedBpm && isMine && (
+            {!practice && bpm !== savedBpm && canEdit && (
               <Button
                 onClick={() => {
                   void saveSong(db, { id: song.id, bpm }).then(() => setBpmNow(null));

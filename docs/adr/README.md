@@ -34,3 +34,4 @@ Modelo:
 | [0011](0011-publicacoes-so-de-main-e-develop.md) | Publicações na Vercel só de `main` e `develop` | Aceita |
 | [0012](0012-sincronia-do-playback-por-grupo.md) | Sincronia do playback compartilhada pelo grupo | Aceita |
 | [0013](0013-acompanhamento-por-ritmos.md) | Acompanhamento por arquivos de ritmo | Proposta |
+| [0014](0014-edicao-em-grupo.md) | Edição das músicas pelo grupo, por repertório aberto | Aceita |

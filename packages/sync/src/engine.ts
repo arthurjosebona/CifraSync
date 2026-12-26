@@ -7,6 +7,7 @@
 import { LIMITS } from '@cifrasync/shared';
 
 import type { CifraDB, Mutation, SyncedTable } from './db';
+import { mergeSongs } from './merge';
 import { getDeviceId } from './repo';
 import { songWords } from './search';
 
@@ -29,7 +30,7 @@ export interface PullResponse {
 export interface Transport {
   push(body: {
     deviceId: string;
-    mutations: Omit<Mutation, 'localSeq' | 'createdAt' | 'inFlight'>[];
+    mutations: Omit<Mutation, 'localSeq' | 'createdAt' | 'inFlight' | 'base'>[];
   }): Promise<{ results: PushResult[] }>;
   pull(cursors: Record<string, number>): Promise<PullResponse>;
 }
@@ -186,6 +187,11 @@ export class SyncEngine {
     }
     this.set({ status: 'syncing', lastSync, pending });
     try {
+      // músicas que já existem no servidor: recebe antes, para juntar com o que outra pessoa mudou
+      const merging = await this.db.outbox
+        .filter((m) => m.table === 'songs' && m.op === 'upsert' && m.baseVersion > 0)
+        .count();
+      if (merging) await this.pullAll();
       await this.pushAll();
       await this.pullAll();
       this.set({
@@ -270,7 +276,10 @@ export class SyncEngine {
           else await table.delete(m.rowId);
           continue;
         }
-        if (newer) {
+        if (newer && r.status === 'conflict' && m.base) {
+          // a edição enviada virou cópia; a mais nova ainda pode se juntar à do servidor
+          await this.mergePending({ ...newer, base: m.base }, r.row);
+        } else if (newer) {
           await this.db.outbox.update(newer.localSeq!, { baseVersion: r.row.version });
           const local = (await table.get(m.rowId)) as Row | undefined;
           if (local) await table.put({ ...local, version: r.row.version, seq: r.row.seq });
@@ -308,6 +317,10 @@ export class SyncEngine {
             .where('[table+rowId]')
             .equals([t, row.id])
             .first();
+          if (pendingLocal && t === 'songs' && pendingLocal.op === 'upsert' && !row.deleted) {
+            await this.mergePending(pendingLocal, row);
+            continue;
+          }
           if (pendingLocal) {
             // edição local ainda não enviada: o texto local vence no próximo envio,
             // a partir da versão que acabou de chegar
@@ -331,6 +344,24 @@ export class SyncEngine {
       for (const s of res.revokedScopes) delete next[s];
       await this.db.meta.put({ key: 'cursors', value: next });
     });
+  }
+
+  /**
+   * Junta a edição ainda não enviada com a versão que chegou. Se os dois mudaram o mesmo ponto,
+   * não mexe em nada: o envio sai com a versão antiga e o servidor guarda a cópia de conflito.
+   */
+  private async mergePending(pending: Mutation, row: Row) {
+    if (!pending.base || row.version <= pending.baseVersion) return;
+    const merged = mergeSongs(pending.base as never, pending.data as never, row as never);
+    if (merged.conflict) return;
+    const { seq: _s, ...theirs } = row;
+    const { seq: _q, ...data } = merged.song;
+    await this.db.outbox.update(pending.localSeq!, {
+      data,
+      base: theirs,
+      baseVersion: row.version,
+    });
+    await this.db.songs.put(toLocal('songs', merged.song as never) as never);
   }
 
   /** O que só existe por causa de uma música que saiu deste aparelho. */

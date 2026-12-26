@@ -1,6 +1,6 @@
 /**
  * Importação em massa (RF-13): vários arquivos, ou um texto com várias músicas e repertórios.
- * Primeiro monta um plano para a pessoa conferir; só grava depois da confirmação, tudo ou nada.
+ * Primeiro monta um plano; a tela grava direto ou pede para conferir. Grava tudo ou nada.
  */
 import {
   isBatch,
@@ -24,6 +24,9 @@ import {
 } from '@cifrasync/sync';
 
 import { readSongText, readTextFile } from './transfer';
+
+/** Tipos de arquivo que viram música. */
+export const IMPORT_TYPES = ['.txt', '.cho', '.chordpro', '.pro', '.json'];
 
 export type PlannedSong = SongInput & { id: string; title: string };
 

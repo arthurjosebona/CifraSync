@@ -3,6 +3,7 @@
  * destaque e o clique). Só este arquivo conhece o VexFlow.
  */
 import {
+  beatToTick,
   elementTicks,
   lyricSyllables,
   lyricVerses,
@@ -12,7 +13,6 @@ import {
   parseVoices,
   pitchToStep,
   rhythmMarksLabel,
-  PPQ,
   timeTicks,
   keyFromPc,
   type Score,
@@ -62,11 +62,24 @@ export interface MeasureBox {
   /** Pares (tick, x) para mover o cursor dentro do compasso. */
   stops: { tick: number; x: number }[];
   staves: { part: string; top: number; bottom: number }[];
+  /** Linha de base das cifras. */
+  chordY: number;
+}
+
+export interface ChordBox {
+  measure: number;
+  /** Ordem dentro do compasso, pelo tempo. */
+  index: number;
+  x: number;
+  y: number;
+  width: number;
+  el: SVGElement | undefined;
 }
 
 export interface Engraving {
   measures: MeasureBox[];
   notes: NoteBox[];
+  chords: ChordBox[];
   height: number;
 }
 
@@ -289,10 +302,9 @@ export function engrave(
       formatter.joinVoices(vex);
     }
     const all = bParts.flatMap((p) => p.voices.map((v) => v.vex));
-    const chords = parseChordMarks(m.chords).map((c) => ({
-      text: c.text,
-      tick: ((c.beat - 1) * PPQ * 4) / time.den,
-    }));
+    const chords = parseChordMarks(m.chords)
+      .sort((a, c) => a.beat - c.beat)
+      .map((c) => ({ text: c.text, tick: beatToTick(c.beat, time) }));
     const chordsWidth = chords.reduce(
       (sum, c) => sum + textWidth(c.text, `bold ${CHORD_FONT}px ${TEXT}`) + 12,
       0,
@@ -356,6 +368,7 @@ export function engrave(
   // ------------------------------------------------------------ desenho
   const measures: MeasureBox[] = [];
   const noteBoxes: NoteBox[] = [];
+  const chordBoxes: ChordBox[] = [];
   const drawn = new Map<string, { note: StaveNote; system: number; element: ScoreElement }>();
   const refKey = (r: NoteRef) => `${r.measure}|${r.part}|${r.voice}|${r.index}`;
   let y = 6;
@@ -468,12 +481,13 @@ export function engrave(
         .sort((a, c) => a.tick - c.tick);
       if (!list.length || list[0]!.tick > 0) list.unshift({ tick: 0, x: startX + 6 });
       list.push({ tick: b.length, x: x + w });
-      drawMarks(ctx, score, b, list, {
+      const chordY = rows[0]!.staffTop - rows[0]!.over - 10;
+      drawMarks(ctx, score, b, list, chordBoxes, {
         x,
         right: x + w,
         top,
         staffTop: rows[0]!.staffTop,
-        chordY: rows[0]!.staffTop - rows[0]!.over - 10,
+        chordY,
         systemStart: col === 0,
       });
       measures[b.index] = {
@@ -482,6 +496,7 @@ export function engrave(
         top,
         height: bottom - top,
         stops: list,
+        chordY,
         staves: rows.map((r) => ({ part: r.part.id, top: r.staffTop, bottom: r.staffBottom })),
       };
       x += w;
@@ -506,7 +521,7 @@ export function engrave(
   const svg = container.querySelector('svg');
   svg?.setAttribute('viewBox', `0 0 ${width} ${y}`);
   svg?.setAttribute('aria-hidden', 'true');
-  return { measures, notes: noteBoxes, height: y };
+  return { measures, notes: noteBoxes, chords: chordBoxes, height: y };
 }
 
 function text(
@@ -521,10 +536,11 @@ function text(
   const w = o.center
     ? textWidth(value, `${o.bold ? 'bold ' : ''}${o.size}px ${o.font ?? TEXT}`)
     : 0;
-  ctx.openGroup(o.className ?? 'score-text');
+  const group = ctx.openGroup(o.className ?? 'score-text') as SVGElement | undefined;
   ctx.fillText(value, x - w / 2, y);
   ctx.closeGroup();
   ctx.restore();
+  return group;
 }
 
 function drawLyrics(ctx: RenderContext, verses: string[][], index: number, x: number, y: number) {
@@ -539,6 +555,7 @@ function drawMarks(
   score: Score,
   b: BuiltMeasure,
   stops: { tick: number; x: number }[],
+  boxes: ChordBox[],
   at: {
     x: number;
     right: number;
@@ -549,12 +566,18 @@ function drawMarks(
   },
 ) {
   const m = score.measures[b.index]!;
-  for (const c of b.chords)
-    text(ctx, c.text, xAtTick(stops, c.tick) - 5, at.chordY, {
+  let free = -Infinity; // cifras próximas não se encavalam: sempre sobra um espaço
+  b.chords.forEach((c, index) => {
+    const cx = Math.max(xAtTick(stops, c.tick) - 5, free);
+    const width = textWidth(c.text, `bold ${CHORD_FONT}px ${TEXT}`);
+    free = cx + width + 8;
+    const el = text(ctx, c.text, cx, at.chordY, {
       size: CHORD_FONT,
       bold: true,
       className: 'score-chord',
     });
+    boxes.push({ measure: b.index, index, x: cx, y: at.chordY, width, el });
+  });
   let x = at.x + 2;
   const y = at.top + 14;
   if (m.ending) {
@@ -650,6 +673,19 @@ function drawTies(
 }
 
 /** Posição horizontal de um tick dentro do compasso. */
+/** O contrário de `xAtTick`: a posição no compasso de um ponto da tela. */
+export function tickAtX(stops: { tick: number; x: number }[], x: number): number {
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1]!;
+    const b = stops[i]!;
+    if (x <= b.x)
+      return b.x === a.x
+        ? a.tick
+        : a.tick + Math.max(0, (x - a.x) / (b.x - a.x)) * (b.tick - a.tick);
+  }
+  return stops[stops.length - 1]!.tick;
+}
+
 export function xAtTick(stops: { tick: number; x: number }[], tick: number): number {
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1]!;

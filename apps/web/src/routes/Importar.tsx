@@ -1,20 +1,20 @@
 import { ArrowLeft, Check, ClipboardCopy, FileUp } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { Page } from '../components/Page';
 import { Button, Field, Textarea } from '../components/ui';
 import {
   applyImport,
+  IMPORT_TYPES,
   planImport,
   readSources,
   type ImportPlan,
   type TextSource,
 } from '../lib/bulk-import';
 import { db } from '../lib/data';
+import { takeFiles } from '../lib/pending-files';
 import { platform } from '../platform';
-
-const ACCEPT = ['.txt', '.cho', '.chordpro', '.pro', '.json'];
 
 const MODEL = `=== Nome da música
 Artista: Nome do artista
@@ -51,7 +51,13 @@ export default function Importar() {
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [plan, setPlan] = useState<ImportPlan | null>(null);
-  const [done, setDone] = useState<{ songs: number; setlists: number } | null>(null);
+  const [done, setDone] = useState<{
+    songs: number;
+    setlists: number;
+    existing?: number;
+    issues?: string[];
+  } | null>(null);
+  const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -80,8 +86,35 @@ export default function Importar() {
         return;
       }
     }
+    // vários arquivos só de músicas: entra tudo de uma vez, e o que houver para ver aparece depois
+    if (sources.length > 1 && next.songs.length && !next.setlists.length) {
+      const result = await applyImport(db, next);
+      setDone({ ...result, existing: next.existing.length, issues: next.issues });
+      return;
+    }
     setDone(null);
     setPlan(next);
+  };
+  const importFiles = (files: File[]) =>
+    run(async () => {
+      if (files.length) await prepare(await readSources(files));
+    });
+
+  // arquivos escolhidos noutra tela (Nova música, editor de partitura)
+  const first = useRef(importFiles);
+  useEffect(() => {
+    const files = takeFiles();
+    if (files.length) void first.current(files);
+  }, []);
+
+  const drop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    const wanted = [...e.dataTransfer.files].filter((f) =>
+      IMPORT_TYPES.some((t) => f.name.toLowerCase().endsWith(t)),
+    );
+    if (wanted.length) void importFiles(wanted);
+    else setError('Solte arquivos de cifra (.txt, .cho) ou de partitura (.json).');
   };
 
   const newSetlists = plan?.setlists.filter((s) => !s.exists) ?? [];
@@ -94,9 +127,32 @@ export default function Importar() {
         <div role="status" className="rounded-xl border border-border bg-surface p-5">
           <p className="flex items-center gap-2 font-medium">
             <Check className="size-5 text-accent" aria-hidden />
-            Pronto: {count(done.songs, 'música', 'músicas')} e{' '}
-            {count(done.setlists, 'repertório', 'repertórios')}.
+            Pronto: {count(done.songs, 'música', 'músicas')}
+            {done.setlists > 0 || !done.issues
+              ? ` e ${count(done.setlists, 'repertório', 'repertórios')}`
+              : ''}
+            .
           </p>
+          {!!done.existing && (
+            <p className="mt-2 text-sm text-muted">
+              {count(
+                done.existing,
+                'já estava na biblioteca e não foi repetida',
+                'já estavam na biblioteca e não foram repetidas',
+              )}
+              .
+            </p>
+          )}
+          {!!done.issues?.length && (
+            <div className="mt-3 text-sm">
+              <h2 className="mb-1 font-semibold">Para conferir ({done.issues.length})</h2>
+              <ul className="max-h-60 list-disc space-y-1 overflow-y-auto pl-5">
+                {done.issues.map((issue, i) => (
+                  <li key={i}>{issue}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => navigate('/')}>
               Ver músicas
@@ -206,24 +262,28 @@ export default function Importar() {
   return (
     <Page title="Importar">
       <div className="flex flex-col gap-4">
-        <section className="rounded-xl border border-border bg-surface p-4">
+        <section
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={drop}
+          className={`rounded-xl border bg-surface p-4 ${over ? 'border-accent ring-2 ring-accent' : 'border-border'}`}
+        >
           <h2 className="mb-1 font-semibold">De arquivos</h2>
           <p className="mb-3 text-sm text-muted">
-            Escolha um ou vários: cifra (.txt), ChordPro (.cho) ou partitura (.json). Um único .txt
-            também pode ter várias músicas e repertórios, no modelo abaixo.
+            Cifra (.txt), ChordPro (.cho) ou partitura (.json). Escolha quantos quiser: na janela,
+            Ctrl+A marca todos. Ou arraste os arquivos para cá. Um único .txt também pode ter várias
+            músicas e repertórios, no modelo abaixo.
           </p>
           <Button
             variant="primary"
             disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                const files = await platform().openFiles(ACCEPT);
-                if (files.length) await prepare(await readSources(files));
-              })
-            }
+            onClick={() => void platform().openFiles(IMPORT_TYPES).then(importFiles)}
           >
             <FileUp className="size-4" aria-hidden />
-            Escolher arquivos
+            {busy ? 'Importando…' : 'Escolher arquivos'}
           </Button>
         </section>
 

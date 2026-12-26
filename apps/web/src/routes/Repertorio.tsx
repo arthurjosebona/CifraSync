@@ -36,15 +36,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { Empty, Page } from '../components/Page';
 import { Button, Field, IconButton, Input, Textarea } from '../components/ui';
 import { db, useSetlist, useSetlistItems, useSongs } from '../lib/data';
-import { useCanEditSetlist, useMyId } from '../lib/groups';
+import { useCanEditSetlist, useMyId, useSetlistOpen } from '../lib/groups';
 import { itemKey, itemSemitones, setlistAsText } from '../lib/setlist';
-import { syncFastFor } from '../lib/sync';
+import { useFastSync } from '../lib/song-edit';
 
 function SortableRow({
   item,
@@ -144,12 +144,8 @@ export default function Repertorio() {
   const readOnly = canEdit === false;
   const isMine = !!setlist && setlist.ownerId === myId;
   // repertório de grupo aberto: sincroniza a cada 15 s
-  useEffect(() => {
-    if (!setlist || isMine) return;
-    syncFastFor(15_000);
-    const t = setInterval(() => syncFastFor(15_000), 15_000);
-    return () => clearInterval(t);
-  }, [setlist?.id, isMine]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = useSetlistOpen(id);
+  useFastSync(!!setlist && (!isMine || open));
   const items = useSetlistItems(id);
   const allSongs = useSongs();
   const [search, setSearch] = useState('');
@@ -250,10 +246,17 @@ export default function Repertorio() {
         </DndContext>
       )}
 
+      {open && (
+        <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
+          Repertório do grupo: todos mudam a lista e as músicas que cada um pôs aqui. O que um muda
+          aparece para os outros.
+        </p>
+      )}
+
       {readOnly && (
         <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
           Repertório de um grupo: só o dono e os editores podem alterar. Você pode tocar ou
-          duplicar.
+          duplicar. Para todos editarem, quem compartilhou marca “Todos editam” na página do grupo.
         </p>
       )}
 

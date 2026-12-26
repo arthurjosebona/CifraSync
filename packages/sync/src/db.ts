@@ -98,6 +98,8 @@ export interface Mutation {
   baseVersion: number;
   /** Campos alterados (upsert) — o registro completo, sem campos locais. */
   data: Record<string, unknown>;
+  /** O registro antes da edição (só músicas). Não é enviado: serve para juntar edições. */
+  base?: Record<string, unknown>;
   createdAt: string;
   /** true enquanto um envio está em andamento (não pode ser fundido com edições novas). */
   inFlight: boolean;

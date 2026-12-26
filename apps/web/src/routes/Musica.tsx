@@ -18,7 +18,8 @@ import { Empty, Page } from '../components/Page';
 import { SongView } from '../components/SongView';
 import { Button, IconButton, Select } from '../components/ui';
 import { db, useSetlists, useSong } from '../lib/data';
-import { useMyId } from '../lib/groups';
+import { useCanEditSong, useMyId, useSongShared } from '../lib/groups';
+import { useFastSync } from '../lib/song-edit';
 import { exportSongChordPro, exportSongScore, exportSongText } from '../lib/transfer';
 import {
   isScoreSong,
@@ -36,6 +37,9 @@ export default function Musica() {
   const setlists = useSetlists();
 
   const myId = useMyId();
+  /** Minha, ou de um repertório que o grupo todo edita. */
+  const canEdit = useCanEditSong(song) ?? false;
+  useFastSync(useSongShared(id));
 
   const [semitones, setSemitones] = useState(0);
   const [spelling, setSpelling] = useState<SpellingChoice>('auto');
@@ -84,13 +88,18 @@ export default function Musica() {
       }
       actions={
         <>
-          {isMine ? (
+          {canEdit && (
             <IconButton label="Editar" onClick={() => navigate(`/musicas/${song.id}/editar`)}>
               <Pencil className="size-5" />
             </IconButton>
-          ) : (
+          )}
+          {!isMine && (
             <Button
-              title="Música de outro membro do grupo: copie para editar a sua versão"
+              title={
+                canEdit
+                  ? 'O grupo todo edita esta música. Copie só se quiser uma versão separada'
+                  : 'Música de outro membro do grupo: copie para editar a sua versão'
+              }
               onClick={async () => {
                 const copy = await copySongToLibrary(db, song.id);
                 if (copy) navigate(`/musicas/${copy.id}`);
@@ -114,18 +123,24 @@ export default function Musica() {
         </>
       }
     >
+      {!isMine && canEdit && (
+        <p className="mb-4 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
+          Música do grupo: o que você mudar aqui muda para todos.
+        </p>
+      )}
+
       {song.score && hasCifra && (
         <div className="mb-4 rounded-xl border border-border bg-surface p-4 text-sm">
           <p>
             Esta música tem cifra <strong>e</strong> partitura. Agora é uma ou outra
-            {isMine ? ': escolha qual fica.' : '; no palco aparece a cifra.'}
+            {canEdit ? ': escolha qual fica.' : '; no palco aparece a cifra.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => navigate(`/partitura/${song.id}`, { state: { semitones } })}>
               <FileMusic className="size-4" aria-hidden />
               Ver partitura
             </Button>
-            {isMine && (
+            {canEdit && (
               <>
                 <Button
                   onClick={() => {
@@ -194,7 +209,7 @@ export default function Musica() {
         <IconButton label="Voltar ao tom original" onClick={() => setSemitones(0)}>
           <RotateCcw className="size-4" />
         </IconButton>
-        {dirty && isMine && (
+        {dirty && canEdit && (
           <Button onClick={() => void saveSong(db, { id: song.id, transpose: semitones })}>
             <Save className="size-4" aria-hidden />
             Salvar tom
@@ -232,14 +247,14 @@ export default function Musica() {
           <div className="flex flex-wrap items-center gap-3">
             <FileMusic className="size-5 text-accent" aria-hidden />
             <p className="flex-1">Esta música é uma partitura.</p>
-            {isMine && (
+            {canEdit && (
               <Button onClick={() => navigate(`/partitura/${song.id}/editar`)}>
                 <Pencil className="size-4" aria-hidden />
                 Editar partitura
               </Button>
             )}
           </div>
-        ) : isMine ? (
+        ) : canEdit ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="w-full text-muted">Sem conteúdo ainda. Esta música vai ser:</p>
             <Button onClick={() => navigate(`/musicas/${song.id}/editar`)}>
