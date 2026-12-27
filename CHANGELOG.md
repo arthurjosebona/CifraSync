@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.1.1](https://github.com/arthurjosebona/CifraSync/compare/v1.1.0...v1.1.1) (2026-12-27)
+
+### Correções
+
+* **treino:** desfazer "Senti dor" e não parar o exercício na sincronização ([#80](https://github.com/arthurjosebona/CifraSync/issues/80)) ([8244c39](https://github.com/arthurjosebona/CifraSync/commit/8244c390f1c36bc0956ae9330ef4ea87c5edc5d5))
+
 ## [1.1.0](https://github.com/arthurjosebona/CifraSync/compare/v1.0.0...v1.1.0) (2026-12-27)
 
 ### Funcionalidades

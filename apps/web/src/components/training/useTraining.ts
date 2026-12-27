@@ -8,7 +8,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 
 import { db, useSongs } from '../../lib/data';
-import { scoreFinder, type Item } from '../../lib/training/content';
+import { trainingScores, type Item } from '../../lib/training/content';
 import { dayOf } from '../../lib/training/days';
 import { homeOf, stage0, voiceBlocked, voiceOf, type History } from '../../lib/training/engine';
 
@@ -51,7 +51,7 @@ export function useTraining() {
     ]);
     return { profile, records, sessions };
   }, []);
-  const scores = useMemo(() => scoreFinder(songs ?? []), [songs]);
+  const scores = useMemo(() => trainingScores(songs ?? []), [songs]);
   return useMemo(() => {
     if (!data || !songs) return undefined;
     const { profile, records, sessions } = data;

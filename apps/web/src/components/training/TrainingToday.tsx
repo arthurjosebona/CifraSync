@@ -97,7 +97,7 @@ function Today({ training }: { training: Training }) {
     </>
   );
 
-  if (session?.painAt) return <PainHelp />;
+  if (session?.painAt) return <PainHelp undo={session.id} />;
   if (session && !session.endedAt) {
     const block = CONTENT.blocos.find((b) => b.id === session.blocks[session.block]?.id);
     return (

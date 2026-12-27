@@ -131,6 +131,8 @@ export interface TrainingSession {
   /** Extras feitos no dia. */
   extras: string[];
   painAt?: string;
+  /** "Senti dor" tocado sem querer: dor e fim marcados até aqui não valem. */
+  painUndoneAt?: string;
   note?: string;
   closingTakeId?: string;
   /** Frase cantada na gravação do fim. */
@@ -277,6 +279,24 @@ export const updateTrainingSession = (
     const data = structuredClone(old.data) as unknown as TrainingSession;
     change(data);
     await put(db, 'sessao', old, data);
+  });
+
+/** Parou por dor: encerra a sessão. */
+export const markPain = (db: CifraDB, id: string) =>
+  updateTrainingSession(db, id, (s) => {
+    s.painAt = new Date().toISOString();
+    s.endedAt = s.painAt;
+  });
+
+/** O toque foi sem querer: a sessão reabre no mesmo bloco, com as tentativas. */
+export const undoPain = (db: CifraDB, id: string) =>
+  updateTrainingSession(db, id, (s) => {
+    if (!s.painAt) return;
+    const now = new Date().toISOString();
+    // relógios de aparelhos diferentes: o desfazer nunca fica antes da dor que ele desfaz
+    s.painUndoneAt = now > s.painAt ? now : s.painAt;
+    delete s.painAt;
+    delete s.endedAt;
   });
 
 export const saveTrainingRecord = (db: CifraDB, r: TrainingRecord) =>
