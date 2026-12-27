@@ -7,13 +7,13 @@
  *   aparelho vira uma "cópia de conflito". Nos demais casos vale a última escrita.
  * - Recusa: a linha do servidor só volta para quem pode lê-la; para os outros, `row: null`.
  */
-import { LIMITS } from '@cifrasync/shared';
+import { Id, LIMITS } from '@cifrasync/shared';
 import { and, count, eq, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Db } from '../db/client.js';
 import { appliedMutations, groupMembers, groups } from '../db/schema.js';
-import { canRead, canWrite } from './permissions.js';
+import { canRead, canWrite, receivedSongs } from './permissions.js';
 import { SYNC_TABLES, SYNC_TABLE_NAMES, type Row, type SyncTableName } from './tables.js';
 
 export const PushBody = z.object({
@@ -75,6 +75,7 @@ async function applyOne(
   userId: string,
   deviceId: string,
   m: PushBody['mutations'][number],
+  songsBefore: ReadonlySet<string>,
 ): Promise<MutationResult> {
   const def = SYNC_TABLES[m.table];
   const table = def.table as never as typeof SYNC_TABLES.songs.table;
@@ -115,7 +116,7 @@ async function applyOne(
     if (next.deleted) next.homeTone = null;
   }
 
-  if (!(await canWrite(tx, userId, m.table, existing, next))) {
+  if (!(await canWrite(tx, userId, m.table, existing, next, songsBefore))) {
     return {
       mid: m.mid,
       status: 'rejected',
@@ -176,6 +177,12 @@ async function pruneAppliedMutations(db: Db) {
 export async function push(db: Db, userId: string, body: PushBody): Promise<MutationResult[]> {
   if (Math.random() < 0.02) await pruneAppliedMutations(db).catch(() => undefined);
   return db.transaction(async (tx) => {
+    // quem tira uma música do repertório e a põe de novo no mesmo lote não pode perdê-la no meio
+    const itemSongs = body.mutations.flatMap((m) => {
+      const songId = m.table === 'setlistItems' ? Id.safeParse(m.data.songId) : undefined;
+      return songId?.success ? [songId.data] : [];
+    });
+    const songsBefore = await receivedSongs(tx, [...new Set(itemSongs)], userId);
     const results: MutationResult[] = [];
     for (const m of body.mutations) {
       const [done] = await tx
@@ -200,7 +207,7 @@ export async function push(db: Db, userId: string, body: PushBody): Promise<Muta
         } else results.push(result);
         continue;
       }
-      const result = await applyOne(tx, userId, body.deviceId, m);
+      const result = await applyOne(tx, userId, body.deviceId, m, songsBefore);
       // o treino é grande, muda muito e tem dados de saúde: não fica outra cópia aqui
       const saved =
         m.table === 'trainings' && result.row
