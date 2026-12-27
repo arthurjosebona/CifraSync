@@ -10,6 +10,8 @@ export interface UpdateInfo {
   /** Página ou arquivo para baixar (Android) — o desktop instala sozinho. */
   url?: string;
   install?: () => Promise<void>;
+  /** Já baixada: vale ao reabrir o app, mesmo sem `install`. */
+  ready?: boolean;
 }
 
 export interface TokenStore {
@@ -43,6 +45,8 @@ export interface Platform {
   /** Vários arquivos de uma vez; lista vazia se a pessoa cancelar. */
   openFiles(accept: string[]): Promise<File[]>;
   checkForUpdate(): Promise<UpdateInfo | null>;
+  /** O app abriu bem: confirma as telas recém-atualizadas. */
+  ready?(): Promise<void>;
   /** Ausente onde não há como avisar. */
   reminders?: Reminders;
 }

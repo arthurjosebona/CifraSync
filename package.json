@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
+    "chave:android": "node scripts/chave-android.mjs",
     "release": "commit-and-tag-version"
   },
   "devDependencies": {
