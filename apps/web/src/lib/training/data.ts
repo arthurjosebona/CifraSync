@@ -138,6 +138,7 @@ function readSession(v: Obj): TrainingSession | null {
     techniqueFelt: (['sim', 'mais-ou-menos', 'nao'] as const).find((k) => k === v.techniqueFelt),
     extras: strings(v.extras),
     painAt: isDate(v.painAt) ? v.painAt : undefined,
+    painUndoneAt: isDate(v.painUndoneAt) ? v.painUndoneAt : undefined,
     note: isText(v.note) ? v.note.slice(0, 500) : undefined,
     closingPhrase: isText(v.closingPhrase) ? v.closingPhrase.slice(0, 200) : undefined,
     attempts: list(v.attempts).flatMap((a) => {

@@ -13,6 +13,7 @@ import {
   line,
   REQUIRED,
   scoreFinder,
+  trainingScores,
 } from './content';
 import { fitShift, itemRange, noteOf, suggestHome, tonicName } from './tone';
 
@@ -150,4 +151,12 @@ describe('tom', () => {
     const base = itemPlan(item, none, 0)!;
     expect(low.mine.map((n) => n.midi)).toEqual(base.mine.map((n) => n.midi - 14));
   });
+});
+
+it('outra música mudando não troca as partituras do exercício em curso', () => {
+  const entry = Object.values(CONTENT.partituras).find((p) => p.titulo)!;
+  const mine = { id: 'a', title: entry.titulo!, score: '{}' };
+  const before = trainingScores([mine, { id: 'b', title: 'Outra', score: '{}' }]);
+  expect(trainingScores([{ ...mine }, { id: 'b', title: 'Outra', score: '{"x":1}' }])).toBe(before);
+  expect(trainingScores([{ ...mine, score: '{"x":1}' }])).not.toBe(before);
 });
