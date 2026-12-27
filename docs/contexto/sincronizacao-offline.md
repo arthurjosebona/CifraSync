@@ -120,6 +120,7 @@ Indicador na barra: ✅ sincronizado · 🔄 sincronizando · ⏳ N alterações
 | Sair do grupo | Qualquer membro (o owner precisa transferir antes) |
 | Compartilhar um repertório no grupo | `owner`/`editor` que é **dono do repertório** |
 | Editar repertório compartilhado (itens, ordem, tons) | Dono do repertório + `editor`s do grupo; com "Todos editam", qualquer membro ativo |
+| Pôr uma música num repertório, ou trocar a de um item | Quem edita o repertório e já recebe a música (é dono dela ou a tem num grupo). Editar um item que já existe não exige isso |
 | Ligar ou desligar "Todos editam" | Quem compartilhou o repertório |
 | Remover repertório do grupo | Quem adicionou ou `owner` |
 | Ler repertório e músicas do grupo | Todos os membros `active` |

@@ -11,6 +11,7 @@
  * | Mix pronto de ritmo                    | Quem criou; o do grupo, qualquer membro           |
  * | Repertório e itens                     | Dono do repertório + editores de grupo que o têm; |
  * |                                        | se aberto, todos os membros do grupo              |
+ * | Pôr uma música num repertório          | Quem edita o repertório e já recebe a música      |
  * | Abrir ou fechar repertório             | Só quem o compartilhou                            |
  * | Configurações                          | Só o próprio usuário                              |
  * | Treino de canto                        | Só a própria pessoa                               |
@@ -19,7 +20,7 @@
  * | Compartilhar repertório no grupo       | Dono/editor que é dono do repertório              |
  * | Remover repertório do grupo            | Quem adicionou ou o dono do grupo                 |
  */
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '../db/client.js';
@@ -176,33 +177,40 @@ async function receivesSetlist(tx: Tx, setlistId: string, userId: string): Promi
 }
 
 /**
- * Música que chega à pessoa pelo pull. Diferente de `hasSong`, vale também para a já excluída: o
- * aparelho precisa receber a exclusão.
+ * Destas músicas, quais chegam à pessoa pelo pull? Diferente de `hasSong`, vale também para a já
+ * excluída: o aparelho precisa receber a exclusão.
  */
-async function receivesSong(tx: Tx, songId: string, userId: string): Promise<boolean> {
-  const [own] = await tx
+export async function receivedSongs(
+  tx: Tx,
+  songIds: string[],
+  userId: string,
+): Promise<Set<string>> {
+  if (!songIds.length) return new Set();
+  const own = await tx
     .select({ id: songs.id })
     .from(songs)
-    .where(and(eq(songs.id, songId), eq(songs.ownerId, userId)))
-    .limit(1);
-  if (own) return true;
-  const [shared] = await tx
-    .select({ id: setlistItems.id })
+    .where(and(inArray(songs.id, songIds), eq(songs.ownerId, userId)));
+  const shared = await tx
+    .selectDistinct({ id: songs.id })
     .from(setlistItems)
+    .innerJoin(songs, eq(songs.id, setlistItems.songId))
     .innerJoin(groupSetlists, eq(groupSetlists.setlistId, setlistItems.setlistId))
     .innerJoin(groupMembers, eq(groupMembers.groupId, groupSetlists.groupId))
     .where(
       and(
-        eq(setlistItems.songId, songId),
+        inArray(setlistItems.songId, songIds),
         eq(setlistItems.deleted, false),
         eq(groupSetlists.deleted, false),
         eq(groupMembers.userId, userId),
         eq(groupMembers.status, 'active'),
         eq(groupMembers.deleted, false),
       ),
-    )
-    .limit(1);
-  return !!shared;
+    );
+  return new Set([...own, ...shared].map((s) => s.id));
+}
+
+async function receivesSong(tx: Tx, songId: string, userId: string): Promise<boolean> {
+  return (await receivedSongs(tx, [songId], userId)).has(songId);
 }
 
 /**
@@ -270,6 +278,7 @@ export async function canRead(
 
 /**
  * Pode gravar `next` (estado novo) sobre `existing` (estado atual no servidor, se houver)?
+ * `songsBefore`: das músicas citadas no lote, as que a pessoa já recebia antes dele.
  */
 export async function canWrite(
   tx: Tx,
@@ -277,6 +286,7 @@ export async function canWrite(
   table: SyncTableName,
   existing: Row | undefined,
   next: Row,
+  songsBefore?: ReadonlySet<string>,
 ): Promise<boolean> {
   switch (table) {
     case 'songs':
@@ -340,7 +350,14 @@ export async function canWrite(
 
     case 'setlistItems': {
       if (existing && existing.setlistId !== next.setlistId) return false;
-      return canEditSetlist(tx, String(next.setlistId), userId);
+      if (!(await canEditSetlist(tx, String(next.setlistId), userId))) return false;
+      // o item entrega a música a todo o grupo: só a põe quem já a recebe. Vale pelo `songId`, e não
+      // pelo `kind`, porque é ele que o pull segue. Recuperar um item excluído é pô-la de novo; já
+      // editar o que está lá não depende dela, que pode ter deixado de chegar a quem edita
+      if (!next.songId || next.deleted) return true;
+      if (existing && !existing.deleted && existing.songId === next.songId) return true;
+      const songId = String(next.songId);
+      return !!songsBefore?.has(songId) || receivesSong(tx, songId, userId);
     }
 
     case 'groups':
