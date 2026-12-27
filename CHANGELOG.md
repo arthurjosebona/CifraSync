@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.1.0](https://github.com/arthurjosebona/CifraSync/compare/v1.0.0...v1.1.0) (2026-12-27)
+
+### Funcionalidades
+
+* **treino:** treino completo em até sete dias por semana ([#77](https://github.com/arthurjosebona/CifraSync/issues/77)) ([6d3dee9](https://github.com/arthurjosebona/CifraSync/commit/6d3dee90af066d429cb07c6b25510dc6ea3fcfdc))
+* **partituras:** copiar, recortar e duplicar compassos leva o ritmo, com trecho, virada e ataques
+
+### Correções
+
+* **partituras:** a música entra no clique seguinte à contagem, com playback e metrônomo juntos; retomar no meio de um compasso conta até o começo dele
+
 ## [1.0.0](https://github.com/arthurjosebona/CifraSync/compare/v0.18.0...v1.0.0) (2026-12-27)
 
 ### Funcionalidades
