@@ -109,6 +109,7 @@ export default function Baixar() {
               'Baixe e abra o arquivo.',
               'Se o celular pedir, permita instalar apps desta fonte.',
               'Toque em Instalar.',
+              'Depois disso, o app se atualiza sozinho. Só de vez em quando ele pede para baixar o arquivo de novo.',
             ]}
           >
             {file(data?.android, 'Baixar para Android', true)}

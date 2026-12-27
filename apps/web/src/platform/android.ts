@@ -1,7 +1,7 @@
 /**
  * Plataforma Android (Capacitor): tela ligada pelo plugin keep-awake, modo imersivo (plugin
  * próprio `Immersive`, que esconde a barra de status e a de navegação), orientação, token nas
- * preferências, arquivos via compartilhamento e aviso de versão nova pela última release no GitHub.
+ * preferências, arquivos via compartilhamento e atualização pela última release no GitHub.
  */
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { App } from '@capacitor/app';
@@ -12,27 +12,22 @@ import { Preferences } from '@capacitor/preferences';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { Share } from '@capacitor/share';
 import { StatusBar } from '@capacitor/status-bar';
+import { LiveUpdate } from '@capawesome/capacitor-live-update';
 
+import { pickUpdate, type GithubRelease } from './android-update';
 import { REMINDER, type Platform, type Reminders } from './types';
 import { webPlatform } from './web';
 
-const RELEASES_API = 'https://api.github.com/repos/arthurjosebona/CifraSync/releases/latest';
+// o teste de atualização no emulador troca o endereço
+const RELEASES_API =
+  (import.meta.env.VITE_RELEASES_API as string | undefined) ??
+  'https://api.github.com/repos/arthurjosebona/CifraSync/releases/latest';
 const TOKEN_KEY = 'cifrasync.token';
 
 let immersive = false;
 
 /** Plugin nativo do app (apps/android/.../ImmersivePlugin.java). */
 const Immersive = registerPlugin<{ enter(): Promise<void>; exit(): Promise<void> }>('Immersive');
-
-/** Compara versões semânticas simples (1.2.10 > 1.2.9). */
-export function isNewer(latest: string, current: string): boolean {
-  const a = latest.replace(/^v/, '').split('.').map(Number);
-  const b = current.replace(/^v/, '').split('.').map(Number);
-  for (let i = 0; i < 3; i++) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-  }
-  return false;
-}
 
 async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -126,23 +121,26 @@ export const androidPlatform: Platform = {
   },
   openFile: (accept) => webPlatform.openFile(accept),
   openFiles: (accept) => webPlatform.openFiles(accept),
+  // sem este aviso, o plugin entende que as telas novas não abriram e volta para as do APK
+  ready: () => LiveUpdate.ready().then(() => undefined),
   async checkForUpdate() {
     try {
       const [{ version }, res] = await Promise.all([App.getInfo(), fetch(RELEASES_API)]);
       if (!res.ok) return null;
-      const release = (await res.json()) as {
-        tag_name: string;
-        body?: string;
-        html_url: string;
-        assets?: { name: string; browser_download_url: string }[];
-      };
-      if (!isNewer(release.tag_name, version)) return null;
-      const apk = release.assets?.find((a) => a.name.endsWith('.apk'));
-      return {
-        version: release.tag_name.replace(/^v/, ''),
-        ...(release.body ? { notes: release.body } : {}),
-        url: apk?.browser_download_url ?? release.html_url,
-      };
+      const found = pickUpdate((await res.json()) as GithubRelease, __APP_VERSION__, version);
+      if (!found) return null;
+      const apk = found.apk ? { version: found.version, url: found.apk } : null;
+      if (!found.screens) return apk;
+
+      // telas que já falharam neste aparelho não são baixadas de novo
+      const { bundleIds: blocked } = await LiveUpdate.getBlockedBundles();
+      if (blocked.includes(found.version)) return apk;
+      const { bundleIds: downloaded } = await LiveUpdate.getDownloadedBundles();
+      if (!downloaded.includes(found.version))
+        await LiveUpdate.downloadBundle({ bundleId: found.version, ...found.screens });
+      // valem na próxima abertura, ou agora se a pessoa quiser
+      await LiveUpdate.setNextBundle({ bundleId: found.version });
+      return { version: found.version, ready: true, install: () => LiveUpdate.reload() };
     } catch {
       return null;
     }

@@ -14,6 +14,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     StatusBar: { overlaysWebView: false },
+    // telas novas baixadas pelo app (ADR 0017): se não abrirem, voltam as do APK
+    LiveUpdate: { readyTimeout: 15_000, autoBlockRolledBackBundles: true, autoDeleteBundles: true },
   },
 };
 

@@ -147,6 +147,11 @@ jobs:
           IFS=. read -r major minor patch <<< "$v"
           echo "name=$v" >> "$GITHUB_OUTPUT"
           echo "code=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
+          echo "native=$(node apps/android/scripts/nativo.mjs)" >> "$GITHUB_OUTPUT"
+
+      # o app instalado baixa este arquivo sozinho, se a parte nativa dele for a mesma (ADR 0017)
+      - name: Empacotar as telas
+        run: bash apps/android/scripts/telas.sh "$GITHUB_WORKSPACE/cifrasync-telas-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.native }}.zip"
 
       - name: Keystore de assinatura
         id: ks
@@ -172,7 +177,7 @@ jobs:
           task=assembleRelease
           [ -z "$ANDROID_KEYSTORE_PATH" ] && task=assembleDebug
           ./gradlew "$task" --no-daemon \
-            -PcifrasyncVersionName=${{ steps.ver.outputs.name }} \
+            -PcifrasyncVersionName=${{ steps.ver.outputs.name }}+${{ steps.ver.outputs.native }} \
             -PcifrasyncVersionCode=${{ steps.ver.outputs.code }}
           apk=$(find app/build/outputs/apk -name '*.apk' | head -1)
           cp "$apk" "$GITHUB_WORKSPACE/cifrasync-${{ steps.ver.outputs.name }}.apk"
@@ -182,6 +187,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" "cifrasync-${{ steps.ver.outputs.name }}.apk" --clobber
+
+      - name: Anexar as telas à release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" cifrasync-telas-*.zip --clobber
 
       - name: Guardar o APK (build de teste)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') || steps.ks.outputs.path == '' }}
