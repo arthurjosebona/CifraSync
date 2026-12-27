@@ -26,6 +26,7 @@ export const router = createBrowserRouter([
       { path: 'grupos', element: page(() => import('./routes/Grupos')) },
       { path: 'grupos/:id', element: page(() => import('./routes/Grupo')) },
       { path: 'canto', element: page(() => import('./routes/Canto')) },
+      { path: 'canto/visor', element: page(() => import('./routes/CantoVisor')) },
       { path: 'canto/notas', element: page(() => import('./routes/CantoNotas')) },
       { path: 'dicionario', element: page(() => import('./routes/Dicionario')) },
       { path: 'configuracoes', element: page(() => import('./routes/Configuracoes')) },
