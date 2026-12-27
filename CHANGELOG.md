@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [0.18.0](https://github.com/arthurjosebona/CifraSync/compare/v0.17.0...v0.18.0) (2026-12-27)
+
+### Funcionalidades
+
+* **canto:** treino guiado, visor de afinação e nova escuta da voz ([#70](https://github.com/arthurjosebona/CifraSync/issues/70)) ([d77d085](https://github.com/arthurjosebona/CifraSync/commit/d77d08510fd1f537c5dda4bc845ce4698c8df1ab))
+* **canto:** o treino acompanha a conta e se junta entre aparelhos; as gravações continuam só no aparelho
+* **canto:** tom da dupla vindo do grupo e lembrete nos dias de treino
+
+### Correções
+
+* **sync:** uma alteração recusada só devolve o registro a quem já podia lê-lo
+
 ## [0.17.0](https://github.com/arthurjosebona/CifraSync/compare/v0.16.0...v0.17.0) (2026-12-26)
 
 ### Funcionalidades
