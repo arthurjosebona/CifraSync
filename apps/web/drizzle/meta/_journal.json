@@ -57,6 +57,13 @@
       "when": 1798247086846,
       "tag": "0007_edicao_em_grupo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798343747182,
+      "tag": "0008_treino_de_canto",
+      "breakpoints": true
     }
   ]
 }

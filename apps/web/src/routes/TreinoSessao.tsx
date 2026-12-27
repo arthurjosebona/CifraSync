@@ -272,11 +272,15 @@ function Running({
       case 'fechar':
         return (
           <Closing
+            training={training}
             player={player}
             prefs={prefs}
-            onDone={(takeId, note) =>
+            onDone={(takeId, phrase, note) =>
               void next((s) => {
-                if (takeId) s.closingTakeId = takeId;
+                if (takeId) {
+                  s.closingTakeId = takeId;
+                  s.closingPhrase = phrase;
+                }
                 if (note) s.note = note;
               })
             }

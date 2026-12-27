@@ -5,13 +5,14 @@
  * - Controle por `version`: base igual à atual → aplica; diferente → conflito.
  * - Conflito em letra ou partitura de música: ninguém perde texto — fica a versão do servidor e a do
  *   aparelho vira uma "cópia de conflito". Nos demais casos vale a última escrita.
+ * - Treino de canto: em conflito nada é gravado; o aparelho junta as duas versões e reenvia.
  */
 import { LIMITS } from '@cifrasync/shared';
 import { and, count, eq, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Db } from '../db/client.js';
-import { appliedMutations, groupMembers, groups } from '../db/schema.js';
+import { appliedMutations, groupMembers, groups, trainings } from '../db/schema.js';
 import { canWrite } from './permissions.js';
 import { SYNC_TABLES, SYNC_TABLE_NAMES, type Row, type SyncTableName } from './tables.js';
 
@@ -103,6 +104,12 @@ async function applyOne(
   if (m.table === 'setlistItems')
     next.addedBy = existing && existing.songId === next.songId ? existing.addedBy : userId;
 
+  // o tom de casa é de cada um: nem o dono do grupo muda o de outra pessoa
+  if (m.table === 'groupMembers') {
+    if (next.userId !== userId) next.homeTone = existing?.homeTone ?? null;
+    if (next.deleted) next.homeTone = null;
+  }
+
   if (!(await canWrite(tx, userId, m.table, existing, next))) {
     return { mid: m.mid, status: 'rejected', reason: 'Sem permissão', row: existing ?? null };
   }
@@ -121,6 +128,7 @@ async function applyOne(
 
   // conflito: o aparelho editou a partir de uma versão antiga
   if (existing.version !== m.baseVersion) {
+    if (m.table === 'trainings') return { mid: m.mid, status: 'conflict', row: existing };
     const contentDiverged =
       m.table === 'songs' &&
       !existing.deleted &&
@@ -166,11 +174,29 @@ export async function push(db: Db, userId: string, body: PushBody): Promise<Muta
         .where(and(eq(appliedMutations.mid, m.mid), eq(appliedMutations.userId, userId)))
         .limit(1);
       if (done) {
-        results.push(done.result as MutationResult);
+        const result = done.result as MutationResult;
+        const [row] =
+          m.table === 'trainings' && result.row
+            ? await tx
+                .select()
+                .from(trainings)
+                .where(and(eq(trainings.id, m.rowId), eq(trainings.userId, userId)))
+            : [];
+        results.push(row ? ({ ...result, row } as unknown as MutationResult) : result);
         continue;
       }
-      const result = await applyOne(tx, userId, body.deviceId, m);
-      await tx.insert(appliedMutations).values({ mid: m.mid, userId, result });
+      const applied = await applyOne(tx, userId, body.deviceId, m);
+      // recusar não pode entregar o treino de outra pessoa
+      const result =
+        m.table === 'trainings' && applied.status === 'rejected' && applied.row?.userId !== userId
+          ? { ...applied, row: null }
+          : applied;
+      // o treino é grande, muda muito e tem dados de saúde: não fica outra cópia aqui
+      const saved =
+        m.table === 'trainings' && result.row
+          ? { ...result, row: { ...result.row, data: {} } }
+          : result;
+      await tx.insert(appliedMutations).values({ mid: m.mid, userId, result: saved });
       results.push(result);
     }
     return results;

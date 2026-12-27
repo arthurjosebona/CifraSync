@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { db, useSongs } from '../../lib/data';
 import { scoreFinder, type Item } from '../../lib/training/content';
 import { dayOf } from '../../lib/training/days';
-import { homeOf, stage0, voiceOf, type History } from '../../lib/training/engine';
+import { homeOf, stage0, voiceBlocked, voiceOf, type History } from '../../lib/training/engine';
 
 /** O dia de hoje; vira sozinho quando a pessoa volta ao app no dia seguinte. */
 export function useToday() {
@@ -27,12 +27,17 @@ export function useToday() {
   return today;
 }
 
-/** Sessão de hoje ou a que atravessou a meia-noite e ainda está aberta. */
-export const currentSession = (sessions: readonly TrainingSession[], today: string) =>
-  sessions.findLast(
+/**
+ * Sessão de hoje ou a que atravessou a meia-noite e ainda está aberta. Com uma em cada aparelho,
+ * vale a que manda descansar: dor sentida no celular também para o treino no computador.
+ */
+export function currentSession(sessions: readonly TrainingSession[], today: string) {
+  const open = sessions.filter(
     (s) =>
       s.day === today || (!s.endedAt && Date.now() - Date.parse(s.startedAt) < 3 * 60 * 60 * 1000),
   );
+  return open.findLast((s) => voiceBlocked(s)) ?? open.at(-1);
+}
 
 /** Tudo o que o treino precisa do aparelho; `undefined` enquanto carrega. */
 export function useTraining() {

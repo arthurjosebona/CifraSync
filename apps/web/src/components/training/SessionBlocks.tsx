@@ -1,4 +1,5 @@
 import { deleteVocalTakes, saveTrainingProfile, saveVocalTake, uuidv7 } from '@cifrasync/sync';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Mic, Play, Square, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -6,6 +7,7 @@ import { db } from '../../lib/data';
 import type { ScorePlayer } from '../../lib/score-player';
 import type { SingingPrefs } from '../../lib/singing-prefs';
 import { CONTENT, getTechnique, line, trainingSongId } from '../../lib/training/content';
+import { dayLabel } from '../../lib/training/days';
 import { HELP } from '../../lib/training/health';
 import { clock } from '../../lib/training/text';
 import { noteOf, TONIC } from '../../lib/training/tone';
@@ -117,20 +119,34 @@ export function TechniqueBlock({
 
 const CLOSING = 30;
 
-/** Grava 30 segundos livres e uma frase de anotação. */
+/** Grava sempre a mesma frase, para comparar com outros dias, e guarda uma anotação. */
 export function Closing({
+  training,
   player,
   prefs,
   onDone,
 }: {
+  training: Training;
   player: ScorePlayer;
   prefs: SingingPrefs;
-  onDone: (takeId: string | null, note: string) => void;
+  onDone: (takeId: string | null, phrase: string, note: string) => void;
 }) {
   const recorder = useRef<{ rec: VoiceRecorder; from: number } | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   const [takeId, setTakeId] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const { profile, sessions, session } = training;
+  const saved = profile?.closingPhrase ?? '';
+  const [draft, setDraft] = useState(profile?.phrase ?? '');
+  // só as que ainda têm o áudio aqui: a sessão pode ter vindo de outro aparelho
+  const earlier = useLiveQuery(async () => {
+    const same = sessions.filter(
+      (s) => s.id !== session?.id && s.closingTakeId && s.closingPhrase === saved,
+    );
+    const here = await db.vocalTakes.bulkGet(same.map((s) => s.closingTakeId!));
+    const found = same.filter((_, i) => here[i]);
+    return found.length > 1 ? [found[0]!, found.at(-1)!] : found;
+  }, [sessions, session?.id, saved]);
   const [failed, setFailed] = useState(false);
   const { play, error } = useTakeAudio(player);
   const voice = useVoiceInput({
@@ -165,7 +181,7 @@ export function Closing({
           createdAt: new Date().toISOString(),
           kind: 'own',
           passage: { bars: [], line: line(''), other: null, semitones: 0, octave: 0, bpm: 60 },
-          lineName: 'Livre',
+          lineName: saved,
           seconds,
           lead: 0,
           size: data.byteLength,
@@ -191,9 +207,45 @@ export function Closing({
     }, 250);
     return () => clearInterval(t);
   }, [recording, player]);
+  if (!saved)
+    return (
+      <Card title="Fechar">
+        <p>
+          Escolha uma frase curta de uma música. Você vai gravar a mesma no fim de todo treino, para
+          comparar os dias.
+        </p>
+        <Field label="Sua frase">
+          <Input value={draft} maxLength={120} onChange={(e) => setDraft(e.target.value)} />
+        </Field>
+        <Button
+          variant="primary"
+          className={next}
+          disabled={!draft.trim()}
+          onClick={() => void saveTrainingProfile(db, { closingPhrase: draft.trim() })}
+        >
+          Usar esta frase
+        </Button>
+        <Button
+          variant="ghost"
+          className="min-h-14 self-start"
+          onClick={() => onDone(null, '', '')}
+        >
+          Terminar sem gravar
+        </Button>
+      </Card>
+    );
   return (
     <Card title="Fechar">
-      <p>Grave até 30 segundos de um trecho que você treinou hoje.</p>
+      <p>Cante a sua frase, sempre no mesmo tom:</p>
+      <p className="text-2xl font-semibold">{saved}</p>
+      <Button
+        className="self-start"
+        disabled={recording}
+        onClick={() => void player.preview([TONIC + training.home], 'piano', undefined, 0.9)}
+      >
+        <Volume2 className="size-4" aria-hidden />
+        Ouvir a nota 1
+      </Button>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           className="min-h-14"
@@ -221,6 +273,17 @@ export function Closing({
           </Button>
         )}
       </div>
+      {!!earlier?.length && takeId && !recording && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted">Compare com</span>
+          {earlier.map((s) => (
+            <Button key={s.id} onClick={() => void play(s.closingTakeId!)}>
+              <Play className="size-4" aria-hidden />
+              {dayLabel(s.day)}
+            </Button>
+          ))}
+        </div>
+      )}
       {(voice.error ?? error ?? failed) && (
         <p role="alert" className="text-sm text-danger">
           {voice.error ?? error ?? 'Não foi possível guardar a gravação. Verifique o espaço livre.'}
@@ -233,7 +296,7 @@ export function Closing({
         variant="primary"
         className={next}
         disabled={recording}
-        onClick={() => onDone(takeId, note.trim())}
+        onClick={() => onDone(takeId, saved, note.trim())}
       >
         Terminar o treino
       </Button>

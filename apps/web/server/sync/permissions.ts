@@ -13,6 +13,7 @@
  * |                                        | se aberto, todos os membros do grupo              |
  * | Abrir ou fechar repertório             | Só quem o compartilhou                            |
  * | Configurações                          | Só o próprio usuário                              |
+ * | Treino de canto                        | Só a própria pessoa                               |
  * | Grupo (nome)                           | Dono do grupo                                     |
  * | Membros e papéis                       | Dono do grupo (o membro pode sair / aceitar)      |
  * | Compartilhar repertório no grupo       | Dono/editor que é dono do repertório              |
@@ -203,6 +204,14 @@ export async function canWrite(
 
     case 'userSettings':
       return next.userId === userId && (!existing || existing.userId === userId);
+
+    case 'trainings':
+      // o perfil é um por conta: tem o id dela, para dois aparelhos não criarem dois
+      return (
+        next.userId === userId &&
+        (!existing || (existing.userId === userId && existing.kind === next.kind)) &&
+        (next.kind === 'perfil') === (next.id === userId)
+      );
 
     case 'setlists':
       if (!existing) return next.ownerId === userId;

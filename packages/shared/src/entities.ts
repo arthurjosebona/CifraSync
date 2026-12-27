@@ -106,6 +106,8 @@ export const GroupMember = SyncColumns.extend({
   userId: Id,
   role: GroupRole,
   status: z.enum(['pending', 'active']),
+  /** Tom de casa no canto (semitons sobre G3), só de quem escolheu mostrar a este grupo. */
+  homeTone: z.number().int().min(-30).max(24).nullable().default(null),
 });
 export type GroupMember = z.infer<typeof GroupMember>;
 
@@ -204,6 +206,20 @@ export const RhythmMix = SyncColumns.extend({
   channels: MixChannels,
 });
 export type RhythmMix = z.infer<typeof RhythmMix>;
+
+export const TRAINING_KINDS = ['perfil', 'sessao', 'registro'] as const;
+/**
+ * Treino de canto: perfil (um por conta, com o id dela), sessões, medidas e testes. Tem dados de
+ * saúde: só a própria pessoa recebe, nunca um grupo.
+ */
+export const Training = SyncColumns.extend({
+  userId: Id,
+  kind: z.enum(TRAINING_KINDS),
+  data: z
+    .record(z.string(), z.unknown())
+    .refine((d) => JSON.stringify(d).length <= LIMITS.trainingMaxChars, 'Treino grande demais'),
+});
+export type Training = z.infer<typeof Training>;
 
 /** Perfil público mínimo de um usuário (membros de grupo, busca por nome de usuário). */
 export const Profile = z.object({

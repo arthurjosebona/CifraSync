@@ -1,0 +1,49 @@
+/** Junta o mesmo registro do treino mudado em dois aparelhos. */
+import type { TrainingAttempt, TrainingSession } from './training';
+
+type Data = Record<string, unknown>;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Campo a campo: vale o deste aparelho no que ele mudou, e o da conta no resto. */
+function byField(base: Data | undefined, mine: Data, theirs: Data): Data {
+  const out: Data = {};
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const own = base ? !same(mine[k], base[k]) : (theirs[k] ?? null) === null;
+    const v = own ? mine[k] : theirs[k];
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
+function sessions(
+  base: Data | undefined,
+  mine: TrainingSession,
+  theirs: TrainingSession,
+): TrainingSession {
+  const attempts = new Map<string, TrainingAttempt>(theirs.attempts.map((a) => [a.id, a]));
+  for (const a of mine.attempts)
+    if (a.judged !== null || !attempts.has(a.id)) attempts.set(a.id, a);
+  const out = byField(base, mine as never, theirs as never) as unknown as TrainingSession;
+  const pain = [mine.painAt, theirs.painAt].filter((p) => p !== undefined).sort()[0];
+  const ended = mine.endedAt ?? theirs.endedAt;
+  return {
+    ...out,
+    attempts: [...attempts.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)),
+    extras: [...new Set([...theirs.extras, ...mine.extras])],
+    block: Math.max(mine.block, theirs.block),
+    check: out.check ?? mine.check ?? theirs.check,
+    // dor registrada em qualquer aparelho nunca some
+    ...(pain ? { painAt: pain } : {}),
+    ...(ended ? { endedAt: ended } : {}),
+  };
+}
+
+export function mergeTrainingData(
+  kind: string,
+  base: Data | undefined,
+  mine: Data,
+  theirs: Data,
+): Data {
+  if (kind === 'sessao') return sessions(base, mine as never, theirs as never) as never;
+  return byField(base, mine, theirs);
+}

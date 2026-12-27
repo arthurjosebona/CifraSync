@@ -250,6 +250,9 @@ importers:
       '@capacitor/filesystem':
         specifier: ^8.1.5
         version: 8.1.5(@capacitor/core@8.6.2)
+      '@capacitor/local-notifications':
+        specifier: ^8.3.2
+        version: 8.3.2(@capacitor/core@8.6.2)
       '@capacitor/preferences':
         specifier: ^8.0.1
         version: 8.0.1(@capacitor/core@8.6.2)
@@ -287,6 +290,9 @@ importers:
       '@capacitor/filesystem':
         specifier: 8.1.5
         version: 8.1.5(@capacitor/core@8.6.2)
+      '@capacitor/local-notifications':
+        specifier: 8.3.2
+        version: 8.3.2(@capacitor/core@8.6.2)
       '@capacitor/preferences':
         specifier: 8.0.1
         version: 8.0.1(@capacitor/core@8.6.2)
@@ -1101,6 +1107,11 @@ packages:
 
   '@capacitor/filesystem@8.1.5':
     resolution: {integrity: sha512-m1RkI8L83NJeppEKyRWioK3MDp2vjlA+QfUQcF8/xRlcXNC2HYxqoyYJ+K4M0EcVovy+g+4F24S05+bhK4Vgdg==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+
+  '@capacitor/local-notifications@8.3.2':
+    resolution: {integrity: sha512-hTb0meLMTqsIzGRNAnA3m5Vg6DDZnIw6sYpVH30BvicYrWsfSmmxMnvprasL6n3D120aCOOx+dhON0vPLAQPsA==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
@@ -5812,6 +5823,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.6.2
       '@capacitor/synapse': 1.0.4
+
+  '@capacitor/local-notifications@8.3.2(@capacitor/core@8.6.2)':
+    dependencies:
+      '@capacitor/core': 8.6.2
 
   '@capacitor/preferences@8.0.1(@capacitor/core@8.6.2)':
     dependencies:

@@ -83,6 +83,7 @@ test('já fez o teste: vê o treino, faz a sessão curta e continua de onde paro
 
   await expect(page.getByText('Aquecimento', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Voz aquecida' }).click();
+  await expect(page.getByText(/^2 de 2/)).toBeVisible();
 
   // reabrir continua do mesmo bloco
   await page.goto('/canto');
@@ -184,4 +185,29 @@ test('visor: mostra a nota sem parar, congela e volta', async ({ page }) => {
   await page.getByRole('button', { name: 'Voltar ao vivo' }).click();
   await page.getByRole('button', { name: 'Desligar microfone' }).click();
   await expect(page.getByRole('button', { name: 'Ligar microfone' })).toBeVisible();
+});
+
+test('lembrete: avisa na hora marcada, no dia de treino', async ({ page }) => {
+  await page.addInitScript(() => {
+    const shown: string[] = [];
+    class Fake {
+      static permission = 'granted';
+      static requestPermission = async () => 'granted';
+      constructor(title: string) {
+        shown.push(title);
+      }
+    }
+    Object.assign(window, { Notification: Fake, shown });
+  });
+  await page.clock.install({ time: new Date('2027-01-06T18:58:00') });
+  await inform(page);
+  await expect(page.getByRole('link', { name: /Começar ·/ })).toBeVisible();
+  await page.goto('/canto/treino/perfil');
+  await page.getByRole('button', { name: 'Ligar lembrete' }).click();
+  await expect(page.getByRole('button', { name: 'Ligado' })).toBeVisible();
+  const shown = () => page.evaluate(() => (window as unknown as { shown: string[] }).shown);
+  await page.clock.runFor(60_000);
+  expect(await shown()).toEqual([]);
+  await page.clock.runFor(70_000);
+  expect(await shown()).toEqual(['Treino de canto']);
 });

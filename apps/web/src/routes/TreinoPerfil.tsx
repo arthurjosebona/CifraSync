@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { Page } from '../components/Page';
 import { InputFields, noteName } from '../components/singing/parts';
+import { ReminderCard } from '../components/training/Reminder';
 import { Card, LinkButton } from '../components/training/ui';
 import { useTraining } from '../components/training/useTraining';
 import { Button, Field, Input, Select } from '../components/ui';
@@ -78,6 +79,7 @@ export default function TreinoPerfil() {
                 </Button>
               </Card>
             )}
+            <ReminderCard days={profile.days} />
             <Card title="Rotina">
               <fieldset>
                 <legend className="mb-2 text-sm">Dias de treino, até 5 por semana</legend>
@@ -111,6 +113,16 @@ export default function TreinoPerfil() {
                   }
                 />
               </Field>
+              <Field label="Frase do fim do treino">
+                <Input
+                  key={profile.closingPhrase ?? ''}
+                  defaultValue={profile.closingPhrase ?? ''}
+                  maxLength={120}
+                  onBlur={(e) =>
+                    void saveTrainingProfile(db, { closingPhrase: e.currentTarget.value.trim() })
+                  }
+                />
+              </Field>
               <Field label="Aquecimento">
                 <Select
                   value={profile.warmup}
@@ -139,8 +151,9 @@ export default function TreinoPerfil() {
         )}
         <Card title="Meus dados">
           <p className="text-sm text-muted">
-            O histórico está só neste aparelho e não entra na sincronização. O arquivo leva medidas,
-            testes e sessões, inclusive a checagem de saúde; as gravações ficam de fora.
+            Com a conta ligada, medidas, testes e sessões vão para os seus outros aparelhos,
+            inclusive a checagem de saúde. Só você vê: nem o grupo nem o parceiro recebem. As
+            gravações ficam só neste aparelho e não entram no arquivo exportado.
           </p>
           {message && <p role="status">{message}</p>}
           <div className="flex flex-wrap gap-2">
@@ -164,7 +177,7 @@ export default function TreinoPerfil() {
                 onClick={() => {
                   if (
                     confirm(
-                      'Apagar todos os dados do treino, com medidas, histórico e gravações do treino? Eles só existem neste aparelho.',
+                      'Apagar todos os dados do treino, com medidas, histórico e as gravações do treino feitas neste aparelho? Eles somem também da conta e dos seus outros aparelhos. Não dá para desfazer.',
                     )
                   )
                     act(() => clearTraining(db).then(() => 'Dados do treino apagados.'));

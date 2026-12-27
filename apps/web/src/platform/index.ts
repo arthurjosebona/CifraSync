@@ -24,8 +24,11 @@ export function detectPlatform(): PlatformKind {
 
 let current: Platform = webPlatform;
 
-/** Carrega a implementação nativa, se houver. Chamado uma vez na inicialização. */
-export async function initPlatform(): Promise<Platform> {
+let ready: Promise<Platform> | undefined;
+/** Carrega a implementação nativa, se houver, uma vez só. */
+export const initPlatform = (): Promise<Platform> => (ready ??= load());
+
+async function load(): Promise<Platform> {
   const kind = detectPlatform();
   if (kind === 'desktop') {
     current = (await import('./desktop')).desktopPlatform;

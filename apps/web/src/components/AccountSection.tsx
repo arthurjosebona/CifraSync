@@ -1,12 +1,10 @@
 import { isInternalEmail } from '@cifrasync/shared';
-import { listTrainingSessions } from '@cifrasync/sync';
 import { KeyRound, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { deleteAccount, signOut, useAccount, useAccountStatus } from '../lib/account';
 import { ChangePasswordForm } from './ChangePassword';
-import { db } from '../lib/data';
 import { syncEngine, useSyncState } from '../lib/sync';
 import { SyncIndicator } from './SyncIndicator';
 import { Button } from './ui';
@@ -103,13 +101,12 @@ export function AccountSection() {
             <Button
               onClick={async () => {
                 const pending = syncEngine.getState().pending;
-                const training = (await listTrainingSessions(db)).length > 0;
                 const warn = pending
                   ? `\n\nAtenção: ${pending} alteração(ões) ainda não foram enviadas e serão perdidas.`
                   : '';
                 if (
                   !confirm(
-                    `Sair da conta? Os dados deste aparelho serão apagados (continuam na conta), menos os áudios de playback, as gravações de canto e o histórico do treino de canto, que ficam só aqui e serão perdidos.${training ? '\n\nPara guardar o treino, cancele e use Canto, Perfil do treino, Exportar.' : ''}${warn}`,
+                    `Sair da conta? Os dados deste aparelho serão apagados (continuam na conta), menos os áudios de playback e as gravações de canto, que ficam só aqui e serão perdidos.${warn}`,
                   )
                 )
                   return;

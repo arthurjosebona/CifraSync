@@ -139,6 +139,7 @@ function readSession(v: Obj): TrainingSession | null {
     extras: strings(v.extras),
     painAt: isDate(v.painAt) ? v.painAt : undefined,
     note: isText(v.note) ? v.note.slice(0, 500) : undefined,
+    closingPhrase: isText(v.closingPhrase) ? v.closingPhrase.slice(0, 200) : undefined,
     attempts: list(v.attempts).flatMap((a) => {
       if (!isText(a.id) || !isText(a.itemId) || !isText(a.block)) return [];
       return [
@@ -192,10 +193,10 @@ function readProfile(v: unknown): Partial<TrainingProfile> | null {
     entry: (['zero', 'informado'] as const).find((e) => e === v.entry),
     home: int(v.home, -30, 24),
     homeSince: isDay(v.homeSince) ? v.homeSince : undefined,
-    duo: int(v.duo, -30, 24),
     partnerHome: int(v.partnerHome, -30, 24),
     days,
     phrase: isText(v.phrase) ? v.phrase.slice(0, 200) : undefined,
+    closingPhrase: isText(v.closingPhrase) ? v.closingPhrase.slice(0, 200) : undefined,
     warmup: CONTENT.aquecimentos.find((a) => a.id === v.warmup)?.id,
     screened: isObj(v.screened)
       ? { effort: v.screened.effort === true, hoarse: v.screened.hoarse === true }

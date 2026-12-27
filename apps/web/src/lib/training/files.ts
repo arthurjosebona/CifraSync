@@ -4,6 +4,8 @@ import {
   listTrainingRecords,
   listTrainingSessions,
   saveTrainingProfile,
+  saveTrainingRecord,
+  saveTrainingSession,
   type CifraDB,
 } from '@cifrasync/sync';
 
@@ -28,30 +30,33 @@ export async function saveTrainingFile(): Promise<void> {
 /** Junta ao que já existe. O que já está no aparelho não é trocado nem repetido. */
 export async function mergeTraining(target: CifraDB, data: TrainingData): Promise<number> {
   let added = 0;
-  await target.transaction(
-    'rw',
-    [target.trainingProfile, target.trainingRecords, target.trainingSessions],
-    async () => {
-      const records = new Set(await target.trainingRecords.toCollection().primaryKeys());
-      const sessions = new Set(await target.trainingSessions.toCollection().primaryKeys());
-      const newRecords = data.records.filter((r) => !records.has(r.id));
-      const newSessions = data.sessions.filter((s) => !sessions.has(s.id));
-      await target.trainingRecords.bulkPut(newRecords);
-      await target.trainingSessions.bulkPut(newSessions);
-      added = newRecords.length + newSessions.length;
-      const mine = await target.trainingProfile.get('eu');
-      const all = await listTrainingRecords(target);
-      const home = all.filter((r) => r.kind === 'voz' && r.home !== undefined).at(-1);
-      const complete = voiceOf(all) && all.some((r) => r.kind === 'inicial');
-      await saveTrainingProfile(target, {
-        ...data.profile,
-        ...mine,
-        // com medidas e teste no arquivo, não há por que medir de novo
-        ...(complete ? { entry: 'informado' as const } : {}),
-        home: mine?.home ?? data.profile?.home ?? (home?.kind === 'voz' ? home.home! : null),
-      });
-    },
-  );
+  await target.transaction('rw', [target.trainings, target.outbox, target.meta], async () => {
+    const records = new Set((await listTrainingRecords(target)).map((r) => r.id));
+    const sessions = new Set((await listTrainingSessions(target)).map((s) => s.id));
+    for (const r of data.records)
+      if (!records.has(r.id)) {
+        records.add(r.id);
+        await saveTrainingRecord(target, r);
+        added++;
+      }
+    for (const s of data.sessions)
+      if (!sessions.has(s.id)) {
+        sessions.add(s.id);
+        await saveTrainingSession(target, s);
+        added++;
+      }
+    const mine = await getTrainingProfile(target);
+    const all = await listTrainingRecords(target);
+    const home = all.filter((r) => r.kind === 'voz' && r.home !== undefined).at(-1);
+    const complete = voiceOf(all) && all.some((r) => r.kind === 'inicial');
+    await saveTrainingProfile(target, {
+      ...data.profile,
+      ...mine,
+      // com medidas e teste no arquivo, não há por que medir de novo
+      ...(complete ? { entry: 'informado' as const } : {}),
+      home: mine?.home ?? data.profile?.home ?? (home?.kind === 'voz' ? home.home! : null),
+    });
+  });
   return added;
 }
 

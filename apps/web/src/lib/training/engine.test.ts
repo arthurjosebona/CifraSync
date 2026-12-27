@@ -61,7 +61,6 @@ const history = (
     id: 'eu',
     entry: 'informado',
     home: -6,
-    duo: null,
     days: [1, 2, 3, 4, 5],
     phrase: '',
     warmup: 'canudo',

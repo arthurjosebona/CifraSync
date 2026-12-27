@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router';
 
 import { ChangePasswordGate } from './ChangePassword';
 import { SyncIndicator } from './SyncIndicator';
+import { ReminderScheduler } from './training/Reminder';
 
 const NAV = [
   { to: '/', label: 'Músicas', icon: BookOpen, end: true },
@@ -66,6 +67,7 @@ export function AppShell() {
         </nav>
       </div>
       <ChangePasswordGate />
+      <ReminderScheduler />
     </div>
   );
 }

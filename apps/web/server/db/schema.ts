@@ -194,6 +194,7 @@ export const groupMembers = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     role: text('role', { enum: ['owner', 'editor', 'member'] }).notNull(),
     status: text('status', { enum: ['pending', 'active'] }).notNull(),
+    homeTone: integer('home_tone'),
   },
   (t) => [
     uniqueIndex('group_members_group_user_uq').on(t.groupId, t.userId),
@@ -291,6 +292,19 @@ export const userSettings = pgTable(
     data: jsonb('data').notNull().default({}),
   },
   (t) => [index('user_settings_user_seq_idx').on(t.userId, t.seq)],
+);
+
+export const trainings = pgTable(
+  'trainings',
+  {
+    ...syncColumns(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['perfil', 'sessao', 'registro'] }).notNull(),
+    data: jsonb('data').notNull().default({}),
+  },
+  (t) => [index('trainings_user_seq_idx').on(t.userId, t.seq)],
 );
 
 /** Mutações já aplicadas (idempotência do push); limpas após 7 dias. */

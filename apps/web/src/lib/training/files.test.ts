@@ -73,12 +73,11 @@ it('importa, não duplica, exporta para outro aparelho e apaga só o treino', as
   await saveVocalTake(db, take('t2', 'musica'), { data: new ArrayBuffer(2) });
   await clearTraining(db);
   expect(await getTrainingProfile(db)).toBeUndefined();
-  expect(await db.trainingSessions.count()).toBe(0);
+  expect(await listTrainingSessions(db)).toEqual([]);
+  expect((await db.trainings.toArray()).every((r) => Object.keys(r.data).length === 0)).toBe(true);
   expect((await db.vocalTakes.toArray()).map((t) => t.id)).toEqual(['t2']);
 
   // sair da conta não deixa nada para a próxima
   await clearAccountData(other);
-  expect(await other.trainingProfile.count()).toBe(0);
-  expect(await other.trainingRecords.count()).toBe(0);
-  expect(await other.trainingSessions.count()).toBe(0);
+  expect(await other.trainings.count()).toBe(0);
 });

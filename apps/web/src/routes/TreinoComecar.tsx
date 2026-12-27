@@ -92,7 +92,8 @@ export default function TreinoComecar() {
             </Button>
           </div>
           <p className="text-sm text-muted">
-            O histórico do treino fica só neste aparelho. Dá para exportar quando quiser.
+            Com a conta ligada, o treino vai para os seus outros aparelhos, inclusive a checagem de
+            saúde. Só você vê. As gravações ficam neste aparelho.
           </p>
         </Card>
       </Page>

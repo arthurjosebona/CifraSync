@@ -1,9 +1,12 @@
 /**
- * Treino de canto: o que fica guardado. Só neste aparelho por enquanto, em formato pronto para
- * sincronizar: ids UUID v7 e linhas que só crescem. O estado dos exercícios não é guardado: sai do
- * histórico.
+ * Treino de canto: o que fica guardado. Vai para a conta da pessoa e só dela; as gravações ficam no
+ * aparelho. O estado dos exercícios não é guardado: sai do histórico.
  */
+import type { Training } from '@cifrasync/shared';
+
 import type { CifraDB, VocalVerdict } from './db';
+import { uuidv7 } from './ids';
+import { enqueue, getCurrentUserId, newSyncColumns, stamp, type SyncRow } from './repo';
 
 /** Dia local da pessoa: "2026-01-31". */
 export type Day = string;
@@ -16,16 +19,19 @@ export interface TrainingProfile {
   home: number | null;
   /** Dia em que o tom de casa mudou: o que é mais antigo volta a ser conferido a frio. */
   homeSince?: Day;
-  /** Tônica combinada para os duetos, na mesma conta. */
-  duo: number | null;
   /** Tônica de casa do parceiro, informada, para sugerir a da dupla. */
   partnerHome?: number | null;
+  /** Grupo de onde vem o tom do parceiro, e qual dos membros é ele. */
+  duoGroup?: string | null;
+  duoPartner?: string | null;
   /** O que a dupla combinou treinar. */
   task?: { itemId: string; bpm: number; hold: 'eu' | 'parceiro' } | null;
   /** Dias de treino: 0 = domingo. */
   days: number[];
   /** Frase aguda curta da checagem, sempre a mesma. */
   phrase: string;
+  /** Frase gravada no fim de todo treino, para comparar os dias. */
+  closingPhrase?: string;
   warmup: string;
   /** Quando um profissional liberou o canto depois de rouquidão longa. */
   clearedOn?: Day;
@@ -127,6 +133,8 @@ export interface TrainingSession {
   painAt?: string;
   note?: string;
   closingTakeId?: string;
+  /** Frase cantada na gravação do fim. */
+  closingPhrase?: string;
 }
 
 interface RecordBase {
@@ -179,73 +187,124 @@ export interface ConditionsTest extends RecordBase {
 }
 export type TrainingRecord = VoiceMeasure | InitialTest | StageTest | ConditionsTest;
 
-export const getTrainingProfile = (db: CifraDB) => db.trainingProfile.get('eu');
+const rowsOf = async (db: CifraDB, kind: Training['kind']) =>
+  (await db.trainings.where('kind').equals(kind).toArray()).filter((r) => !r.deleted);
+
+const tables = (db: CifraDB) => [db.trainings, db.outbox, db.meta];
+
+/** Grava o registro e o põe na fila de envio, na mesma transação. */
+async function put(db: CifraDB, kind: Training['kind'], old: Training | undefined, data: object) {
+  const userId = await getCurrentUserId(db);
+  const row = await stamp(db, {
+    ...(old ?? { ...newSyncColumns(kind === 'perfil' ? userId : uuidv7()), updatedByDevice: '' }),
+    userId,
+    kind,
+    deleted: false,
+    data: { ...data },
+  });
+  await db.trainings.put(row);
+  await enqueue(
+    db,
+    'trainings',
+    'upsert',
+    row as unknown as SyncRow,
+    old && !old.deleted ? (old as unknown as SyncRow) : undefined,
+  );
+}
+
+const findById = (db: CifraDB, kind: Training['kind'], id: string) =>
+  db.trainings
+    .where('data.id')
+    .equals(id)
+    .filter((r) => r.kind === kind && !r.deleted)
+    .first();
+
+export const getTrainingProfile = async (db: CifraDB): Promise<TrainingProfile | undefined> =>
+  (await rowsOf(db, 'perfil'))[0]?.data as TrainingProfile | undefined;
 
 export async function saveTrainingProfile(
   db: CifraDB,
   patch: Partial<Omit<TrainingProfile, 'id' | 'createdAt'>>,
 ): Promise<void> {
-  await db.transaction('rw', db.trainingProfile, async () => {
-    const old = await db.trainingProfile.get('eu');
-    await db.trainingProfile.put({
+  await db.transaction('rw', tables(db), async () => {
+    const old = await db.trainings.get(await getCurrentUserId(db));
+    await put(db, 'perfil', old, {
       entry: 'zero',
       home: null,
-      duo: null,
       days: [1, 2, 3, 4, 5],
       phrase: '',
       warmup: 'canudo',
       hiddenVideos: [],
       links: [],
       createdAt: new Date().toISOString(),
-      ...old,
+      ...(old && !old.deleted ? old.data : {}),
       ...patch,
       id: 'eu',
     });
   });
 }
 
-/** Da mais antiga para a mais nova. */
-export const listTrainingSessions = (db: CifraDB) =>
-  db.trainingSessions.toArray().then((all) => all.sort((a, b) => cmp(a.startedAt, b.startedAt)));
+/** O mesmo arquivo importado em dois aparelhos vira duas linhas: vale uma. */
+const unique = <T extends { id: string }>(rows: Training[]) => [
+  ...new Map(rows.map((r) => [r.data.id, r.data as unknown as T])).values(),
+];
 
-export const listTrainingRecords = (db: CifraDB) =>
-  db.trainingRecords.toArray().then((all) => all.sort((a, b) => cmp(a.createdAt, b.createdAt)));
+/** Da mais antiga para a mais nova. */
+export const listTrainingSessions = async (db: CifraDB) =>
+  unique<TrainingSession>(await rowsOf(db, 'sessao')).sort((a, b) => cmp(a.startedAt, b.startedAt));
+
+export const listTrainingRecords = async (db: CifraDB) =>
+  unique<TrainingRecord>(await rowsOf(db, 'registro')).sort((a, b) =>
+    cmp(a.createdAt, b.createdAt),
+  );
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export const saveTrainingSession = (db: CifraDB, s: TrainingSession) => db.trainingSessions.put(s);
+export const saveTrainingSession = (db: CifraDB, s: TrainingSession) =>
+  db.transaction('rw', tables(db), async () =>
+    put(db, 'sessao', await findById(db, 'sessao', s.id), s),
+  );
 
 /** Altera a sessão a partir do que está guardado, sem perder tentativas salvas no meio. */
 export const updateTrainingSession = (
   db: CifraDB,
   id: string,
   change: (s: TrainingSession) => void,
-) => db.trainingSessions.where('id').equals(id).modify(change);
+) =>
+  db.transaction('rw', tables(db), async () => {
+    const old = await findById(db, 'sessao', id);
+    if (!old) return;
+    const data = structuredClone(old.data) as unknown as TrainingSession;
+    change(data);
+    await put(db, 'sessao', old, data);
+  });
 
-export const saveTrainingRecord = (db: CifraDB, r: TrainingRecord) => db.trainingRecords.put(r);
-
-export async function clearTraining(db: CifraDB): Promise<void> {
-  await db.transaction(
-    'rw',
-    [db.trainingProfile, db.trainingSessions, db.trainingRecords, db.vocalTakes, db.vocalAudio],
-    async () => {
-      const sessions = await db.trainingSessions.toArray();
-      const tests = await db.trainingRecords.toArray();
-      const takes = [
-        ...sessions.flatMap((s) => [
-          ...s.attempts.flatMap((a) => (a.takeId ? [a.takeId] : [])),
-          ...(s.closingTakeId ? [s.closingTakeId] : []),
-        ]),
-        ...tests.flatMap((t) => (t.kind === 'inicial' && t.takeId ? [t.takeId] : [])),
-      ];
-      // as das partituras do treino, inclusive as recebidas do parceiro
-      const embedded = await db.vocalTakes.where('songId').startsWith('treino:').primaryKeys();
-      takes.push(...embedded);
-      await db.vocalTakes.bulkDelete(takes);
-      await db.vocalAudio.bulkDelete(takes);
-      await db.trainingProfile.clear();
-      await db.trainingSessions.clear();
-      await db.trainingRecords.clear();
-    },
+export const saveTrainingRecord = (db: CifraDB, r: TrainingRecord) =>
+  db.transaction('rw', tables(db), async () =>
+    put(db, 'registro', await findById(db, 'registro', r.id), r),
   );
+
+/** Apaga o treino aqui e na conta; o conteúdo sai também do servidor. */
+export async function clearTraining(db: CifraDB): Promise<void> {
+  await db.transaction('rw', [...tables(db), db.vocalTakes, db.vocalAudio], async () => {
+    const sessions = await listTrainingSessions(db);
+    const tests = await listTrainingRecords(db);
+    const takes = [
+      ...sessions.flatMap((s) => [
+        ...s.attempts.flatMap((a) => (a.takeId ? [a.takeId] : [])),
+        ...(s.closingTakeId ? [s.closingTakeId] : []),
+      ]),
+      ...tests.flatMap((t) => (t.kind === 'inicial' && t.takeId ? [t.takeId] : [])),
+      // as das partituras do treino, inclusive as recebidas do parceiro
+      ...(await db.vocalTakes.where('songId').startsWith('treino:').primaryKeys()),
+    ];
+    await db.vocalTakes.bulkDelete(takes);
+    await db.vocalAudio.bulkDelete(takes);
+    for (const old of await db.trainings.toArray()) {
+      if (old.deleted) continue;
+      const row = await stamp(db, { ...old, deleted: true, data: {} });
+      await db.trainings.put(row);
+      await enqueue(db, 'trainings', 'delete', row as unknown as SyncRow);
+    }
+  });
 }

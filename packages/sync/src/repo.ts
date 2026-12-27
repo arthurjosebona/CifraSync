@@ -86,10 +86,10 @@ export async function ensureIdentity(db: CifraDB): Promise<{ deviceId: string; u
 // Escrita com fila de mutações
 // ---------------------------------------------------------------------------
 
-type Row = SyncColumns & Record<string, unknown>;
+export type SyncRow = SyncColumns & Record<string, unknown>;
 
 /** Remove campos que só existem localmente antes de enviar ao servidor. */
-function toWire(row: Row): Record<string, unknown> {
+function toWire(row: SyncRow): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) if (!k.startsWith('_') && k !== 'seq') out[k] = v;
   return out;
@@ -99,13 +99,13 @@ function toWire(row: Row): Record<string, unknown> {
  * Enfileira a mutação. Se já existe uma pendente (não em envio) para o mesmo registro,
  * substitui os dados por estes — o servidor recebe só o estado final.
  */
-async function enqueue(
+export async function enqueue(
   db: CifraDB,
   table: SyncedTable,
   op: Mutation['op'],
-  row: Row,
+  row: SyncRow,
   /** Como o registro estava antes desta edição, para juntar com a edição de outra pessoa. */
-  before?: Row,
+  before?: SyncRow,
 ) {
   const pending = await db.outbox
     .where('[table+rowId]')
@@ -130,11 +130,11 @@ async function enqueue(
   });
 }
 
-async function stamp<T extends SyncColumns>(db: CifraDB, row: T): Promise<T> {
+export async function stamp<T extends SyncColumns>(db: CifraDB, row: T): Promise<T> {
   return { ...row, updatedAt: new Date().toISOString(), updatedByDevice: await getDeviceId(db) };
 }
 
-function newSyncColumns(id = uuidv7()): Omit<SyncColumns, 'updatedByDevice'> {
+export function newSyncColumns(id = uuidv7()): Omit<SyncColumns, 'updatedByDevice'> {
   return { id, version: 0, seq: null, deleted: false, updatedAt: new Date().toISOString() };
 }
 
@@ -173,8 +173,8 @@ export async function saveSong(db: CifraDB, input: SongInput): Promise<Song> {
       db,
       'songs',
       'upsert',
-      merged as unknown as Row,
-      existing && (stripLocal(existing) as unknown as Row),
+      merged as unknown as SyncRow,
+      existing && (stripLocal(existing) as unknown as SyncRow),
     );
     return merged;
   });
@@ -195,7 +195,7 @@ export async function deleteSong(db: CifraDB, id: string): Promise<void> {
     await db.songRhythms.where('songId').equals(id).delete();
     const row = await stamp(db, { ...stripLocal(s), deleted: true });
     await db.songs.put({ ...row, _words: [] });
-    await enqueue(db, 'songs', 'delete', row as unknown as Row);
+    await enqueue(db, 'songs', 'delete', row as unknown as SyncRow);
   });
 }
 
@@ -304,7 +304,7 @@ export async function saveSongSync(db: CifraDB, input: SongSyncInput): Promise<v
       deleted: false,
     } satisfies SongSync);
     await db.songSyncs.put(row);
-    await enqueue(db, 'songSyncs', 'upsert', row as unknown as Row);
+    await enqueue(db, 'songSyncs', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -364,7 +364,7 @@ export async function saveSongRhythm(
       deleted: false,
     } satisfies SongRhythm);
     await db.songRhythms.put(row);
-    await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
+    await enqueue(db, 'songRhythms', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -384,7 +384,7 @@ export async function saveExtraRhythm(
       userId: await getCurrentUserId(db),
     });
     await db.songRhythms.put(row);
-    await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
+    await enqueue(db, 'songRhythms', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -399,7 +399,7 @@ export async function setOwnRhythmActive(
     if (!own || own.active === active) return;
     const row = await stamp(db, { ...own, active });
     await db.songRhythms.put(row);
-    await enqueue(db, 'songRhythms', 'upsert', row as unknown as Row);
+    await enqueue(db, 'songRhythms', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -414,7 +414,7 @@ export async function deleteSongRhythm(db: CifraDB, id: string): Promise<void> {
       userId: await getCurrentUserId(db),
     });
     await db.songRhythms.put(row);
-    await enqueue(db, 'songRhythms', 'delete', row as unknown as Row);
+    await enqueue(db, 'songRhythms', 'delete', row as unknown as SyncRow);
   });
 }
 
@@ -442,7 +442,7 @@ export async function saveRhythmMix(db: CifraDB, input: RhythmMixInput): Promise
       deleted: false,
     } satisfies RhythmMix);
     await db.rhythmMixes.put(row);
-    await enqueue(db, 'rhythmMixes', 'upsert', row as unknown as Row);
+    await enqueue(db, 'rhythmMixes', 'upsert', row as unknown as SyncRow);
     return row;
   });
 }
@@ -453,7 +453,7 @@ export async function deleteRhythmMix(db: CifraDB, id: string): Promise<void> {
     if (!existing || existing.deleted) return;
     const row = await stamp(db, { ...existing, deleted: true });
     await db.rhythmMixes.put(row);
-    await enqueue(db, 'rhythmMixes', 'delete', row as unknown as Row);
+    await enqueue(db, 'rhythmMixes', 'delete', row as unknown as SyncRow);
   });
 }
 
@@ -525,7 +525,7 @@ export async function saveSetlist(db: CifraDB, input: SetlistInput): Promise<Set
     const { id: _id, ...fields } = input;
     const row = await stamp(db, { ...base, ...fields });
     await db.setlists.put(row);
-    await enqueue(db, 'setlists', 'upsert', row as unknown as Row);
+    await enqueue(db, 'setlists', 'upsert', row as unknown as SyncRow);
     return row;
   });
 }
@@ -537,12 +537,12 @@ export async function deleteSetlist(db: CifraDB, id: string): Promise<void> {
     if (!s || s.deleted) return;
     const row = await stamp(db, { ...s, deleted: true });
     await db.setlists.put(row);
-    await enqueue(db, 'setlists', 'delete', row as unknown as Row);
+    await enqueue(db, 'setlists', 'delete', row as unknown as SyncRow);
     const items = await db.setlistItems.where('setlistId').equals(id).toArray();
     for (const it of items.filter((i) => !i.deleted)) {
       const r = await stamp(db, { ...it, deleted: true });
       await db.setlistItems.put(r);
-      await enqueue(db, 'setlistItems', 'delete', r as unknown as Row);
+      await enqueue(db, 'setlistItems', 'delete', r as unknown as SyncRow);
     }
   });
 }
@@ -609,7 +609,7 @@ export async function addSetlistItem(
       addedBy: await getCurrentUserId(db),
     } satisfies SetlistItem);
     await db.setlistItems.put(row);
-    await enqueue(db, 'setlistItems', 'upsert', row as unknown as Row);
+    await enqueue(db, 'setlistItems', 'upsert', row as unknown as SyncRow);
     return row;
   });
 }
@@ -624,7 +624,7 @@ export async function updateSetlistItem(
     if (!it || it.deleted) return;
     const row = await stamp(db, { ...it, ...patch });
     await db.setlistItems.put(row);
-    await enqueue(db, 'setlistItems', 'upsert', row as unknown as Row);
+    await enqueue(db, 'setlistItems', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -642,7 +642,7 @@ export async function moveSetlistItem(db: CifraDB, id: string, toIndex: number):
     const next = others[clamped]?.position ?? null;
     const row = await stamp(db, { ...it, position: generateKeyBetween(prev, next) });
     await db.setlistItems.put(row);
-    await enqueue(db, 'setlistItems', 'upsert', row as unknown as Row);
+    await enqueue(db, 'setlistItems', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -652,7 +652,7 @@ export async function removeSetlistItem(db: CifraDB, id: string): Promise<void> 
     if (!it || it.deleted) return;
     const row = await stamp(db, { ...it, deleted: true });
     await db.setlistItems.put(row);
-    await enqueue(db, 'setlistItems', 'delete', row as unknown as Row);
+    await enqueue(db, 'setlistItems', 'delete', row as unknown as SyncRow);
   });
 }
 
@@ -724,7 +724,7 @@ export async function saveSettings(
       data: typeof data === 'function' ? data(existing?.data ?? {}) : data,
     } satisfies UserSettings);
     await db.userSettings.put(row);
-    await enqueue(db, 'userSettings', 'upsert', row as unknown as Row);
+    await enqueue(db, 'userSettings', 'upsert', row as unknown as SyncRow);
     return row;
   });
 }
@@ -749,7 +749,7 @@ export async function createGroup(db: CifraDB, name: string): Promise<Group> {
       name: name.trim() || 'Minha banda',
     } satisfies Group);
     await db.groups.put(group);
-    await enqueue(db, 'groups', 'upsert', group as unknown as Row);
+    await enqueue(db, 'groups', 'upsert', group as unknown as SyncRow);
     const member = await stamp(db, {
       ...newSyncColumns(),
       updatedByDevice: '',
@@ -757,9 +757,10 @@ export async function createGroup(db: CifraDB, name: string): Promise<Group> {
       userId,
       role: 'owner',
       status: 'active',
+      homeTone: null,
     } satisfies GroupMember);
     await db.groupMembers.put(member);
-    await enqueue(db, 'groupMembers', 'upsert', member as unknown as Row);
+    await enqueue(db, 'groupMembers', 'upsert', member as unknown as SyncRow);
     return group;
   });
 }
@@ -770,7 +771,7 @@ export async function renameGroup(db: CifraDB, groupId: string, name: string): P
     if (!g || g.deleted) return;
     const row = await stamp(db, { ...g, name: name.trim() || g.name });
     await db.groups.put(row);
-    await enqueue(db, 'groups', 'upsert', row as unknown as Row);
+    await enqueue(db, 'groups', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -794,9 +795,10 @@ export async function inviteMember(
       role,
       status: existing && !existing.deleted ? existing.status : 'pending',
       deleted: false,
+      homeTone: existing?.homeTone ?? null,
     } satisfies GroupMember);
     await db.groupMembers.put(row);
-    await enqueue(db, 'groupMembers', 'upsert', row as unknown as Row);
+    await enqueue(db, 'groupMembers', 'upsert', row as unknown as SyncRow);
     return row;
   });
 }
@@ -812,7 +814,7 @@ async function updateMember(
     if (!m) return;
     const row = await stamp(db, { ...m, ...patch });
     await db.groupMembers.put(row);
-    await enqueue(db, 'groupMembers', op, row as unknown as Row);
+    await enqueue(db, 'groupMembers', op, row as unknown as SyncRow);
   });
 }
 
@@ -820,6 +822,9 @@ export const setMemberRole = (db: CifraDB, memberId: string, role: GroupRole) =>
   updateMember(db, memberId, { role });
 export const removeMember = (db: CifraDB, memberId: string) =>
   updateMember(db, memberId, { deleted: true }, 'delete');
+/** Mostra (ou deixa de mostrar, com null) o meu tom de casa a este grupo. */
+export const setMemberHomeTone = (db: CifraDB, memberId: string, homeTone: number | null) =>
+  updateMember(db, memberId, { homeTone });
 export const acceptInvite = (db: CifraDB, memberId: string) =>
   updateMember(db, memberId, { status: 'active' });
 /** Recusar um convite ou sair do grupo. */
@@ -849,7 +854,7 @@ export async function shareSetlist(
       deleted: false,
     } satisfies GroupSetlist);
     await db.groupSetlists.put(row);
-    await enqueue(db, 'groupSetlists', 'upsert', row as unknown as Row);
+    await enqueue(db, 'groupSetlists', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -864,7 +869,7 @@ export async function setSetlistOpen(
     if (!gs || gs.deleted || !!gs.openEdit === openEdit) return;
     const row = await stamp(db, { ...gs, openEdit });
     await db.groupSetlists.put(row);
-    await enqueue(db, 'groupSetlists', 'upsert', row as unknown as Row);
+    await enqueue(db, 'groupSetlists', 'upsert', row as unknown as SyncRow);
   });
 }
 
@@ -874,7 +879,7 @@ export async function unshareSetlist(db: CifraDB, groupSetlistId: string): Promi
     if (!gs || gs.deleted) return;
     const row = await stamp(db, { ...gs, deleted: true });
     await db.groupSetlists.put(row);
-    await enqueue(db, 'groupSetlists', 'delete', row as unknown as Row);
+    await enqueue(db, 'groupSetlists', 'delete', row as unknown as SyncRow);
   });
 }
 

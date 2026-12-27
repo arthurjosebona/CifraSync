@@ -1,13 +1,14 @@
 import {
   getVocalAudio,
   saveTrainingProfile,
+  setMemberHomeTone,
   updateTrainingSession,
   uuidv7,
   type VocalTake,
 } from '@cifrasync/sync';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { FileUp, Send } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Page } from '../components/Page';
@@ -20,6 +21,7 @@ import { useTraining, type Training } from '../components/training/useTraining';
 import { useTrainingPlayer } from '../components/training/usePlayer';
 import { Button, Field, Select } from '../components/ui';
 import { db } from '../lib/data';
+import { useGroup, useMyGroups } from '../lib/groups';
 import type { ScorePlayer } from '../lib/score-player';
 import { buildPlan } from '../lib/singing';
 import { useSingingPrefs, type SingingPrefs } from '../lib/singing-prefs';
@@ -71,9 +73,15 @@ function Duo({ training }: { training: Training }) {
   const items = DUO_ITEMS.filter((i) => scores(i.partitura));
   const task = profile.task ?? { itemId: items[0]!.id, bpm: items[0]!.bpm, hold: 'eu' as const };
   const item = items.find((i) => i.id === task.itemId) ?? items[0]!;
-  const partner = profile.partnerHome ?? null;
+  const groups = useMyGroups()?.active;
+  const group = useGroup(profile.duoGroup ?? undefined);
+  const mates = (group?.members ?? []).filter(
+    (m) => m.status === 'active' && m.userId !== group?.me?.userId,
+  );
+  const mate = mates.find((m) => m.userId === profile.duoPartner);
+  const partner = profile.duoGroup ? (mate?.homeTone ?? null) : (profile.partnerHome ?? null);
   const suggested = partner === null ? null : duoTone(home, partner);
-  const shift = profile.duo ?? home;
+  const shift = suggested && !suggested.far ? suggested.shift : home;
   const source = scores(item.partitura)!;
   const takes = useLiveQuery(
     () => db.vocalTakes.where('songId').equals(source.songId).reverse().sortBy('createdAt'),
@@ -86,6 +94,26 @@ function Duo({ training }: { training: Training }) {
   };
   const choose = (next: Item) =>
     setTask({ itemId: next.id, hold: next.papel === 'segurar' ? 'eu' : 'parceiro' });
+  /** Só o grupo escolhido vê o meu tom; ao trocar de grupo, o anterior deixa de ver. */
+  const pickGroup = async (id: string | null) => {
+    setOutcome(null);
+    setGuideId(null);
+    for (const g of groups ?? []) {
+      const tone = g.group.id === id ? home : null;
+      if ((g.me.homeTone ?? null) !== tone) await setMemberHomeTone(db, g.me.id, tone);
+    }
+    await saveTrainingProfile(db, { duoGroup: id, duoPartner: null });
+  };
+  // mediu de novo: o grupo passa a ver o tom novo
+  const mine = group?.me;
+  useEffect(() => {
+    if (mine && mine.homeTone !== home) void setMemberHomeTone(db, mine.id, home);
+  }, [mine, home]);
+  // grupo de duas pessoas: não há o que escolher
+  const only = mates.length === 1 ? mates[0]!.userId : null;
+  useEffect(() => {
+    if (only && !mate) void saveTrainingProfile(db, { duoPartner: only });
+  }, [only, mate]);
   const attempt = (f: () => Promise<unknown>) => {
     setError(null);
     f().catch((e: unknown) => {
@@ -144,21 +172,67 @@ function Duo({ training }: { training: Training }) {
     <div className="flex flex-col gap-4">
       <Card title="Tom da dupla">
         <p>
-          O seu tom de casa é <strong>{tonicName(home)}</strong>. Pergunte o do parceiro.
+          O seu tom de casa é <strong>{tonicName(home)}</strong>.
         </p>
-        <NoteSelect
-          label="Tom de casa do parceiro"
-          optional
-          value={partner === null ? null : TONIC + partner}
-          onChange={(m) => {
-            const p = m === null ? null : m - TONIC;
-            const tone = p === null ? null : duoTone(home, p);
-            void saveTrainingProfile(db, {
-              partnerHome: p,
-              duo: tone && !tone.far ? tone.shift : null,
-            });
-          }}
-        />
+        <Field label="Grupo da dupla">
+          <Select
+            value={group ? group.group.id : ''}
+            onChange={(e) => void pickGroup(e.target.value || null)}
+          >
+            <option value="">Sem grupo: digitar o tom</option>
+            {groups?.map((g) => (
+              <option key={g.group.id} value={g.group.id}>
+                {g.group.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {group ? (
+          <>
+            <p className="text-sm text-muted">
+              As pessoas deste grupo passam a ver o seu tom de casa. Nada mais do treino aparece
+              para elas.
+            </p>
+            {mates.length > 1 && (
+              <Field label="Parceiro">
+                <Select
+                  value={mate?.userId ?? ''}
+                  onChange={(e) =>
+                    void saveTrainingProfile(db, { duoPartner: e.target.value || null })
+                  }
+                >
+                  <option value="">Escolha</option>
+                  {mates.map((m) => (
+                    <option key={m.id} value={m.userId}>
+                      {m.profile?.name ?? 'Membro do grupo'}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {!mates.length && <p>Ainda não há outra pessoa neste grupo.</p>}
+            {mate && partner === null && (
+              <p>
+                {mate.profile?.name ?? 'O parceiro'} ainda não mostrou o tom. Peça para abrir Canto,
+                Dupla e escolher este grupo.
+              </p>
+            )}
+            {mate && partner !== null && (
+              <p>
+                {mate.profile?.name ?? 'O parceiro'}: <strong>{tonicName(partner)}</strong>
+              </p>
+            )}
+          </>
+        ) : (
+          <NoteSelect
+            label="Tom de casa do parceiro"
+            optional
+            value={partner === null ? null : TONIC + partner}
+            onChange={(m) =>
+              void saveTrainingProfile(db, { partnerHome: m === null ? null : m - TONIC })
+            }
+          />
+        )}
         <p role="status">
           {suggested?.far
             ? `Os tons estão a mais de ${PARAMS.diferencaMaximaTomDaDupla} semitons um do outro: cada um treina no seu.`

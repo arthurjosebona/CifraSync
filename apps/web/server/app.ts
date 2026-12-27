@@ -14,7 +14,15 @@ import { z } from 'zod';
 import { registerAccountRoutes } from './admin.js';
 import { NATIVE_ORIGINS, type Auth } from './auth.js';
 import type { Db } from './db/client.js';
-import { groupSetlists, setlistItems, setlists, songs, user, userSettings } from './db/schema.js';
+import {
+  groupSetlists,
+  setlistItems,
+  setlists,
+  songs,
+  user,
+  trainings,
+  userSettings,
+} from './db/schema.js';
 import { rateLimit } from './rate-limit.js';
 import { pull } from './sync/pull.js';
 import { push, PushBody } from './sync/push.js';
@@ -115,6 +123,10 @@ export function createApp({ db, auth, webOrigins = [], adminUsernames = [] }: Ap
       setlistItems: ids.length
         ? await db.select().from(setlistItems).where(inArray(setlistItems.setlistId, ids))
         : [],
+      training: await db
+        .select()
+        .from(trainings)
+        .where(and(eq(trainings.userId, userId), eq(trainings.deleted, false))),
       settings: await db.select().from(userSettings).where(eq(userSettings.userId, userId)),
     });
   });
