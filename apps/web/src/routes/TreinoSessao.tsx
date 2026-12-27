@@ -1,0 +1,406 @@
+import {
+  saveTrainingProfile,
+  saveTrainingSession,
+  updateTrainingSession,
+  uuidv7,
+  type TrainingCheck,
+  type TrainingSession,
+} from '@cifrasync/sync';
+import { HeartPulse, Pause, Play } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+
+import { Page } from '../components/Page';
+import { Checkup } from '../components/training/Checkup';
+import { ListenBack } from '../components/training/ListenBack';
+import { InitialTestRunner, StageTestRunner } from '../components/training/Measures';
+import { Practice } from '../components/training/Practice';
+import {
+  Closing,
+  Imagine,
+  PainHelp,
+  TechniqueBlock,
+  Warmup,
+} from '../components/training/SessionBlocks';
+import { DaySummary, Extras } from '../components/training/TrainingToday';
+import { Card, LinkButton } from '../components/training/ui';
+import { useTraining, type Training } from '../components/training/useTraining';
+import { useTrainingPlayer } from '../components/training/usePlayer';
+import { Button } from '../components/ui';
+import { db } from '../lib/data';
+import type { ScorePlayer } from '../lib/score-player';
+import { useSingingPrefs } from '../lib/singing-prefs';
+import { CONTENT, getTechnique } from '../lib/training/content';
+import { dayOf } from '../lib/training/days';
+import {
+  itemStates,
+  offerExtras,
+  pastTake,
+  planDay,
+  stageStatus,
+  trackOf,
+  voiceBlocked,
+} from '../lib/training/engine';
+import { canSkipCheck, healthGate } from '../lib/training/health';
+import { BLOCK_NAMES, clock } from '../lib/training/text';
+
+const VOICE = ['frio', 'novo', 'misturar', 'contra'];
+
+/** O treino do dia, da checagem ao resumo. Cada passo fica guardado. */
+export default function TreinoSessao() {
+  const training = useTraining();
+  const player = useTrainingPlayer();
+  const [params] = useSearchParams();
+  if (!training) return null;
+  if (!training.ready) return <Navigate to="/canto/treino/comecar" replace />;
+  const { session, history, today } = training;
+  const { profile } = history!;
+
+  const check = async (c: TrainingCheck | null) => {
+    const gate = healthGate(c, history!.sessions, today, profile);
+    const plan = planDay(history!, today, gate, training.available, params.get('curta') === '1');
+    const now = new Date().toISOString();
+    await saveTrainingSession(db, {
+      id: uuidv7(),
+      day: dayOf(new Date()),
+      startedAt: now,
+      ...(plan.kind === 'nenhuma' ? { endedAt: now } : {}),
+      content: CONTENT.versao,
+      kind: plan.kind,
+      trackId: plan.trackId,
+      check: c,
+      blocks: plan.blocks,
+      block: 0,
+      bump: plan.bump,
+      technique: plan.technique,
+      attempts: [],
+      extras: [],
+    });
+  };
+
+  if (!session)
+    return (
+      <Page title="Treino de hoje" actions={<Back />}>
+        <Checkup
+          phrase={profile.phrase}
+          onPhrase={(phrase) => void saveTrainingProfile(db, { phrase })}
+          canSkip={canSkipCheck(history!.sessions)}
+          onDone={(c) => void check(c)}
+        />
+      </Page>
+    );
+  if (session.painAt)
+    return (
+      <Page title="Treino de hoje" actions={<Back />}>
+        <PainHelp />
+      </Page>
+    );
+  if (session.endedAt) {
+    const gate = healthGate(session.check, history!.sessions, today, profile);
+    return (
+      <Page title="Treino de hoje" actions={<Back />}>
+        <div className="flex flex-col gap-4">
+          {session.kind === 'nenhuma' ? (
+            <PainHelp
+              why={gate.why}
+              recovery={/dor|rouquidao/.test(session.check?.condition ?? '')}
+            />
+          ) : (
+            <Card title="Feito por hoje">
+              <DaySummary training={training} />
+            </Card>
+          )}
+          <Card>
+            <Extras training={training} />
+          </Card>
+        </div>
+      </Page>
+    );
+  }
+  return <Running training={training} session={session} player={player} />;
+}
+
+const Back = () => (
+  <Link to="/canto" className="flex min-h-11 items-center text-sm text-accent underline">
+    Voltar ao Canto
+  </Link>
+);
+
+/** Barra sempre à vista: bloco, tempo, pausar e dor. */
+function Bar({
+  name,
+  minutes,
+  step,
+  paused,
+  onPause,
+  session,
+}: {
+  name: string;
+  minutes: number;
+  step?: string;
+  paused: boolean;
+  onPause: () => void;
+  session: TrainingSession;
+}) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (paused) return;
+    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [paused]);
+  return (
+    <div className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border bg-bg px-4 py-2 md:-mx-8 md:px-8">
+      <div className="min-w-32 flex-1">
+        <strong className="block">{name}</strong>
+        <span className="text-sm text-muted tabular-nums">
+          {step && `${step} · `}
+          {clock(seconds)} de {minutes} min
+        </span>
+      </div>
+      <Button onClick={onPause}>
+        {paused ? (
+          <Play className="size-4" aria-hidden />
+        ) : (
+          <Pause className="size-4" aria-hidden />
+        )}
+        {paused ? 'Voltar' : 'Pausar'}
+      </Button>
+      <Button
+        variant="danger"
+        onClick={() =>
+          void updateTrainingSession(db, session.id, (s) => {
+            s.painAt = new Date().toISOString();
+            s.endedAt = s.painAt;
+          })
+        }
+      >
+        <HeartPulse className="size-4" aria-hidden />
+        Senti dor
+      </Button>
+    </div>
+  );
+}
+
+const Paused = ({ onBack }: { onBack: () => void }) => (
+  <Card title="Em pausa">
+    <p>O microfone está desligado. O que você cantou está guardado.</p>
+    <div className="flex flex-wrap gap-2">
+      <Button variant="primary" className="min-h-14 px-6 text-base" onClick={onBack}>
+        Voltar ao treino
+      </Button>
+      <LinkButton to="/canto">Sair e continuar depois</LinkButton>
+    </div>
+  </Card>
+);
+
+function Running({
+  training,
+  session,
+  player,
+}: {
+  training: Training;
+  session: TrainingSession;
+  player: ScorePlayer;
+}) {
+  const [prefs, setPrefs] = useSingingPrefs();
+  const [paused, setPaused] = useState(false);
+  const block = session.blocks[session.block]!;
+  const next = (change?: (s: TrainingSession) => void) =>
+    updateTrainingSession(db, session.id, (s) => {
+      change?.(s);
+      // dois toques seguidos não pulam um bloco
+      if (s.block !== session.block) return;
+      s.block++;
+      if (s.block >= s.blocks.length) s.endedAt = new Date().toISOString();
+    });
+  const first = session.blocks.findIndex((b) => VOICE.includes(b.id));
+  // só vira foco depois de vista: em treino curto não há bloco de técnica
+  const technique =
+    session.block === first && session.blocks.some((b) => b.id === 'tecnica') && session.technique
+      ? getTechnique(session.technique)
+      : null;
+  const old = pastTake(training.sessions, session.day);
+  const measures = {
+    training,
+    player,
+    prefs,
+    setPrefs,
+    onDone: () => void next(),
+  };
+  const stage = stageStatus(
+    training.records,
+    itemStates(training.sessions, trackOf(training.history!)?.review),
+    session.day,
+  );
+
+  const body = () => {
+    switch (block.id) {
+      case 'aquecimento':
+        return <Warmup training={training} player={player} onDone={() => void next()} />;
+      case 'tecnica':
+        return (
+          <TechniqueBlock
+            id={session.technique ?? ''}
+            first={!training.history!.sessions.some((s) => s.technique === session.technique)}
+            training={training}
+            onDone={(felt) =>
+              void next((s) => {
+                if (felt) s.techniqueFelt = felt;
+              })
+            }
+          />
+        );
+      case 'pausa':
+        return (
+          <div className="flex flex-col gap-4">
+            {old ? (
+              <ListenBack attempt={old} player={player} />
+            ) : (
+              <Card title="Descanse a voz">
+                <p>Dois minutos sem cantar nem falar. Beba água.</p>
+              </Card>
+            )}
+            <Button
+              variant="primary"
+              className="min-h-14 self-start px-6 text-base"
+              onClick={() => void next()}
+            >
+              Próximo bloco
+            </Button>
+          </div>
+        );
+      case 'fechar':
+        return (
+          <Closing
+            player={player}
+            prefs={prefs}
+            onDone={(takeId, note) =>
+              void next((s) => {
+                if (takeId) s.closingTakeId = takeId;
+                if (note) s.note = note;
+              })
+            }
+          />
+        );
+      case 'medida':
+        return <InitialTestRunner {...measures} />;
+      case 'teste':
+        return <StageTest {...measures} part={stage.part} retest={stage.retest} />;
+      default:
+        return (
+          <Practice
+            training={training}
+            session={session}
+            block={block}
+            player={player}
+            prefs={prefs}
+            instruction={technique ? `${technique.nome}. ${technique.aplicar}` : null}
+            onDone={() => void next()}
+          />
+        );
+    }
+  };
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-2 md:px-8">
+      <Bar
+        key={`barra-${session.block}`}
+        name={BLOCK_NAMES[block.id] ?? block.id}
+        minutes={block.minutes}
+        step={`${session.block + 1} de ${session.blocks.length}`}
+        paused={paused}
+        onPause={() => {
+          player.stop();
+          setPaused(!paused);
+        }}
+        session={session}
+      />
+      {/* sair da tela do exercício solta o microfone e cancela a tentativa em curso */}
+      {paused ? (
+        <Paused onBack={() => setPaused(false)} />
+      ) : (
+        <div key={session.block}>{body()}</div>
+      )}
+    </div>
+  );
+}
+
+/** Guarda qual teste começou: ao terminar, o estado já aponta para o próximo. */
+function StageTest({ part, retest, ...props }: React.ComponentProps<typeof StageTestRunner>) {
+  const [test] = useState({ part, retest });
+  return test.part < 2 ? <StageTestRunner {...props} {...test} /> : null;
+}
+
+/** Atividades depois do treino. */
+export function TreinoExtra() {
+  const { id = '' } = useParams();
+  const training = useTraining();
+  const player = useTrainingPlayer();
+  const [prefs] = useSingingPrefs();
+  const navigate = useNavigate();
+  const [paused, setPaused] = useState(false);
+  /** O cartão escolhido, como estava ao abrir. */
+  const [chosen, setChosen] = useState<{ items: string[]; shift: number } | null>(null);
+  if (!training) return null;
+  if (!training.ready) return <Navigate to="/canto/treino/comecar" replace />;
+  const { session, today, history, sessions, available, home } = training;
+  const extra = CONTENT.extras.find((e) => e.id === id);
+  if (session && voiceBlocked(session) && extra?.voz) return <Navigate to="/canto" replace />;
+  const old = pastTake(sessions, today);
+  const done = async () => {
+    if (session)
+      await updateTrainingSession(db, session.id, (s) => {
+        if (!s.extras.includes(id)) s.extras.push(id);
+      });
+    void navigate('/canto');
+  };
+  const wrap = (children: React.ReactNode) => (
+    <Page title={extra?.nome ?? 'Extra'} actions={<Back />}>
+      <div className="flex flex-col gap-4">
+        {children}
+        <Button
+          variant="primary"
+          className="min-h-14 self-start px-6 text-base"
+          onClick={() => void done()}
+        >
+          Terminar
+        </Button>
+      </div>
+    </Page>
+  );
+  if (id === 'imaginar') return wrap(<Imagine player={player} home={home} />);
+  if (id === 'ouvir-ontem')
+    return old ? wrap(<ListenBack attempt={old} player={player} />) : <Navigate to="/canto" />;
+  const offer =
+    chosen ?? offerExtras(history!, session, today, available).offers.find((o) => o.id === id);
+  if (!offer?.items.length || !session || !extra) return <Navigate to="/canto" replace />;
+  if (!chosen) setChosen({ items: offer.items, shift: offer.shift });
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-2 md:px-8">
+      <Bar
+        name={extra.nome}
+        minutes={extra.minutos}
+        paused={paused}
+        onPause={() => {
+          player.stop();
+          setPaused(!paused);
+        }}
+        session={session}
+      />
+      {paused ? (
+        <Paused onBack={() => setPaused(false)} />
+      ) : (
+        <Practice
+          training={training}
+          session={session}
+          block={{ id: 'extra', minutes: extra.minutos, items: offer.items }}
+          player={player}
+          prefs={prefs}
+          instruction={null}
+          shiftBy={offer.shift}
+          practice={!!offer.shift}
+          onDone={() => void done()}
+        />
+      )}
+    </div>
+  );
+}

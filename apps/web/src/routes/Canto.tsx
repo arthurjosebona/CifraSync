@@ -7,11 +7,14 @@ import { Link } from 'react-router';
 import { Empty, Page } from '../components/Page';
 import { HeadphoneNotice, megabytes } from '../components/singing/parts';
 import { RangeEditor } from '../components/singing/RangeEditor';
+import { TrainingToday } from '../components/training/TrainingToday';
+import { LinkButton } from '../components/training/ui';
 import { Button, IconButton } from '../components/ui';
 import { db, useSongs } from '../lib/data';
 import { ScorePlayer } from '../lib/score-player';
 import { groupBy } from '../lib/singing';
 import { useSingingPrefs } from '../lib/singing-prefs';
+import { isTrainingSong } from '../lib/training/content';
 import { VoiceFileError } from '../lib/voice-audio';
 import { exportTake } from '../lib/voice-files';
 
@@ -37,6 +40,14 @@ export default function Canto() {
   return (
     <Page title="Canto">
       <div className="flex flex-col gap-6">
+        <TrainingToday />
+        <nav aria-label="Canto" className="flex flex-wrap gap-2">
+          <LinkButton to="/canto/visor">Visor de afinação</LinkButton>
+          <LinkButton to="/canto/tecnicas">Técnicas</LinkButton>
+          <LinkButton to="/canto/treino/progresso">Progresso</LinkButton>
+          <LinkButton to="/canto/treino/dupla">Dupla</LinkButton>
+          <LinkButton to="/canto/treino/perfil">Perfil do treino</LinkButton>
+        </nav>
         <HeadphoneNotice />
         <section className="rounded-xl border border-border bg-surface p-4">
           <h2 className="mb-1 font-semibold">Minha voz</h2>
@@ -124,7 +135,9 @@ export default function Canto() {
                       <span className="text-xs text-muted">
                         {list.length} {list.length === 1 ? 'gravação' : 'gravações'} ·{' '}
                         {megabytes(total(list))}
-                        {songs && !here && ' · a música não está mais aqui'}
+                        {songs &&
+                          !here &&
+                          (isTrainingSong(songId) ? ' · treino' : ' · a música não está mais aqui')}
                       </span>
                     </span>
                     {here ? (

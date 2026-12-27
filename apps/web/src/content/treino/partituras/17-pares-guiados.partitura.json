@@ -1,0 +1,103 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 17 - Pares guiados",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 60,
+  "parts": [
+    {
+      "id": "guia",
+      "name": "Guia (o app toca)",
+      "clef": "treble8",
+      "instrument": "piano"
+    },
+    {
+      "id": "canto",
+      "name": "Canto (você)",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "bordao",
+      "name": "Bordão (1 e 5)",
+      "clef": "bass",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "section": "3-1",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "B3/2 G3/4 R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "B3/2 G3/4 R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "section": "2-4",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "A3/2 C4/4 R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "A3/2 C4/4 R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "section": "5-2",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/2 A3/4 R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/2 A3/4 R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "section": "1-4",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/2 C4/4 R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2 C4/4 R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    }
+  ]
+}

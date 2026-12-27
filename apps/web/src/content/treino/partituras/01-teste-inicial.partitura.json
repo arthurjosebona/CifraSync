@@ -1,0 +1,388 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 01 - Teste inicial",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 72,
+  "parts": [
+    {
+      "id": "guia",
+      "name": "Guia (o app toca)",
+      "clef": "treble8",
+      "instrument": "piano"
+    },
+    {
+      "id": "canto",
+      "name": "Canto (você)",
+      "clef": "treble8",
+      "instrument": "flute"
+    }
+  ],
+  "measures": [
+    {
+      "section": "A. Notas soltas",
+      "chords": "G@1",
+      "notes": {
+        "guia": "B3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "B3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "G3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "D4/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "D4/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "A3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "A3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "C4/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "C4/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "G3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "D4/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "D4/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "B3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "B3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "B. Duas notas",
+      "chords": "G@1",
+      "notes": {
+        "guia": "B3/2 G3/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "B3/2 G3/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "A3/2 C4/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "A3/2 C4/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "D4/2 A3/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "D4/2 A3/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3/2 C4/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "G3/2 C4/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "D4/2 G3/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "D4/2 G3/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "B3/2 D4/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "B3/2 D4/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "C4/2 B3/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "C4/2 B3/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3/2 D4/4 R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "G3/2 D4/4 R/4"
+      },
+      "lyrics": {
+        "canto": "nu nu"
+      }
+    },
+    {
+      "section": "C. Cinco notas",
+      "chords": "G@1",
+      "notes": {
+        "guia": "B3/4 C4/4 D4/4 B3/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "B3/4 C4/4 D4/4 B3/4"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "G3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "guia": "D4/4 B3/4 A3/4 C4/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "B3/2. R/4"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "canto": "D4/4 B3/4 A3/4 C4/4"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "B3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "guia": "G3/4 B3/4 A3/4 C4/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "D4/2. R/4"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "canto": "G3/4 B3/4 A3/4 C4/4"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "D4/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "C4/4 A3/4 B3/4 A3/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3/2. R/4"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "C4/4 A3/4 B3/4 A3/4"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "canto": "G3/2. R/4"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    }
+  ]
+}

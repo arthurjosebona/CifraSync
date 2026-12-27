@@ -1,0 +1,107 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 16 - Pedal na quinta",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 60,
+  "parts": [
+    {
+      "id": "voz1",
+      "name": "Voz aguda",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "voz2",
+      "name": "Voz grave",
+      "clef": "treble8",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "chords": "G/D@1",
+      "notes": {
+        "voz2": "D3/1~"
+      },
+      "lyrics": {
+        "voz2": "nu"
+      }
+    },
+    {
+      "chords": "G/D@1",
+      "notes": {
+        "voz2": "D3/2. R/4",
+        "voz1": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu"
+      }
+    },
+    {
+      "chords": "D@1 G/D@3",
+      "notes": {
+        "voz2": "D3/1~",
+        "voz1": "A3/2 B3/2"
+      },
+      "lyrics": {
+        "voz2": "nu",
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "chords": "D@1",
+      "notes": {
+        "voz2": "D3/2. R/4",
+        "voz1": "A3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu"
+      }
+    },
+    {
+      "chords": "G/D@1 D7@3",
+      "notes": {
+        "voz2": "D3/1~",
+        "voz1": "B3/2 C4/2"
+      },
+      "lyrics": {
+        "voz2": "nu",
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "chords": "G/D@1 D7@3",
+      "notes": {
+        "voz2": "D3/2. R/4",
+        "voz1": "D4/2 C4/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "chords": "G/D@1 D@3",
+      "notes": {
+        "voz2": "D3/1~",
+        "voz1": "B3/2 A3/2"
+      },
+      "lyrics": {
+        "voz2": "nu",
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "chords": "G/D@1",
+      "notes": {
+        "voz2": "D3/2. R/4",
+        "voz1": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu"
+      }
+    }
+  ]
+}

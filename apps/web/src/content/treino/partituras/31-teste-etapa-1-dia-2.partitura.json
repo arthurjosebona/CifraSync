@@ -1,0 +1,236 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 31 - Teste da etapa 1, dia 2",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 66,
+  "parts": [
+    {
+      "id": "guia",
+      "name": "Guia (o app toca)",
+      "clef": "treble8",
+      "instrument": "piano"
+    },
+    {
+      "id": "voz1",
+      "name": "Voz aguda",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "voz2",
+      "name": "Voz grave",
+      "clef": "treble8",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "section": "Acorde",
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3+B3+D4/1"
+      }
+    },
+    {
+      "section": "A. Sem modelo",
+      "notes": {
+        "voz1": "B3/2 G3/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "notes": {
+        "voz1": "D4/2 A3/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "notes": {
+        "voz1": "G3/2 C4/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "notes": {
+        "voz1": "A3/2 B3/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "section": "Acorde",
+      "chords": "G@1",
+      "notes": {
+        "guia": "G3+B3+D4/1"
+      }
+    },
+    {
+      "section": "B. Melodia",
+      "time": "3/4",
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/4 B3/4 D4/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "C4/2 A3/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/4 A3/4 G3/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D@1",
+      "notes": {
+        "voz1": "A3/2 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/4 B3/4 G3/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "A3/4 B3/4 C4/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1 D@3",
+      "notes": {
+        "voz1": "B3/2 A3/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu"
+      }
+    },
+    {
+      "time": "4/4",
+      "section": "C. Pedal",
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/1~"
+      },
+      "lyrics": {
+        "voz1": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/2. R/4",
+        "voz2": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz2": "nu"
+      }
+    },
+    {
+      "chords": "G@1 D@3",
+      "notes": {
+        "voz1": "D4/1~",
+        "voz2": "B3/2 A3/2"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/2. R/4",
+        "voz2": "B3/2. R/4"
+      },
+      "lyrics": {
+        "voz2": "nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "D4/1~",
+        "voz2": "C4/2 A3/2"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/2. R/4",
+        "voz2": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz2": "nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "D4/1~",
+        "voz2": "A3/2 C4/2"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/2. R/4",
+        "voz2": "B3/2. R/4"
+      },
+      "lyrics": {
+        "voz2": "nu"
+      }
+    }
+  ]
+}

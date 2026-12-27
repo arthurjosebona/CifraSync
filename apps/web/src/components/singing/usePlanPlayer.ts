@@ -24,6 +24,7 @@ export function usePlanPlayer({
   plan,
   volumes,
   countIn,
+  rhythm = true,
   onHalt,
 }: {
   player: ScorePlayer;
@@ -31,6 +32,8 @@ export function usePlanPlayer({
   plan: SingingPlan | null;
   volumes: PlanVolumes;
   countIn: boolean;
+  /** Bateria da música, se ela tiver. */
+  rhythm?: boolean;
   /** Parou: chegou ao fim ou alguém mandou parar. */
   onHalt: () => void;
 }) {
@@ -82,7 +85,7 @@ export function usePlanPlayer({
     timeline: plan?.timeline ?? null,
     player,
     playing: state.playing,
-    enabled: !!plan,
+    enabled: rhythm && !!plan,
     prefs: { backing: true, backingVolume: backing, backingFont: scorePrefs.backingFont },
   });
 

@@ -17,6 +17,8 @@ import type {
 } from '@cifrasync/shared';
 import Dexie, { type EntityTable, type Transaction } from 'dexie';
 
+import type { TrainingProfile, TrainingRecord, TrainingSession } from './training';
+
 /** Música no banco local: a entidade + palavras normalizadas para busca (não sincronizadas). */
 export type LocalSong = Song & { _words: string[] };
 
@@ -215,6 +217,9 @@ export class CifraDB extends Dexie {
   soundfontData!: EntityTable<SoundFontData, 'id'>;
   vocalTakes!: EntityTable<VocalTake, 'id'>;
   vocalAudio!: EntityTable<VocalAudio, 'id'>;
+  trainingProfile!: EntityTable<TrainingProfile, 'id'>;
+  trainingSessions!: EntityTable<TrainingSession, 'id'>;
+  trainingRecords!: EntityTable<TrainingRecord, 'id'>;
   outbox!: EntityTable<Mutation, 'localSeq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -239,6 +244,11 @@ export class CifraDB extends Dexie {
       .stores({ songRhythms: 'id, songId', rhythmMixes: 'id, groupId', styles: 'id' })
       .upgrade(pullAgain);
     this.version(6).stores({ vocalTakes: 'id, songId', vocalAudio: 'id' });
+    this.version(7).stores({
+      trainingProfile: 'id',
+      trainingSessions: 'id, day',
+      trainingRecords: 'id, kind',
+    });
   }
 }
 

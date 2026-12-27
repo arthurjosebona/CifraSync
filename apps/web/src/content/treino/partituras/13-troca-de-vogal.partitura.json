@@ -1,0 +1,105 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 13 - Troca de vogal",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 60,
+  "parts": [
+    {
+      "id": "canto",
+      "name": "Canto (você)",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "bordao",
+      "name": "Bordão (1 e 5)",
+      "clef": "bass",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "B3/2 B3/2",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "mu ô"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "B3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "á"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "A3/2 A3/2",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "mi ê"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "A3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "á"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/2 D4/2",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "mu ô"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "á"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2 G3/2",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "mi ê"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "á"
+      }
+    }
+  ]
+}
