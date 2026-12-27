@@ -21,6 +21,7 @@ import {
   songRhythms,
   songs,
   songSyncs,
+  trainings,
   user,
   userSettings,
 } from '../db/schema.js';
@@ -58,7 +59,7 @@ function mergeBatches(batches: Batch[], limit: number, cursor: number) {
 
 async function pullMe(db: Db, userId: string, cursor: number, limit: number) {
   const q = <T>(p: Promise<T>) => p as unknown as Promise<Row[]>;
-  const [s, sl, si, us, sy, sr, rm] = await Promise.all([
+  const [s, sl, si, us, sy, sr, rm, tr] = await Promise.all([
     q(
       db
         .select()
@@ -125,6 +126,14 @@ async function pullMe(db: Db, userId: string, cursor: number, limit: number) {
         .orderBy(asc(rhythmMixes.seq))
         .limit(limit),
     ),
+    q(
+      db
+        .select()
+        .from(trainings)
+        .where(and(eq(trainings.userId, userId), gt(trainings.seq, cursor)))
+        .orderBy(asc(trainings.seq))
+        .limit(limit),
+    ),
   ]);
   return mergeBatches(
     [
@@ -135,6 +144,7 @@ async function pullMe(db: Db, userId: string, cursor: number, limit: number) {
       { table: 'songSyncs', rows: sy },
       { table: 'songRhythms', rows: sr },
       { table: 'rhythmMixes', rows: rm },
+      { table: 'trainings', rows: tr },
     ],
     limit,
     cursor,

@@ -82,7 +82,7 @@ user_settings    (id, user_id, device_id NULL, data JSONB, + comuns)  -- NULL = 
 
 - Cliente grava a mudança localmente **e** enfileira na `outbox` na mesma transação Dexie.
 - Servidor processa em **uma transação**, mutação por mutação:
-  1. **Autorização** (seção 5). Negada → `rejected` (cliente reverte o registro local puxando a versão do servidor).
+  1. **Autorização** (seção 5). Negada → `rejected` (cliente reverte o registro local com a versão do servidor, que só vem para quem pode lê-la pelas regras do pull; para os outros vem `row: null` e o registro local é apagado).
   2. Linha inexistente → insere com `version = 1`.
   3. `baseVersion == version atual` → aplica, `version + 1`.
   4. **Conflito** (`baseVersion` antigo) → política por tabela:

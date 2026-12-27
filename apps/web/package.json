@@ -15,13 +15,15 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx server/db/migrate.ts",
     "dev:api": "tsx watch server/dev.ts",
-    "build:native": "vite build --mode native"
+    "build:native": "vite build --mode native",
+    "celular": "vite build --mode celular && vite preview --mode celular"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "8.0.1",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
     "@capacitor/filesystem": "8.1.5",
+    "@capacitor/local-notifications": "8.3.2",
     "@capacitor/preferences": "8.0.1",
     "@capacitor/screen-orientation": "8.0.2",
     "@capacitor/share": "8.0.3",
@@ -68,6 +70,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "drizzle-kit": "^0.31.11",
     "fake-indexeddb": "6.2.8",

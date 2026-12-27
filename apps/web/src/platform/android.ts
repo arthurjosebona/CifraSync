@@ -7,12 +7,13 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { Share } from '@capacitor/share';
 import { StatusBar } from '@capacitor/status-bar';
 
-import type { Platform } from './types';
+import { REMINDER, type Platform, type Reminders } from './types';
 import { webPlatform } from './web';
 
 const RELEASES_API = 'https://api.github.com/repos/arthurjosebona/CifraSync/releases/latest';
@@ -41,8 +42,39 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(bin);
 }
 
+let openReminder: (() => void) | undefined;
+
+const reminders: Reminders = {
+  background: true,
+  allow: async () => (await LocalNotifications.requestPermissions()).display === 'granted',
+  async schedule(times, onOpen) {
+    try {
+      if (!openReminder)
+        await LocalNotifications.addListener('localNotificationActionPerformed', () =>
+          openReminder?.(),
+        );
+      openReminder = onOpen;
+      const { notifications } = await LocalNotifications.getPending();
+      if (notifications.length)
+        await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
+      if (!times.length || (await LocalNotifications.checkPermissions()).display !== 'granted')
+        return;
+      await LocalNotifications.schedule({
+        notifications: times.map((at, i) => ({
+          id: i + 1,
+          ...REMINDER,
+          schedule: { at, allowWhileIdle: true },
+        })),
+      });
+    } catch {
+      // app antigo sem o plugin: fica sem lembrete
+    }
+  },
+};
+
 export const androidPlatform: Platform = {
   kind: 'android',
+  reminders,
   async keepAwake(on) {
     try {
       if (on) await KeepAwake.keepAwake();

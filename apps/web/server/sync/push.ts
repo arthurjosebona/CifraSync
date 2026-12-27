@@ -5,6 +5,7 @@
  * - Controle por `version`: base igual à atual → aplica; diferente → conflito.
  * - Conflito em letra ou partitura de música: ninguém perde texto — fica a versão do servidor e a do
  *   aparelho vira uma "cópia de conflito". Nos demais casos vale a última escrita.
+ * - Recusa: a linha do servidor só volta para quem pode lê-la; para os outros, `row: null`.
  */
 import { LIMITS } from '@cifrasync/shared';
 import { and, count, eq, lt } from 'drizzle-orm';
@@ -12,7 +13,7 @@ import { z } from 'zod';
 
 import type { Db } from '../db/client.js';
 import { appliedMutations, groupMembers, groups } from '../db/schema.js';
-import { canWrite } from './permissions.js';
+import { canRead, canWrite } from './permissions.js';
 import { SYNC_TABLES, SYNC_TABLE_NAMES, type Row, type SyncTableName } from './tables.js';
 
 export const PushBody = z.object({
@@ -64,6 +65,11 @@ async function enforceLimits(tx: Tx, table: SyncTableName, userId: string, next:
   return null;
 }
 
+/** A versão do servidor que acompanha uma recusa: só para quem já a receberia pelo pull. */
+async function readableRow(tx: Tx, userId: string, table: SyncTableName, row: Row | undefined) {
+  return row && (await canRead(tx, userId, table, row)) ? row : null;
+}
+
 async function applyOne(
   tx: Tx,
   userId: string,
@@ -95,7 +101,7 @@ async function applyOne(
       mid: m.mid,
       status: 'rejected',
       reason: `Dados inválidos: ${parsed.error.issues[0]?.message ?? 'formato'}`,
-      row: existing ?? null,
+      row: await readableRow(tx, userId, m.table, existing),
     };
   }
   const next = parsed.data as unknown as Row;
@@ -103,8 +109,19 @@ async function applyOne(
   if (m.table === 'setlistItems')
     next.addedBy = existing && existing.songId === next.songId ? existing.addedBy : userId;
 
+  // o tom de casa é de cada um: nem o dono do grupo muda o de outra pessoa
+  if (m.table === 'groupMembers') {
+    if (next.userId !== userId) next.homeTone = existing?.homeTone ?? null;
+    if (next.deleted) next.homeTone = null;
+  }
+
   if (!(await canWrite(tx, userId, m.table, existing, next))) {
-    return { mid: m.mid, status: 'rejected', reason: 'Sem permissão', row: existing ?? null };
+    return {
+      mid: m.mid,
+      status: 'rejected',
+      reason: 'Sem permissão',
+      row: await readableRow(tx, userId, m.table, existing),
+    };
   }
 
   const { seq: _s, ...values } = next as Row & { seq: unknown };
@@ -121,6 +138,7 @@ async function applyOne(
 
   // conflito: o aparelho editou a partir de uma versão antiga
   if (existing.version !== m.baseVersion) {
+    if (m.table === 'trainings') return { mid: m.mid, status: 'conflict', row: existing };
     const contentDiverged =
       m.table === 'songs' &&
       !existing.deleted &&
@@ -166,11 +184,29 @@ export async function push(db: Db, userId: string, body: PushBody): Promise<Muta
         .where(and(eq(appliedMutations.mid, m.mid), eq(appliedMutations.userId, userId)))
         .limit(1);
       if (done) {
-        results.push(done.result as MutationResult);
+        const result = done.result as MutationResult;
+        if ((result.status === 'rejected' || m.table === 'trainings') && result.row) {
+          // confere de novo: o acesso pode ter acabado, e registros antigos guardavam a linha sem
+          // conferir. Do treino, o conteúdo nem é guardado: vem sempre do registro atual
+          const { table } = SYNC_TABLES[m.table] as { table: typeof SYNC_TABLES.songs.table };
+          const [row] = (await tx
+            .select()
+            .from(table)
+            .where(eq(table.id, m.rowId))) as unknown as Row[];
+          results.push({
+            ...result,
+            row: await readableRow(tx, userId, m.table, row),
+          } as MutationResult);
+        } else results.push(result);
         continue;
       }
       const result = await applyOne(tx, userId, body.deviceId, m);
-      await tx.insert(appliedMutations).values({ mid: m.mid, userId, result });
+      // o treino é grande, muda muito e tem dados de saúde: não fica outra cópia aqui
+      const saved =
+        m.table === 'trainings' && result.row
+          ? { ...result, row: { ...result.row, data: {} } }
+          : result;
+      await tx.insert(appliedMutations).values({ mid: m.mid, userId, result: saved });
       results.push(result);
     }
     return results;

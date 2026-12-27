@@ -4,3 +4,4 @@ export * from './search';
 export * from './repo';
 export * from './engine';
 export * from './merge';
+export * from './training';

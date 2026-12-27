@@ -7,9 +7,11 @@
 import { LIMITS } from '@cifrasync/shared';
 
 import type { CifraDB, Mutation, SyncedTable } from './db';
+import { uuidv7 } from './ids';
 import { mergeSongs } from './merge';
 import { getDeviceId } from './repo';
 import { songWords } from './search';
+import { mergeTrainingData } from './training-merge';
 
 type Row = Record<string, unknown> & { id: string; version: number; seq: number | null };
 
@@ -55,6 +57,7 @@ const TABLES: SyncedTable[] = [
   'songSyncs',
   'songRhythms',
   'rhythmMixes',
+  'trainings',
 ];
 
 /** Arquivos que a pessoa adicionou neste aparelho: não são dados da conta. */
@@ -87,6 +90,7 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
       db.songSyncs,
       db.songRhythms,
       db.rhythmMixes,
+      db.trainings,
       db.outbox,
       db.meta,
     ],
@@ -97,7 +101,7 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
       await db.songs.where('ownerId').equals(localId).modify({ ownerId: userId });
       await db.setlists.where('ownerId').equals(localId).modify({ ownerId: userId });
       await db.userSettings.where('userId').equals(localId).modify({ userId });
-      for (const t of ['songSyncs', 'songRhythms', 'rhythmMixes'])
+      for (const t of ['songSyncs', 'songRhythms', 'rhythmMixes', 'trainings'])
         await db
           .table(t)
           .toCollection()
@@ -107,7 +111,17 @@ export async function adoptLocalData(db: CifraDB, userId: string): Promise<void>
       await db.outbox.toCollection().modify((m) => {
         if (m.data.ownerId === localId) m.data.ownerId = userId;
         if (m.data.userId === localId) m.data.userId = userId;
+        if (m.table === 'trainings' && m.rowId === localId) {
+          m.rowId = userId;
+          m.data.id = userId;
+        }
       });
+      // o perfil do treino tem o id da conta
+      const profile = await db.trainings.get(localId);
+      if (profile) {
+        await db.trainings.delete(localId);
+        await db.trainings.put({ ...profile, id: userId });
+      }
     },
   );
 }
@@ -280,6 +294,18 @@ export class SyncEngine {
           .equals([m.table, m.rowId])
           .filter((x) => !x.inFlight)
           .first();
+        if (r.status === 'conflict' && m.table === 'trainings') {
+          // nada foi gravado: junta com a do servidor e envia de novo
+          let pending: Mutation | undefined = newer;
+          if (pending && m.base) pending = { ...pending, base: m.base };
+          if (!pending) {
+            const again: Mutation = { ...m, mid: uuidv7(), inFlight: false };
+            delete again.localSeq;
+            pending = { ...again, localSeq: (await this.db.outbox.add(again))! };
+          }
+          await this.mergeTraining(pending, r.row);
+          continue;
+        }
         if (r.status === 'rejected') {
           if (newer) await this.db.outbox.delete(newer.localSeq!);
           if (r.row) await table.put(toLocal(m.table, r.row));
@@ -331,6 +357,10 @@ export class SyncEngine {
             await this.mergePending(pendingLocal, row);
             continue;
           }
+          if (pendingLocal && t === 'trainings') {
+            if (row.version > pendingLocal.baseVersion) await this.mergeTraining(pendingLocal, row);
+            continue;
+          }
           if (pendingLocal) {
             // edição local ainda não enviada: o texto local vence no próximo envio,
             // a partir da versão que acabou de chegar
@@ -372,6 +402,31 @@ export class SyncEngine {
       baseVersion: row.version,
     });
     await this.db.songs.put(toLocal('songs', merged.song as never) as never);
+  }
+
+  /** Junta o treino ainda não enviado com o de outro aparelho: nenhuma tentativa se perde. */
+  private async mergeTraining(pending: Mutation, row: Row) {
+    // apagado em outro aparelho; quem só entrou na conta agora ainda guarda o que trouxe
+    if (row.deleted && pending.baseVersion > 0 && pending.op !== 'delete') {
+      await this.db.outbox.delete(pending.localSeq!);
+      await this.db.trainings.put(row as never);
+      return;
+    }
+    const { seq, ...theirs } = row;
+    const data: Record<string, unknown> = { ...pending.data, version: row.version };
+    if (pending.op !== 'delete' && !row.deleted)
+      data.data = mergeTrainingData(
+        String(row.kind),
+        pending.base?.data as never,
+        pending.data.data as never,
+        row.data as never,
+      );
+    await this.db.outbox.update(pending.localSeq!, {
+      data,
+      base: theirs,
+      baseVersion: row.version,
+    });
+    await this.db.trainings.put({ ...data, seq } as never);
   }
 
   /** O que só existe por causa de uma música que saiu deste aparelho. */

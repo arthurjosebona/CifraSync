@@ -32,12 +32,14 @@ interface Props {
   /** Ao vivo: o instante que se ouve e a voz até agora. Sem isto, a área é rolada à mão. */
   live?: (() => { time: number; sung: readonly SungPoint[] }) | undefined;
   sung?: readonly SungPoint[] | undefined;
+  /** Segundo em que o gráfico abre, quando é rolado à mão. */
+  from?: number;
 }
 
 /** Notas do trecho como faixas (altura × tempo) e, por cima, a linha cantada. */
 export function PitchRoll(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(props.from ?? 0);
   const drag = useRef<{ x: number; at: number } | null>(null);
   const isLive = !!props.live;
   const latest = useRef(props);

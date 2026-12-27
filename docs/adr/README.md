@@ -36,3 +36,4 @@ Modelo:
 | [0013](0013-acompanhamento-por-ritmos.md) | Acompanhamento por arquivos de ritmo | Proposta |
 | [0014](0014-edicao-em-grupo.md) | Edição das músicas pelo grupo, por repertório aberto | Aceita |
 | [0015](0015-canto-e-gravacoes-de-voz.md) | Canto: avaliação da voz e gravações | Proposta |
+| [0016](0016-treino-de-canto-na-conta.md) | Treino de canto sincronizado com a conta | Aceita |

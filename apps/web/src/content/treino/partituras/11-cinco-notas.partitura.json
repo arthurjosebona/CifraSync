@@ -1,0 +1,206 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 11 - Cinco notas",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 72,
+  "parts": [
+    {
+      "id": "guia",
+      "name": "Guia (o app toca)",
+      "clef": "treble8",
+      "instrument": "piano"
+    },
+    {
+      "id": "canto",
+      "name": "Canto (você)",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "bordao",
+      "name": "Bordão (1 e 5)",
+      "clef": "bass",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "section": "Descida",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/4 C4/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/4 C4/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Arco",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/4 A3/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/4 A3/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Volta ao terceiro grau",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/4 C4/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "B3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/4 C4/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "B3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Zigue-zague",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/4 B3/4 C4/4 A3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/4 B3/4 C4/4 A3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Subida",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/4 A3/4 B3/4 C4/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/4 A3/4 B3/4 C4/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    }
+  ]
+}

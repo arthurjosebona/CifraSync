@@ -1,4 +1,4 @@
-import type { Platform } from './types';
+import { REMINDER, type Platform, type Reminders } from './types';
 
 let wakeLock: WakeLockSentinel | null = null;
 let wantAwake = false;
@@ -37,8 +37,44 @@ function pickFiles(accept: string[], multiple: boolean): Promise<File[]> {
   });
 }
 
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Sem servidor de push: só avisa com o app aberto. */
+const reminders: Reminders = {
+  background: false,
+  allow: async () => (await Notification.requestPermission()) === 'granted',
+  async schedule(times, onOpen) {
+    clearTimeout(timer);
+    const [next, ...rest] = times;
+    if (!next || Notification.permission !== 'granted') return;
+    // o relógio do navegador não conta mais de 24 dias; o app reagenda todo dia
+    const wait = Math.min(next.getTime() - Date.now(), 24 * 60 * 60 * 1000);
+    timer = setTimeout(() => {
+      if (Date.now() < next.getTime()) return void reminders.schedule(times, onOpen);
+      void show(onOpen);
+      void reminders.schedule(rest, onOpen);
+    }, wait);
+  },
+};
+
+async function show(onOpen: () => void) {
+  const options = { body: REMINDER.body, icon: '/icon.svg', tag: 'treino' };
+  try {
+    const n = new Notification(REMINDER.title, options);
+    n.onclick = () => {
+      window.focus();
+      onOpen();
+    };
+  } catch {
+    // Chrome no Android só aceita pelo service worker
+    const sw = await navigator.serviceWorker?.getRegistration();
+    await sw?.showNotification(REMINDER.title, options).catch(() => undefined);
+  }
+}
+
 export const webPlatform: Platform = {
   kind: 'web',
+  ...(typeof window !== 'undefined' && 'Notification' in window ? { reminders } : {}),
   async keepAwake(on) {
     wantAwake = on;
     if (on) await acquire();

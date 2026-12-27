@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -12,9 +13,11 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    // testar no celular pela rede local: o microfone só abre em https
+    mode === 'celular' && basicSsl(),
     VitePWA({
       // nos apps nativos (Tauri/Capacitor) os arquivos já estão no aparelho: sem service worker
-      disable: mode === 'native',
+      disable: mode === 'native' || mode === 'celular',
       // o app pergunta antes de recarregar com a versão nova (nunca no meio do palco)
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
@@ -55,7 +58,11 @@ export default defineConfig(({ mode }) => ({
     // API local (pnpm dev:api) na porta 8787
     proxy: { '/api': 'http://localhost:8787' },
   },
+  preview: mode === 'celular' ? { host: true, port: 5191, strictPort: true } : {},
+  worker: { format: 'es' },
   build: {
+    // não mistura com o build publicado
+    outDir: mode === 'celular' ? 'node_modules/.celular' : 'dist',
     target: 'es2022',
     sourcemap: true,
   },

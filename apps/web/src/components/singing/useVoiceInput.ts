@@ -1,18 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import {
-  listInputs,
-  microphoneError,
-  openMicrophone,
-  type HeardFrame,
-  type Microphone,
-} from '../../lib/microphone';
-import { VoiceGate } from '../../lib/singing-eval';
-
-export interface VoiceFrame extends HeardFrame {
-  /** Altura da voz, já sem o ruído de fundo. */
-  pitch: number | null;
-}
+import { listInputs, microphoneError, type Microphone } from '../../lib/microphone';
+import { openVoiceInput } from '../../lib/voice-input';
+import type { VoicePoint } from '../../lib/voice-meter';
 
 /** Microfone para o canto: abre quando pedido e fecha ao sair. Não usa a afinação do instrumento. */
 export function useVoiceInput({
@@ -23,7 +13,7 @@ export function useVoiceInput({
 }: {
   context: () => AudioContext;
   deviceId: string | null;
-  onFrame: (f: VoiceFrame) => void;
+  onFrame: (f: VoicePoint) => void;
   onSamples?: (samples: Float32Array, time: number) => void;
 }) {
   const [active, setActive] = useState(false);
@@ -47,13 +37,12 @@ export function useVoiceInput({
   const open = useCallback(async (): Promise<boolean> => {
     if (mic.current) return true;
     const id = ++turn.current;
-    const gate = new VoiceGate();
     setError(null);
     try {
-      const opened = await openMicrophone(
+      const opened = await openVoiceInput(
         latest.current.context(),
         deviceId,
-        (f) => latest.current.onFrame({ ...f, pitch: gate.push(f) }),
+        (f) => latest.current.onFrame(f),
         () => {
           close();
           setError('O microfone foi desconectado.');

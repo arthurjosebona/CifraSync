@@ -14,10 +14,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScorePlayer, SoundSource } from '../../lib/score-player';
 import { HoldTracker, type HoldState } from '../../lib/singing-eval';
 import type { SetSingingPrefs, SingingPrefs } from '../../lib/singing-prefs';
+import type { VoicePoint } from '../../lib/voice-meter';
 import { Piano } from '../score/Piano';
 import { Button, Field, IconButton, Select } from '../ui';
 import { centsLabel, HeadphoneNotice, InputFields, noteName, ToleranceField } from './parts';
-import { useVoiceInput, type VoiceFrame } from './useVoiceInput';
+import { useVoiceInput } from './useVoiceInput';
 
 /** Quanto a nota de exemplo soa. */
 const EXAMPLE = 1.2;
@@ -61,7 +62,7 @@ export function NoteTrainer({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const turn = useRef(0);
 
-  const onFrame = (f: VoiceFrame) => {
+  const onFrame = (f: VoicePoint) => {
     const t = tracker.current;
     if (!t || f.time < deafUntil.current) return;
     const next = t.push(f.time, f.pitch);
