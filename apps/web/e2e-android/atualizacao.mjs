@@ -45,7 +45,12 @@ device.setDefaultTimeout(60_000);
 const stop = () => adb('shell', 'am', 'force-stop', PKG);
 async function open() {
   stop();
-  await sleep(1000);
+  // a janela fechada ainda aparece na lista por um instante, e seria usada no lugar da nova
+  const limit = Date.now() + 30_000;
+  while (device.webViews().some((w) => w.pkg() === PKG)) {
+    assert(Date.now() < limit, 'o app não fechou');
+    await sleep(250);
+  }
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
   return page();
 }
