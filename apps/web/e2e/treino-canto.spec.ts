@@ -44,6 +44,14 @@ test.use({
   },
 });
 
+// o aviso de uso sem internet aparece a qualquer momento e cobre os botões do rodapé
+test.beforeEach(async ({ page }) => {
+  const notice = page.getByRole('status').filter({ hasText: 'Pronto para usar sem internet.' });
+  await page.addLocatorHandler(notice, () =>
+    notice.getByRole('button', { name: 'Fechar' }).click(),
+  );
+});
+
 /** Uma quarta-feira: dia de treino. */
 const monday = (page: Page) => page.clock.setFixedTime(new Date('2027-01-06T12:00:00'));
 
@@ -118,10 +126,6 @@ test('já fez o teste: vê o treino, faz a sessão curta e continua de onde paro
 test('começar do zero: guia as medidas, na ordem, com o microfone', async ({ page }) => {
   await monday(page);
   await page.goto('/canto/treino/comecar');
-  // o aviso de uso sem internet cobre os botões do rodapé
-  await page.addLocatorHandler(page.getByText('Pronto para usar sem internet.'), () =>
-    page.getByRole('button', { name: 'Fechar' }).click(),
-  );
   await page.getByRole('button', { name: 'Não, começar do zero' }).click();
   await page.getByRole('button', { name: /Saúde da voz/ }).click();
   for (const group of await page.getByRole('group').all())
