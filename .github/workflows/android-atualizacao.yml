@@ -4,6 +4,10 @@ name: Atualização no Android
 # telas novas, telas quebradas e APK por cima. Os dados têm de continuar lá (ADR 0017).
 on:
   workflow_dispatch:
+    inputs:
+      vezes:
+        description: Quantas vezes repetir no emulador
+        default: '1'
   pull_request:
     branches: [main, develop]
     paths:
@@ -71,7 +75,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: node apps/web/e2e-android/atualizacao.mjs
+          script: for i in $(seq ${{ inputs.vezes || 1 }}); do echo "rodada $i"; node apps/web/e2e-android/atualizacao.mjs || exit 1; done
 
       - uses: actions/upload-artifact@v5
         if: failure()

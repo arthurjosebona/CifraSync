@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.0.0](https://github.com/arthurjosebona/CifraSync/compare/v0.18.0...v1.0.0) (2026-12-27)
+
+### Funcionalidades
+
+* **android:** o app baixa e aplica as próprias atualizações ([#74](https://github.com/arthurjosebona/CifraSync/issues/74)) ([895e793](https://github.com/arthurjosebona/CifraSync/commit/895e7937eb2703e0cc09bbb0144fead78016d609))
+* **android:** o APK passa a ter assinatura fixa. Quem vem de uma versão anterior precisa desinstalar o app uma última vez; antes, sincronize e exporte as gravações que quiser guardar
+
+### Correções
+
+* **sync:** protege músicas e grupos de acesso indevido ([#73](https://github.com/arthurjosebona/CifraSync/issues/73)) ([6e3e6ec](https://github.com/arthurjosebona/CifraSync/commit/6e3e6ecd648f2b976e3ca1b04aa268073f7284d6))
+
 ## [0.18.0](https://github.com/arthurjosebona/CifraSync/compare/v0.17.0...v0.18.0) (2026-12-27)
 
 ### Funcionalidades
