@@ -129,31 +129,26 @@ function Today({ training }: { training: Training }) {
       </Card>
     );
 
-  const type = dayType(history, today);
-  if (type === 'descanso')
+  if (dayType(history, today) === 'descanso')
     return (
       <Card title="Hoje é descanso" label="Treino de hoje">
         <p>A voz também aprende parada. Se quiser, há atividades sem cantar.</p>
+        <LinkButton to="/canto/treino/perfil">Mudar os dias de treino</LinkButton>
         <Extras training={training} />
         {footer}
       </Card>
     );
   const gate = healthGate(USUAL, history.sessions, today, history.profile);
-  const plan = planDay(history, today, gate, available, type === 'extra');
+  const plan = planDay(history, today, gate, available);
   const minutes = plan.blocks.reduce((n, b) => n + b.minutes, 0) + 1;
   return (
     <Card title={plan.focus} label="Treino de hoje">
-      <p>
-        {type === 'extra' ? 'Você já treinou 5 dias nesta semana: hoje, só o curto.' : plan.why}
-      </p>
+      <p>{plan.why}</p>
       <div className="flex flex-wrap gap-2">
-        <LinkButton
-          to={type === 'extra' ? '/canto/treino/sessao?curta=1' : '/canto/treino/sessao'}
-          primary
-        >
+        <LinkButton to="/canto/treino/sessao" primary>
           Começar · {minutes} min
         </LinkButton>
-        {plan.kind === 'completa' && type === 'treino' && (
+        {plan.kind === 'completa' && (
           <LinkButton to="/canto/treino/sessao?curta=1">Só tenho 10 minutos</LinkButton>
         )}
       </div>

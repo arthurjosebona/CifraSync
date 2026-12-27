@@ -8,8 +8,6 @@ export const daysBetween = (from: Day, to: Day) => Math.round((utc(to) - utc(fro
 export const addDays = (day: Day, n: number): Day =>
   new Date(utc(day) + n * 86_400_000).toISOString().slice(0, 10);
 export const weekday = (day: Day) => new Date(utc(day)).getUTCDay();
-/** Segunda-feira da semana do dia. */
-export const weekStart = (day: Day) => addDays(day, -((weekday(day) + 6) % 7));
 export const dayLabel = (day: Day) =>
   new Date(utc(day)).toLocaleDateString('pt-BR', {
     timeZone: 'UTC',

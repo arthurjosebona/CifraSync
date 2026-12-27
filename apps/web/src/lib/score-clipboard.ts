@@ -42,6 +42,8 @@ interface CopiedBar {
   /** Notas de cada pauta, na ordem das pautas. */
   parts: { id: string; notes: string; lyrics?: string | string[] }[];
   chords?: string;
+  /** Marcações do acompanhamento: trecho, virada, ataques. */
+  rhythm?: string;
 }
 
 export type Clip =
@@ -51,6 +53,8 @@ export type Clip =
       elements: ScoreElement[];
       /** Cifras com a distância, em ticks, do começo do trecho. */
       chords: { text: string; at: number }[];
+      /** Ritmo dos compassos copiados inteiros, com a distância do começo do trecho. */
+      rhythm: { text: string; at: number }[];
     };
 
 /** Área de transferência: vale entre músicas, enquanto o app estiver aberto. */
@@ -76,18 +80,19 @@ export function copyBars(score: Score, { from, to }: Bars): Clip {
         ...(m.lyrics?.[p.id] ? { lyrics: m.lyrics[p.id]! } : {}),
       })),
       ...(m.chords ? { chords: m.chords } : {}),
+      ...(m.rhythm ? { rhythm: m.rhythm } : {}),
     })),
   };
 }
 
-/** Esvazia as pautas; as cifras só saem quando pedido (recortar). */
-export function clearBars(score: Score, { from, to }: Bars, chords = false): Score {
+/** Esvazia as pautas; as cifras e o ritmo só saem quando pedido (recortar). */
+export function clearBars(score: Score, { from, to }: Bars, all = false): Score {
   let next = score;
   for (let i = from; i <= to; i++)
     next = patchMeasure(next, i, {
       notes: {},
       lyrics: undefined,
-      ...(chords ? { chords: undefined } : {}),
+      ...(all ? { chords: undefined, rhythm: undefined } : {}),
     });
   return next;
 }
@@ -134,7 +139,7 @@ export function clearChords(score: Score, { from, to }: Bars): Score {
 
 /**
  * Cola por cima, a partir do compasso `at`, criando compassos se passar do fim. Compasso copiado
- * sem cifra não apaga a do destino, e a letra só entra onde ainda não há.
+ * sem cifra ou sem ritmo não apaga os do destino, e a letra só entra onde ainda não há.
  */
 export function pasteBars(
   score: Score,
@@ -168,6 +173,7 @@ export function pasteBars(
         patch.lyrics = { ...m.lyrics, ...patch.lyrics, [part.id]: copied.lyrics };
     }
     if (bar.chords) patch.chords = bar.chords;
+    if (bar.rhythm) patch.rhythm = bar.rhythm;
     next = patchMeasure(next, index, patch);
   }
   return { score: next, bars: range };
@@ -187,11 +193,12 @@ export function duplicateBars(score: Score, bars: Bars): { score: Score; bars: B
 // Trecho de notas
 // ---------------------------------------------------------------------------
 
-/** Notas selecionadas e as cifras que caem sobre elas. */
+/** Notas selecionadas, as cifras que caem sobre elas e o ritmo dos compassos inteiros. */
 export function copyNotes(score: Score, line: Line, items: readonly NotePos[]): Clip {
   const elements = copyElements(score, line, items);
   const contexts = measureContexts(score);
   const chords: { text: string; at: number }[] = [];
+  const rhythm: { text: string; at: number }[] = [];
   let out = 0;
   for (const measure of [...new Set(items.map((p) => p.measure))].sort((a, b) => a - b)) {
     const els = getElements(score, { ...line, measure });
@@ -200,6 +207,9 @@ export function copyNotes(score: Score, line: Line, items: readonly NotePos[]): 
     const groups = new Set(els.flatMap((e, i) => (e.tuplet && chosen.has(i) ? [e.tuplet.id] : [])));
     const marks = parseChordMarks(score.measures[measure]!.chords);
     const { time } = contexts[measure]!;
+    const text = score.measures[measure]!.rhythm;
+    if (text && els.every((e, i) => chosen.has(i) || (e.tuplet && groups.has(e.tuplet.id))))
+      rhythm.push({ text, at: out });
     let tick = 0;
     els.forEach((e, i) => {
       const length = elementTicks(e);
@@ -214,10 +224,13 @@ export function copyNotes(score: Score, line: Line, items: readonly NotePos[]): 
       tick += length;
     });
   }
-  return { kind: 'notes', elements, chords };
+  return { kind: 'notes', elements, chords, rhythm };
 }
 
-/** Cola as notas como `pasteElements` e põe as cifras copiadas nos tempos correspondentes. */
+/**
+ * Cola as notas como `pasteElements` e põe as cifras copiadas nos tempos correspondentes. O ritmo
+ * vale para o compasso todo: só entra quando o compasso copiado cai no começo de outro.
+ */
 export function pasteNotes(
   score: Score,
   caret: Caret,
@@ -225,7 +238,7 @@ export function pasteNotes(
   replace: boolean,
 ): EditResult {
   const r = pasteElements(score, caret, clip.elements, replace);
-  if (r.error || !clip.chords.length) return r;
+  if (r.error || !(clip.chords.length || clip.rhythm.length)) return r;
   const total = elementsTicks(clip.elements);
   // o fim do trecho colado é o cursor devolvido: as cifras se contam dali para trás
   const ends = getElements(r.score, r.caret).slice(0, r.caret.index + 1);
@@ -255,7 +268,9 @@ export function pasteNotes(
         text: c.text,
         beat: tickToBeat(begin + Math.max(0, c.at - from), time),
       }));
+    const groove = begin < EPS && clip.rhythm.find((x) => Math.abs(x.at - from) < EPS);
     next = patchMeasure(next, m, {
+      ...(groove ? { rhythm: groove.text } : {}),
       chords: formatChordMarks([...kept, ...added].sort((a, b) => a.beat - b.beat)),
     });
     from += length;

@@ -10,7 +10,7 @@ import type {
 import { describe, expect, it } from 'vitest';
 
 import { CONTENT, getItem, REQUIRED } from './content';
-import { addDays, daysBetween, weekday, weekStart } from './days';
+import { addDays, daysBetween, weekday } from './days';
 import {
   advice,
   dayType,
@@ -533,13 +533,18 @@ describe('entrada e dias', () => {
     expect(stage0(h).ready).toBe(true);
   });
 
-  it('descanso e sexto dia', () => {
+  it('dia escolhido é de treino, sem limite na semana', () => {
     const h = history();
     expect(dayType(h, addDays(START, 5))).toBe('descanso');
     const week = { ...h, sessions: [0, 1, 2, 3, 4].map((i) => session(addDays(START, i))) };
-    expect(dayType(week, addDays(START, 5))).toBe('extra');
+    expect(dayType(week, addDays(START, 5))).toBe('descanso');
+    const all = { ...week, profile: { ...h.profile, days: [0, 1, 2, 3, 4, 5, 6] } };
+    for (const i of [5, 6]) {
+      const day = addDays(START, i);
+      expect(dayType(all, day)).toBe('treino');
+      expect(planDay(all, day, healthGate(OK, all.sessions, day), embedded).kind).toBe('completa');
+    }
     expect(weekday(START)).toBe(1);
-    expect(weekStart(addDays(START, 6))).toBe(START);
     expect(daysBetween('2027-02-28', '2027-03-01')).toBe(1);
   });
 });

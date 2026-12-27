@@ -389,8 +389,11 @@ async function rows(page: Page) {
   await page.getByRole('tab', { name: 'JSON / IA' }).click();
   const json = await page.getByLabel('JSON da partitura').inputValue();
   await page.getByRole('tab', { name: 'Notas' }).click();
-  return (JSON.parse(json) as { measures: { chords?: string; notes: { melodia?: string } }[] })
-    .measures;
+  return (
+    JSON.parse(json) as {
+      measures: { chords?: string; rhythm?: string; notes: { melodia?: string } }[];
+    }
+  ).measures;
 }
 
 test('dois cliques digitam a cifra, e Delete apaga só a cifra', async ({ page }) => {
@@ -470,6 +473,41 @@ test('copia e cola o compasso inteiro, com as cifras e todas as pautas', async (
 
   await page.keyboard.press('Shift+?');
   await expect(page.getByRole('region', { name: 'Atalhos' })).toBeVisible();
+});
+
+test('Shift+clique em vários compassos copia também o ritmo e a virada', async ({ page }) => {
+  const id = await importScore(page, {
+    ...SCORE,
+    parts: SCORE.parts.slice(0, 1),
+    measures: [
+      { rhythm: 'B', chords: 'G@1', notes: { melodia: 'G4/1' } },
+      { rhythm: 'fill hit+@3', notes: { melodia: 'A4/1' } },
+    ],
+  });
+  await page.goto(`/partitura/${id}/editar`);
+  const head = (i: number) =>
+    page.locator('.score-sheet .vf-stavenote').nth(i).locator('.vf-notehead');
+  const paste = async () => {
+    await page.keyboard.press('Control+c');
+    await page.getByRole('button', { name: 'Compasso no fim' }).click();
+    await page.keyboard.press('Control+v');
+    return (await rows(page)).slice(2).map((m) => m.rhythm);
+  };
+  // por compassos
+  await head(0).click({ force: true });
+  await head(1).click({ force: true, modifiers: ['Shift'] });
+  await expect(page.locator('.score-bars')).toHaveCount(2);
+  expect(await paste()).toEqual(['B', 'fill hit+@3']);
+  await expect(page.locator('.score-sheet').getByText('Virada · Ataque+prato 3')).toHaveCount(2);
+
+  // por notas, a partir de uma nota só
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await head(0).click({ force: true });
+  await head(0).click({ force: true });
+  await head(1).click({ force: true, modifiers: ['Shift'] });
+  await expect(page.locator('.score-bars')).toHaveCount(0);
+  expect(await paste()).toEqual(['B', 'fill hit+@3']);
 });
 
 test('o BPM se digita, e segurar o botão muda rápido', async ({ page }) => {

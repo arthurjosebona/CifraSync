@@ -215,3 +215,21 @@ test('lembrete: avisa na hora marcada, no dia de treino', async ({ page }) => {
   await page.clock.runFor(70_000);
   expect(await shown()).toEqual(['Treino de canto']);
 });
+
+test('dá para treinar os sete dias, com um mínimo de três', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-10T12:00:00')); // domingo
+  await inform(page);
+  await expect(page.getByText('Hoje é descanso')).toBeVisible();
+  await page.getByRole('link', { name: 'Mudar os dias de treino' }).click();
+  const day = (name: string) => page.getByRole('button', { name, exact: true });
+  await day('Sáb').click();
+  await day('Dom').click();
+  await expect(day('Dom')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/canto');
+  await expect(page.getByRole('link', { name: /Começar · (2|3)\d min/ })).toBeVisible();
+
+  await page.goto('/canto/treino/perfil');
+  for (const name of ['Seg', 'Ter', 'Qua', 'Qui']) await day(name).click();
+  await expect(day('Sex')).toBeDisabled();
+  await expect(day('Seg')).toBeEnabled();
+});
