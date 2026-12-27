@@ -14,7 +14,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
   {
     title: 'Copiar e apagar',
     keys: [
-      ['Ctrl+C · Ctrl+X · Ctrl+V', 'copiar, recortar e colar, com as cifras'],
+      ['Ctrl+C · Ctrl+X · Ctrl+V', 'copiar, recortar e colar, com as cifras e o ritmo'],
       ['Ctrl+Shift+V', 'colar inserindo compassos novos'],
       ['Ctrl+D', 'repetir os compassos logo depois'],
       ['Delete', 'a cifra selecionada, ou as notas (viram pausa)'],

@@ -11,13 +11,14 @@ import { useTraining } from '../components/training/useTraining';
 import { Button, Field, Input, Select } from '../components/ui';
 import { db } from '../lib/data';
 import { useSingingPrefs } from '../lib/singing-prefs';
-import { CONTENT } from '../lib/training/content';
+import { CONTENT, PARAMS } from '../lib/training/content';
 import { TrainingFileError } from '../lib/training/data';
 import { hoarseFor } from '../lib/training/health';
 import { importTraining, saveTrainingFile } from '../lib/training/files';
 import { tonicName } from '../lib/training/tone';
 
 const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const MIN_DAYS = PARAMS.diasMinimosPorSemana;
 
 export default function TreinoPerfil() {
   const training = useTraining();
@@ -82,7 +83,9 @@ export default function TreinoPerfil() {
             <ReminderCard days={profile.days} />
             <Card title="Rotina">
               <fieldset>
-                <legend className="mb-2 text-sm">Dias de treino, até 5 por semana</legend>
+                <legend className="mb-2 text-sm">
+                  Dias de treino, no mínimo {MIN_DAYS} por semana
+                </legend>
                 <div className="flex flex-wrap gap-2">
                   {DAYS.map((d, i) => {
                     const on = profile.days.includes(i);
@@ -91,7 +94,7 @@ export default function TreinoPerfil() {
                         key={d}
                         aria-pressed={on}
                         variant={on ? 'primary' : 'secondary'}
-                        disabled={!on && profile.days.length >= 5}
+                        disabled={on && profile.days.length <= MIN_DAYS}
                         onClick={() =>
                           void saveTrainingProfile(db, {
                             days: on ? profile.days.filter((x) => x !== i) : [...profile.days, i],

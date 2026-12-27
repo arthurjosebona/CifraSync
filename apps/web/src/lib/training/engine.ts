@@ -25,7 +25,7 @@ import {
   type Item,
   type TrackSession,
 } from './content';
-import { addDays, daysBetween, weekday, weekStart } from './days';
+import { addDays, daysBetween, weekday } from './days';
 import type { Gate } from './health';
 import { suggestHome, type Voice } from './tone';
 
@@ -658,13 +658,8 @@ export function shouldReveal(
 export const trained = (s: TrainingSession) =>
   s.attempts.length > 0 || (!!s.endedAt && s.kind !== 'nenhuma');
 
-/** Dia de treino, de descanso ou um sexto dia, que só oferece a sessão curta. */
-export function dayType(h: History, today: Day): 'treino' | 'descanso' | 'extra' {
-  const week = weekStart(today);
-  const days = new Set(
-    h.sessions.filter((s) => s.day >= week && s.day < today && trained(s)).map((s) => s.day),
-  );
-  if (days.size >= PARAMS.diasPorSemana) return 'extra';
+/** Vale a agenda da pessoa: todo dia escolhido é de treino completo, até os sete da semana. */
+export function dayType(h: Pick<History, 'profile'>, today: Day): 'treino' | 'descanso' {
   return h.profile.days.includes(weekday(today)) ? 'treino' : 'descanso';
 }
 

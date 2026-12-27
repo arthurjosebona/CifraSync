@@ -16,7 +16,7 @@
     "minutosSessaoCurta": 10,
     "minutosVozPorDia": 20,
     "minutosVozMaximoComExtra": 30,
-    "diasPorSemana": 5,
+    "diasMinimosPorSemana": 3,
     "minutosContraOutraVoz": [5, 10],
     "margemSemitons": 3,
     "diferencaMaximaTomDaDupla": 5,
