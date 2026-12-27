@@ -11,6 +11,7 @@ import {
   Song,
   SongRhythm,
   SongSync,
+  Training,
   UserSettings,
 } from '@cifrasync/shared';
 import type { z } from 'zod';
@@ -25,6 +26,7 @@ import {
   songRhythms,
   songs,
   songSyncs,
+  trainings,
   userSettings,
 } from '../db/schema.js';
 
@@ -38,6 +40,7 @@ export const SYNC_TABLES = {
   songSyncs: { table: songSyncs, schema: SongSync },
   songRhythms: { table: songRhythms, schema: SongRhythm },
   rhythmMixes: { table: rhythmMixes, schema: RhythmMix },
+  trainings: { table: trainings, schema: Training },
   userSettings: { table: userSettings, schema: UserSettings },
 } as const;
 

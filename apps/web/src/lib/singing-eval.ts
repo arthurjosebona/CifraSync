@@ -19,16 +19,6 @@ export const median = (values: readonly number[]): number => {
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 };
 
-/** Separa a voz do ruído de fundo, que é medido enquanto ninguém canta. */
-export class VoiceGate {
-  private noise = 0.001;
-
-  push(f: { level: number; heard: number | null }): number | null {
-    if (f.heard === null) this.noise += (Math.min(f.level, 0.02) - this.noise) * 0.05;
-    return f.level > Math.max(0.003, this.noise * 3) ? f.heard : null;
-  }
-}
-
 /** Começo da nota que não conta: consoante, ataque e deslize até a altura. */
 const ATTACK = { most: 0.15, share: 0.3 };
 /** Fim que não conta: a voz já vai para a próxima nota. */

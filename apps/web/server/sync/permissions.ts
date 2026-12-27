@@ -13,6 +13,7 @@
  * |                                        | se aberto, todos os membros do grupo              |
  * | Abrir ou fechar repertório             | Só quem o compartilhou                            |
  * | Configurações                          | Só o próprio usuário                              |
+ * | Treino de canto                        | Só a própria pessoa                               |
  * | Grupo (nome)                           | Dono do grupo                                     |
  * | Membros e papéis                       | Dono do grupo (o membro pode sair / aceitar)      |
  * | Compartilhar repertório no grupo       | Dono/editor que é dono do repertório              |
@@ -149,6 +150,124 @@ export async function hasSong(tx: Tx, songId: string, userId: string): Promise<b
   return !!shared;
 }
 
+/** Repertório que chega à pessoa pelo pull: o próprio, ou o compartilhado num grupo dela. */
+async function receivesSetlist(tx: Tx, setlistId: string, userId: string): Promise<boolean> {
+  const [own] = await tx
+    .select({ id: setlists.id })
+    .from(setlists)
+    .where(and(eq(setlists.id, setlistId), eq(setlists.ownerId, userId)))
+    .limit(1);
+  if (own) return true;
+  const [shared] = await tx
+    .select({ id: groupSetlists.id })
+    .from(groupSetlists)
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groupSetlists.groupId))
+    .where(
+      and(
+        eq(groupSetlists.setlistId, setlistId),
+        eq(groupSetlists.deleted, false),
+        eq(groupMembers.userId, userId),
+        eq(groupMembers.status, 'active'),
+        eq(groupMembers.deleted, false),
+      ),
+    )
+    .limit(1);
+  return !!shared;
+}
+
+/**
+ * Música que chega à pessoa pelo pull. Diferente de `hasSong`, vale também para a já excluída: o
+ * aparelho precisa receber a exclusão.
+ */
+async function receivesSong(tx: Tx, songId: string, userId: string): Promise<boolean> {
+  const [own] = await tx
+    .select({ id: songs.id })
+    .from(songs)
+    .where(and(eq(songs.id, songId), eq(songs.ownerId, userId)))
+    .limit(1);
+  if (own) return true;
+  const [shared] = await tx
+    .select({ id: setlistItems.id })
+    .from(setlistItems)
+    .innerJoin(groupSetlists, eq(groupSetlists.setlistId, setlistItems.setlistId))
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groupSetlists.groupId))
+    .where(
+      and(
+        eq(setlistItems.songId, songId),
+        eq(setlistItems.deleted, false),
+        eq(groupSetlists.deleted, false),
+        eq(groupMembers.userId, userId),
+        eq(groupMembers.status, 'active'),
+        eq(groupMembers.deleted, false),
+      ),
+    )
+    .limit(1);
+  return !!shared;
+}
+
+/**
+ * Pode receber este registro? São as mesmas regras do pull (`pull.ts`): mudou lá, muda aqui. Decide
+ * o que volta numa mutação recusada, para a recusa não entregar o registro de outra pessoa.
+ */
+export async function canRead(
+  tx: Tx,
+  userId: string,
+  table: SyncTableName,
+  row: Row,
+): Promise<boolean> {
+  switch (table) {
+    case 'songs':
+      return receivesSong(tx, row.id, userId);
+
+    case 'songSyncs':
+      return receivesSong(tx, String(row.songId), userId);
+
+    case 'songRhythms':
+      if (row.scope === 'group') return receivesSong(tx, String(row.songId), userId);
+      return row.userId === userId;
+
+    case 'rhythmMixes':
+      if (row.userId === userId) return true;
+      return !!row.groupId && !!(await activeMembership(tx, String(row.groupId), userId));
+
+    case 'trainings':
+    case 'userSettings':
+      return row.userId === userId;
+
+    case 'setlists':
+      return receivesSetlist(tx, row.id, userId);
+
+    case 'setlistItems':
+      return receivesSetlist(tx, String(row.setlistId), userId);
+
+    case 'groups': {
+      // o dono pode ainda não ter enviado a própria participação
+      if (row.ownerId === userId) return true;
+      // o convidado também vê o grupo, para aceitar ou recusar
+      const [m] = await tx
+        .select({ id: groupMembers.id })
+        .from(groupMembers)
+        .where(
+          and(
+            eq(groupMembers.groupId, row.id),
+            eq(groupMembers.userId, userId),
+            eq(groupMembers.deleted, false),
+          ),
+        )
+        .limit(1);
+      return !!m;
+    }
+
+    case 'groupMembers':
+      // o próprio convite, ou qualquer participação num grupo em que está
+      if (row.userId === userId && !row.deleted) return true;
+      return !!(await activeMembership(tx, String(row.groupId), userId));
+
+    case 'groupSetlists':
+      return !!(await activeMembership(tx, String(row.groupId), userId));
+  }
+}
+
 /**
  * Pode gravar `next` (estado novo) sobre `existing` (estado atual no servidor, se houver)?
  */
@@ -203,6 +322,14 @@ export async function canWrite(
 
     case 'userSettings':
       return next.userId === userId && (!existing || existing.userId === userId);
+
+    case 'trainings':
+      // o perfil é um por conta: tem o id dela, para dois aparelhos não criarem dois
+      return (
+        next.userId === userId &&
+        (!existing || (existing.userId === userId && existing.kind === next.kind)) &&
+        (next.kind === 'perfil') === (next.id === userId)
+      );
 
     case 'setlists':
       if (!existing) return next.ownerId === userId;

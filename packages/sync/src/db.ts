@@ -13,9 +13,12 @@ import type {
   Song,
   SongRhythm,
   SongSync,
+  Training,
   UserSettings,
 } from '@cifrasync/shared';
 import Dexie, { type EntityTable, type Transaction } from 'dexie';
+
+import { uuidv7 } from './ids';
 
 /** Música no banco local: a entidade + palavras normalizadas para busca (não sincronizadas). */
 export type LocalSong = Song & { _words: string[] };
@@ -160,7 +163,8 @@ export type SyncedTable =
   | 'userSettings'
   | 'songSyncs'
   | 'songRhythms'
-  | 'rhythmMixes';
+  | 'rhythmMixes'
+  | 'trainings';
 
 export interface Mutation {
   /** Chave local autoincremental (ordem de envio). */
@@ -174,7 +178,7 @@ export interface Mutation {
   baseVersion: number;
   /** Campos alterados (upsert) — o registro completo, sem campos locais. */
   data: Record<string, unknown>;
-  /** O registro antes da edição (só músicas). Não é enviado: serve para juntar edições. */
+  /** O registro antes da edição (músicas e treino). Não é enviado: serve para juntar edições. */
   base?: Record<string, unknown>;
   createdAt: string;
   /** true enquanto um envio está em andamento (não pode ser fundido com edições novas). */
@@ -197,6 +201,46 @@ async function pullAgain(tx: Transaction) {
     });
 }
 
+/** O treino ficava em três tabelas só deste aparelho: passa para a que sincroniza, já na fila. */
+async function trainingToSync(tx: Transaction) {
+  const meta = tx.table('meta');
+  const read = async (key: string) => (await meta.get(key))?.value as string | undefined;
+  const rows: Training[] = [];
+  let userId = (await read('userId')) ?? (await read('localUserId'));
+  if (!userId) await meta.put({ key: 'localUserId', value: (userId = uuidv7()) });
+  const now = new Date().toISOString();
+  for (const [name, kind] of [
+    ['trainingProfile', 'perfil'],
+    ['trainingRecords', 'registro'],
+    ['trainingSessions', 'sessao'],
+  ] as const)
+    for (const data of (await tx.table(name).toArray()) as Record<string, unknown>[])
+      rows.push({
+        id: kind === 'perfil' ? userId : uuidv7(),
+        version: 0,
+        seq: null,
+        deleted: false,
+        updatedAt: now,
+        updatedByDevice: (await read('deviceId')) ?? '',
+        userId,
+        kind,
+        data,
+      });
+  await tx.table('trainings').bulkPut(rows);
+  await tx.table('outbox').bulkAdd(
+    rows.map(({ seq: _s, ...data }): Mutation => ({
+      mid: uuidv7(),
+      table: 'trainings',
+      op: 'upsert',
+      rowId: data.id,
+      baseVersion: 0,
+      data,
+      createdAt: now,
+      inFlight: false,
+    })),
+  );
+}
+
 export class CifraDB extends Dexie {
   songs!: EntityTable<LocalSong, 'id'>;
   setlists!: EntityTable<Setlist, 'id'>;
@@ -215,6 +259,7 @@ export class CifraDB extends Dexie {
   soundfontData!: EntityTable<SoundFontData, 'id'>;
   vocalTakes!: EntityTable<VocalTake, 'id'>;
   vocalAudio!: EntityTable<VocalAudio, 'id'>;
+  trainings!: EntityTable<Training, 'id'>;
   outbox!: EntityTable<Mutation, 'localSeq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -239,6 +284,22 @@ export class CifraDB extends Dexie {
       .stores({ songRhythms: 'id, songId', rhythmMixes: 'id, groupId', styles: 'id' })
       .upgrade(pullAgain);
     this.version(6).stores({ vocalTakes: 'id, songId', vocalAudio: 'id' });
+    this.version(7).stores({
+      trainingProfile: 'id',
+      trainingSessions: 'id, day',
+      trainingRecords: 'id, kind',
+    });
+    this.version(8)
+      .stores({
+        trainings: 'id, kind, data.id',
+        trainingProfile: null,
+        trainingSessions: null,
+        trainingRecords: null,
+      })
+      .upgrade(async (tx) => {
+        await trainingToSync(tx);
+        await pullAgain(tx);
+      });
   }
 }
 

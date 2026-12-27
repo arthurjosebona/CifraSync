@@ -1,0 +1,1733 @@
+{
+  "formato": "cifrasync-treino",
+  "versao": "1.1.0",
+  "observacao": "Compassos em base 1. Alturas escritas com tônica G3 (MIDI 55); cada pessoa transpõe para o seu tom. Campos segundos, notas, extensao e passa são calculados das partituras.",
+  "parametros": {
+    "toleranciaCents": 50,
+    "janela": {
+      "tentativas": 4,
+      "acertos": 3
+    },
+    "novosPorSessao": 2,
+    "errosSeguidosParaFacilitar": 3,
+    "sessoesParadoParaTriagem": 3,
+    "sessoesParadoParaSeguir": 5,
+    "minutosSessao": 30,
+    "minutosSessaoCurta": 10,
+    "minutosVozPorDia": 20,
+    "minutosVozMaximoComExtra": 30,
+    "diasPorSemana": 5,
+    "minutosContraOutraVoz": [5, 10],
+    "margemSemitons": 3,
+    "diferencaMaximaTomDaDupla": 5,
+    "intervaloEntreMedidasDias": 14,
+    "ruidoEntreMedidasPontos": 15,
+    "medidasSemMelhoraParaAviso": 3,
+    "diasSemMelhoraParaAviso": 90,
+    "parceiroMinimoParaEnviar": 80,
+    "conferirProporcao": 0.5,
+    "segundosAntesDeRevelar": 3,
+    "trilhaReforcoAbaixoDe": 22,
+    "atalhoAPartirDe": 35,
+    "totalTesteInicial": 44
+  },
+  "blocos": [
+    {
+      "id": "checagem",
+      "minutos": 1
+    },
+    {
+      "id": "aquecimento",
+      "minutos": 3
+    },
+    {
+      "id": "tecnica",
+      "minutos": 2,
+      "texto": "Uma técnica de apoio, que vira o foco do exercício seguinte."
+    },
+    {
+      "id": "frio",
+      "minutos": 3,
+      "texto": "Um item antigo, uma tentativa só."
+    },
+    {
+      "id": "novo",
+      "minutos": 6,
+      "texto": "Item novo, até acertar 3 de 4."
+    },
+    {
+      "id": "pausa",
+      "minutos": 2,
+      "texto": "Descanse a voz. Ouça a gravação de ontem e julgue antes de ver o resultado."
+    },
+    {
+      "id": "misturar",
+      "minutos": 5,
+      "texto": "Itens antigos, sem repetir o mesmo duas vezes seguidas."
+    },
+    {
+      "id": "contra",
+      "minutos": 6,
+      "texto": "Contra a outra voz."
+    },
+    {
+      "id": "fechar",
+      "minutos": 2,
+      "texto": "Grave 30 segundos e anote uma frase."
+    }
+  ],
+  "sessaoCurta": [
+    {
+      "id": "aquecimento",
+      "minutos": 3
+    },
+    {
+      "id": "frio",
+      "minutos": 2
+    },
+    {
+      "id": "contra",
+      "minutos": 5
+    }
+  ],
+  "aquecimentos": [
+    {
+      "id": "canudo",
+      "nome": "Canudo",
+      "material": "Canudo comum, cerca de 6 mm",
+      "passos": [
+        "Sopre um \"u\" pelo canudo. O ar sai só por ele: tape o nariz por um instante; se o som mudar, está vazando.",
+        "Deslize devagar do grave ao médio e volte, cinco vezes.",
+        "Cante 1-2-3-4-5-4-3-2-1 pelo canudo.",
+        "Termine com um \"mmm\" que vira \"má\"."
+      ]
+    },
+    {
+      "id": "labios",
+      "nome": "Vibração de lábios",
+      "passos": [
+        "Faça \"brrr\" com som, apoiando as bochechas com as pontas dos dedos.",
+        "Deslize devagar do grave ao médio e volte, cinco vezes.",
+        "Faça 1-2-3-4-5-4-3-2-1. Se parar ao subir, há ar ou aperto demais: desça o tom.",
+        "Termine com um \"mmm\" que vira \"má\"."
+      ]
+    }
+  ],
+  "partituras": {
+    "01-teste-inicial": {
+      "origem": "embutida",
+      "arquivo": "partituras/01-teste-inicial.partitura.json"
+    },
+    "10-nota-limpa": {
+      "origem": "embutida",
+      "arquivo": "partituras/10-nota-limpa.partitura.json"
+    },
+    "11-cinco-notas": {
+      "origem": "embutida",
+      "arquivo": "partituras/11-cinco-notas.partitura.json"
+    },
+    "12-saltos": {
+      "origem": "embutida",
+      "arquivo": "partituras/12-saltos.partitura.json"
+    },
+    "13-troca-de-vogal": {
+      "origem": "embutida",
+      "arquivo": "partituras/13-troca-de-vogal.partitura.json"
+    },
+    "14-pedal-embaixo": {
+      "origem": "embutida",
+      "arquivo": "partituras/14-pedal-embaixo.partitura.json"
+    },
+    "15-pedal-em-cima": {
+      "origem": "embutida",
+      "arquivo": "partituras/15-pedal-em-cima.partitura.json"
+    },
+    "16-pedal-na-quinta": {
+      "origem": "embutida",
+      "arquivo": "partituras/16-pedal-na-quinta.partitura.json"
+    },
+    "17-pares-guiados": {
+      "origem": "embutida",
+      "arquivo": "partituras/17-pares-guiados.partitura.json"
+    },
+    "18-tres-notas": {
+      "origem": "embutida",
+      "arquivo": "partituras/18-tres-notas.partitura.json"
+    },
+    "30-teste-etapa-1-dia-1": {
+      "origem": "embutida",
+      "arquivo": "partituras/30-teste-etapa-1-dia-1.partitura.json",
+      "surpresa": true
+    },
+    "31-teste-etapa-1-dia-2": {
+      "origem": "embutida",
+      "arquivo": "partituras/31-teste-etapa-1-dia-2.partitura.json",
+      "surpresa": true
+    },
+    "20-sanfoninha-de-ouro": {
+      "origem": "biblioteca",
+      "titulo": "Canto 20 - Sanfoninha de Ouro",
+      "artista": "Mário Mascarenhas (versão para canto)"
+    },
+    "21-spassacamin": {
+      "origem": "biblioteca",
+      "titulo": "Canto 21 - La stòria del spassacamin",
+      "artista": "Tradicional (Cansioniero Popolar III, p. 172)"
+    }
+  },
+  "fichas": {
+    "nota-limpa": {
+      "nome": "Nota limpa",
+      "paraQue": "Começar já na nota e mantê-la.",
+      "comoFazer": [
+        "A guia toca.",
+        "Espere dois segundos imaginando o som.",
+        "Cante e segure três tempos.",
+        "Respire no 4º tempo."
+      ],
+      "certo": "O som começa pronto e termina igual, sem cair no fim.",
+      "erro": "Escorregar de baixo até a nota. Espere em silêncio e só então cante.",
+      "maisFacil": "Só os graus 1, 3 e 2.",
+      "maisDificil": "Sem a guia, só com o bordão, ou em outra ordem.",
+      "origem": "Nota sustentada, uso geral. Sequência nossa."
+    },
+    "pares": {
+      "nome": "Pares guiados",
+      "paraQue": "Firmar a primeira nota antes de ir para a segunda.",
+      "comoFazer": [
+        "Ouça o par inteiro.",
+        "Segure a primeira nota até ela ficar firme.",
+        "Imagine a segunda enquanto segura a primeira.",
+        "Se saiu alto, ouça de novo e recomece, sem empurrar."
+      ],
+      "certo": "As duas notas saem no mesmo volume e no lugar.",
+      "erro": "O intervalo sai certo, mas tudo deslocado: a primeira nota não estava firme.",
+      "maisFacil": "Só a primeira nota.",
+      "maisDificil": "Sem a guia.",
+      "origem": "Nossa, a partir dos intervalos por função no tom (princípio de Kodály)."
+    },
+    "tres-notas": {
+      "nome": "Três notas",
+      "paraQue": "Não se perder quando a melodia muda de direção.",
+      "comoFazer": [
+        "Ouça o desenho: sobe ou desce?",
+        "Cante devagar, uma nota ligada à outra.",
+        "Pense na nota da virada antes de chegar nela."
+      ],
+      "certo": "O desenho fica igual ao do modelo.",
+      "erro": "Continuar descendo quando a melodia já voltou a subir.",
+      "maisFacil": "Só as duas primeiras notas.",
+      "maisDificil": "Outra vogal, ou um semitom acima.",
+      "origem": "Nossa: pedaços da ficha Cinco notas."
+    },
+    "cinco-notas": {
+      "nome": "Cinco notas",
+      "paraQue": "Mover a voz por graus sem perder o centro.",
+      "comoFazer": ["Um padrão por vez.", "Descidas pedem atenção: pense em degraus altos."],
+      "certo": "A última nota bate com o bordão.",
+      "erro": "A descida fica baixa. Deixe o \"nu\" mais claro.",
+      "maisFacil": "Só três notas.",
+      "maisDificil": "Um semitom acima ou abaixo a cada passada; trocar \"nu\" por \"ni\" ou \"ná\".",
+      "origem": "Escala de cinco notas, consagrada; mais descidas que subidas, como Kodály recomenda. Padrões nossos."
+    },
+    "saltos": {
+      "nome": "Saltos",
+      "paraQue": "Ir direto à nota, sem contar a escala.",
+      "comoFazer": ["Imagine a segunda nota enquanto segura a primeira."],
+      "certo": "Chega sem deslizar e sem dar um golpe.",
+      "erro": "A nota de cima sai mais forte. Cante as duas no mesmo volume.",
+      "maisFacil": "Preencha o caminho (1-2-3) e depois tire o meio.",
+      "maisDificil": "Sem guia e em ordem trocada.",
+      "origem": "Intervalos pela função no tom, princípio de Kodály. Seleção nossa."
+    },
+    "troca-de-vogal": {
+      "nome": "Troca de vogal",
+      "paraQue": "A letra não desviar a nota.",
+      "comoFazer": [
+        "Um som contínuo; só boca e língua se movem.",
+        "Não recomece a nota a cada vogal."
+      ],
+      "certo": "A linha da voz fica reta na troca.",
+      "erro": "A nota cai em \"u\" e \"ô\" ou sobe em \"i\". Mude menos a boca.",
+      "maisFacil": "Só duas vogais.",
+      "maisDificil": "\"ão\" e \"em\": segure a vogal aberta e deixe o nasal para o fim.",
+      "origem": "Adaptado de Riggs, ex. 23, numa nota média."
+    },
+    "pedal": {
+      "nome": "Pedal",
+      "paraQue": "Cantar a sua nota enquanto outra soa. É a base da segunda voz.",
+      "comoFazer": [
+        "Cante a sua linha sozinho.",
+        "Ligue a outra voz, com volume baixo.",
+        "Troque de papel na mesma sessão.",
+        "Repita com a gravação do parceiro."
+      ],
+      "certo": "Você ouve as duas notas e a sua não se mexe.",
+      "erro": "Ser puxado para a outra voz. Pare, ouça a sua nota, segure-a sozinho e recomece com a outra mais baixa.",
+      "maisFacil": "Pare em cada compasso.",
+      "maisDificil": "Cada um numa vogal, ou outro tom.",
+      "origem": "Progressão de Kodály; as notas são nossas."
+    },
+    "sanfoninha": {
+      "nome": "Sanfoninha de Ouro",
+      "paraQue": "Graus, terças e a quinta em ritmo de música.",
+      "comoFazer": [
+        "Aprenda de 4 em 4 compassos, com o canto ligado.",
+        "Depois desligue o canto e use só o metrônomo."
+      ],
+      "certo": "Compassos 1 a 16 sem parar, terminando na tônica certa.",
+      "erro": "Perder a altura no fim da frase. Repita só a chegada.",
+      "maisFacil": "Só 4 compassos.",
+      "maisDificil": "A 2ª parte, ou outro tom.",
+      "origem": "Peça de Mário Mascarenhas, da transcrição da dupla."
+    },
+    "spassacamin": {
+      "nome": "La stòria del spassacamin",
+      "paraQue": "Primeira canção com letra e a duas vozes.",
+      "comoFazer": [
+        "Voz aguda em \"nu\".",
+        "Letra falada no ritmo.",
+        "Letra e melodia.",
+        "Um canta, o outro segura a nota grave. Troquem."
+      ],
+      "certo": "A melodia termina na terça, não na tônica: é assim mesmo.",
+      "erro": "A letra muda a nota. Volte ao \"nu\" no compasso que falhou.",
+      "maisFacil": "Só os compassos 1 a 4.",
+      "maisDificil": "Com a gravação do parceiro.",
+      "origem": "Tradicional. Cansioniero Popolar III, p. 172. Pedal e cifras nossos."
+    }
+  },
+  "itens": [
+    {
+      "id": "nota-limpa",
+      "nome": "Nota limpa",
+      "ficha": "nota-limpa",
+      "partitura": "10-nota-limpa",
+      "compassos": [[1, 16]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "nota-limpa-facil",
+      "bpm": 60,
+      "notas": 8,
+      "segundos": 64,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 7,
+        "de": 8,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "nota-limpa-facil",
+      "nome": "Nota limpa: graus 1, 3 e 2",
+      "ficha": "nota-limpa",
+      "partitura": "10-nota-limpa",
+      "compassos": [[1, 6]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "apoio": true,
+      "bpm": 60,
+      "notas": 3,
+      "segundos": 24,
+      "extensao": [55, 59],
+      "passa": {
+        "afinadas": 3,
+        "de": 3,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "tonica-bordao",
+      "nome": "Tônica sobre o bordão",
+      "ficha": "nota-limpa",
+      "partitura": "10-nota-limpa",
+      "compassos": [
+        [1, 2],
+        [15, 16]
+      ],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "apoio": true,
+      "bpm": 60,
+      "notas": 2,
+      "segundos": 16,
+      "extensao": [55, 55],
+      "passa": {
+        "afinadas": 2,
+        "de": 2,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "par-3-1",
+      "nome": "Par 3-1",
+      "ficha": "pares",
+      "partitura": "17-pares-guiados",
+      "compassos": [[1, 2]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 2,
+      "segundos": 8,
+      "extensao": [55, 59],
+      "passa": {
+        "afinadas": 2,
+        "de": 2,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "par-2-4",
+      "nome": "Par 2-4",
+      "ficha": "pares",
+      "partitura": "17-pares-guiados",
+      "compassos": [[3, 4]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 2,
+      "segundos": 8,
+      "extensao": [57, 60],
+      "passa": {
+        "afinadas": 2,
+        "de": 2,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "par-5-2",
+      "nome": "Par 5-2",
+      "ficha": "pares",
+      "partitura": "17-pares-guiados",
+      "compassos": [[5, 6]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 2,
+      "segundos": 8,
+      "extensao": [57, 62],
+      "passa": {
+        "afinadas": 2,
+        "de": 2,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "par-1-4",
+      "nome": "Par 1-4",
+      "ficha": "pares",
+      "partitura": "17-pares-guiados",
+      "compassos": [[7, 8]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 2,
+      "segundos": 8,
+      "extensao": [55, 60],
+      "passa": {
+        "afinadas": 2,
+        "de": 2,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "tres-5-4-3",
+      "nome": "Três notas 5-4-3",
+      "ficha": "tres-notas",
+      "partitura": "18-tres-notas",
+      "compassos": [[1, 2]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 3,
+      "segundos": 8,
+      "extensao": [59, 62],
+      "passa": {
+        "afinadas": 3,
+        "de": 3,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "tres-4-2-3",
+      "nome": "Três notas 4-2-3",
+      "ficha": "tres-notas",
+      "partitura": "18-tres-notas",
+      "compassos": [[3, 4]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 3,
+      "segundos": 8,
+      "extensao": [57, 60],
+      "passa": {
+        "afinadas": 3,
+        "de": 3,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "tres-5-3-2",
+      "nome": "Três notas 5-3-2",
+      "ficha": "tres-notas",
+      "partitura": "18-tres-notas",
+      "compassos": [[5, 6]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 3,
+      "segundos": 8,
+      "extensao": [57, 62],
+      "passa": {
+        "afinadas": 3,
+        "de": 3,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "tres-1-3-2",
+      "nome": "Três notas 1-3-2",
+      "ficha": "tres-notas",
+      "partitura": "18-tres-notas",
+      "compassos": [[7, 8]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "reforco": true,
+      "bpm": 60,
+      "notas": 3,
+      "segundos": 8,
+      "extensao": [55, 59],
+      "passa": {
+        "afinadas": 3,
+        "de": 3,
+        "ultimaAfinada": false
+      }
+    },
+    {
+      "id": "cinco-descida",
+      "nome": "Cinco notas: 5-4-3-2-1",
+      "ficha": "cinco-notas",
+      "partitura": "11-cinco-notas",
+      "compassos": [[1, 4]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "tres-5-4-3",
+      "bpm": 72,
+      "notas": 5,
+      "segundos": 13,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 4,
+        "de": 5,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "cinco-arco",
+      "nome": "Cinco notas: 1-2-3-2-1",
+      "ficha": "cinco-notas",
+      "partitura": "11-cinco-notas",
+      "compassos": [[5, 8]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "tres-1-3-2",
+      "bpm": 72,
+      "notas": 5,
+      "segundos": 13,
+      "extensao": [55, 59],
+      "passa": {
+        "afinadas": 4,
+        "de": 5,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "cinco-volta",
+      "nome": "Cinco notas: 5-4-3-2-3",
+      "ficha": "cinco-notas",
+      "partitura": "11-cinco-notas",
+      "compassos": [[9, 12]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "tres-4-2-3",
+      "bpm": 72,
+      "notas": 5,
+      "segundos": 13,
+      "extensao": [57, 62],
+      "passa": {
+        "afinadas": 4,
+        "de": 5,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "cinco-ziguezague",
+      "nome": "Cinco notas: 5-3-4-2-1",
+      "ficha": "cinco-notas",
+      "partitura": "11-cinco-notas",
+      "compassos": [[13, 16]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "tres-5-3-2",
+      "bpm": 72,
+      "notas": 5,
+      "segundos": 13,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 4,
+        "de": 5,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "cinco-subida",
+      "nome": "Cinco notas: 1-2-3-4-5",
+      "ficha": "cinco-notas",
+      "partitura": "11-cinco-notas",
+      "compassos": [[17, 20]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "tres-1-3-2",
+      "bpm": 72,
+      "notas": 5,
+      "segundos": 13,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 4,
+        "de": 5,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "saltos-descendo",
+      "nome": "Saltos descendo",
+      "ficha": "saltos",
+      "partitura": "12-saltos",
+      "compassos": [[1, 8]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "par-3-1",
+      "bpm": 60,
+      "notas": 8,
+      "segundos": 32,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 7,
+        "de": 8,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "saltos-subindo",
+      "nome": "Saltos subindo",
+      "ficha": "saltos",
+      "partitura": "12-saltos",
+      "compassos": [[9, 16]],
+      "linha": "canto",
+      "outra": "guia",
+      "silaba": "nu",
+      "facilita": "par-1-4",
+      "bpm": 60,
+      "notas": 8,
+      "segundos": 32,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 7,
+        "de": 8,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "vogal-3-2",
+      "nome": "Troca de vogal: graus 3 e 2",
+      "ficha": "troca-de-vogal",
+      "partitura": "13-troca-de-vogal",
+      "compassos": [[1, 4]],
+      "linha": "canto",
+      "outra": null,
+      "silaba": "mu-ô-á / mi-ê-á",
+      "bpm": 60,
+      "notas": 6,
+      "segundos": 16,
+      "extensao": [57, 59],
+      "passa": {
+        "afinadas": 5,
+        "de": 6,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "vogal-5-1",
+      "nome": "Troca de vogal: graus 5 e 1",
+      "ficha": "troca-de-vogal",
+      "partitura": "13-troca-de-vogal",
+      "compassos": [[5, 8]],
+      "linha": "canto",
+      "outra": null,
+      "silaba": "mu-ô-á / mi-ê-á",
+      "bpm": 60,
+      "notas": 6,
+      "segundos": 16,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 5,
+        "de": 6,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "pedal-14-segurar",
+      "nome": "Pedal embaixo, segurando",
+      "ficha": "pedal",
+      "partitura": "14-pedal-embaixo",
+      "compassos": [[1, 8]],
+      "linha": "voz2",
+      "outra": "voz1",
+      "silaba": "nu",
+      "papel": "segurar",
+      "bpm": 60,
+      "notas": 4,
+      "segundos": 32,
+      "extensao": [55, 55],
+      "passa": {
+        "compassosSeguidosSemTroca": 4
+      }
+    },
+    {
+      "id": "pedal-14-mover",
+      "nome": "Pedal embaixo, movendo",
+      "ficha": "pedal",
+      "partitura": "14-pedal-embaixo",
+      "compassos": [[1, 8]],
+      "linha": "voz1",
+      "outra": "voz2",
+      "silaba": "nu",
+      "papel": "mover",
+      "bpm": 60,
+      "notas": 11,
+      "segundos": 32,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 9,
+        "de": 11,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "pedal-15-segurar",
+      "nome": "Pedal em cima, segurando",
+      "ficha": "pedal",
+      "partitura": "15-pedal-em-cima",
+      "compassos": [[1, 8]],
+      "linha": "voz1",
+      "outra": "voz2",
+      "silaba": "nu",
+      "papel": "segurar",
+      "bpm": 60,
+      "notas": 4,
+      "segundos": 32,
+      "extensao": [62, 62],
+      "passa": {
+        "compassosSeguidosSemTroca": 4
+      }
+    },
+    {
+      "id": "pedal-15-mover",
+      "nome": "Pedal em cima, movendo",
+      "ficha": "pedal",
+      "partitura": "15-pedal-em-cima",
+      "compassos": [[1, 8]],
+      "linha": "voz2",
+      "outra": "voz1",
+      "silaba": "nu",
+      "papel": "mover",
+      "bpm": 60,
+      "notas": 11,
+      "segundos": 32,
+      "extensao": [55, 60],
+      "passa": {
+        "afinadas": 9,
+        "de": 11,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "pedal-16-segurar",
+      "nome": "Pedal na quinta, segurando",
+      "ficha": "pedal",
+      "partitura": "16-pedal-na-quinta",
+      "compassos": [[1, 8]],
+      "linha": "voz2",
+      "outra": "voz1",
+      "silaba": "nu",
+      "papel": "segurar",
+      "bpm": 60,
+      "notas": 4,
+      "segundos": 32,
+      "extensao": [50, 50],
+      "passa": {
+        "compassosSeguidosSemTroca": 4
+      }
+    },
+    {
+      "id": "pedal-16-mover",
+      "nome": "Pedal na quinta, movendo",
+      "ficha": "pedal",
+      "partitura": "16-pedal-na-quinta",
+      "compassos": [[1, 8]],
+      "linha": "voz1",
+      "outra": "voz2",
+      "silaba": "nu",
+      "papel": "mover",
+      "bpm": 60,
+      "notas": 11,
+      "segundos": 32,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 9,
+        "de": 11,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "sanfoninha-a",
+      "nome": "Sanfoninha de Ouro, c. 1 a 8",
+      "ficha": "sanfoninha",
+      "partitura": "20-sanfoninha-de-ouro",
+      "compassos": [[1, 8]],
+      "linha": "canto",
+      "outra": null,
+      "silaba": "nu",
+      "bpm": 66,
+      "notas": 18,
+      "segundos": 15,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 15,
+        "de": 18,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "sanfoninha-b",
+      "nome": "Sanfoninha de Ouro, c. 9 a 16",
+      "ficha": "sanfoninha",
+      "partitura": "20-sanfoninha-de-ouro",
+      "compassos": [[9, 16]],
+      "linha": "canto",
+      "outra": null,
+      "silaba": "nu",
+      "bpm": 66,
+      "notas": 18,
+      "segundos": 15,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 15,
+        "de": 18,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "sanfoninha-ab",
+      "nome": "Sanfoninha de Ouro, c. 1 a 16",
+      "ficha": "sanfoninha",
+      "partitura": "20-sanfoninha-de-ouro",
+      "compassos": [[1, 16]],
+      "linha": "canto",
+      "outra": null,
+      "silaba": "nu",
+      "bpm": 66,
+      "notas": 36,
+      "segundos": 29,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 29,
+        "de": 36,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "sanfoninha-c",
+      "nome": "Sanfoninha de Ouro, c. 17 a 32",
+      "ficha": "sanfoninha",
+      "partitura": "20-sanfoninha-de-ouro",
+      "compassos": [[17, 32]],
+      "linha": "canto",
+      "outra": null,
+      "silaba": "nu",
+      "apoio": true,
+      "bpm": 66,
+      "notas": 42,
+      "segundos": 29,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 34,
+        "de": 42,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "spassacamin-nu",
+      "nome": "Spassacamin em \"nu\"",
+      "ficha": "spassacamin",
+      "partitura": "21-spassacamin",
+      "compassos": [[1, 14]],
+      "linha": "voz1",
+      "outra": "voz2",
+      "outraMuda": true,
+      "silaba": "nu",
+      "bpm": 60,
+      "notas": 41,
+      "segundos": 28,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 33,
+        "de": 41,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "spassacamin-falado",
+      "nome": "Spassacamin, letra falada no ritmo",
+      "ficha": "spassacamin",
+      "partitura": "21-spassacamin",
+      "compassos": [[1, 14]],
+      "linha": "voz1",
+      "outra": null,
+      "silaba": "letra",
+      "avaliar": false,
+      "apoio": true,
+      "bpm": 60,
+      "notas": 41,
+      "segundos": 28,
+      "extensao": [55, 62],
+      "passa": null
+    },
+    {
+      "id": "spassacamin-letra",
+      "nome": "Spassacamin com letra",
+      "ficha": "spassacamin",
+      "partitura": "21-spassacamin",
+      "compassos": [[1, 14]],
+      "linha": "voz1",
+      "outra": "voz2",
+      "silaba": "letra",
+      "facilita": "spassacamin-nu",
+      "bpm": 60,
+      "notas": 41,
+      "segundos": 28,
+      "extensao": [55, 62],
+      "passa": {
+        "afinadas": 33,
+        "de": 41,
+        "ultimaAfinada": true
+      }
+    },
+    {
+      "id": "spassacamin-segurar",
+      "nome": "Spassacamin, segurando a nota grave",
+      "ficha": "spassacamin",
+      "partitura": "21-spassacamin",
+      "compassos": [[1, 14]],
+      "linha": "voz2",
+      "outra": "voz1",
+      "silaba": "nu",
+      "papel": "segurar",
+      "bpm": 60,
+      "notas": 7,
+      "segundos": 28,
+      "extensao": [50, 50],
+      "passa": {
+        "compassosSeguidosSemTroca": 4
+      }
+    }
+  ],
+  "trilhas": {
+    "reforco": [
+      {
+        "novo": ["nota-limpa"],
+        "misturar": ["nota-limpa-facil", "par-3-1"],
+        "contra": ["tonica-bordao"],
+        "tecnica": "respirar",
+        "id": "reforco-1"
+      },
+      {
+        "novo": ["par-3-1", "par-2-4"],
+        "misturar": ["nota-limpa"],
+        "contra": ["tonica-bordao"],
+        "tecnica": "inicio",
+        "id": "reforco-2"
+      },
+      {
+        "novo": ["par-5-2", "par-1-4"],
+        "misturar": ["nota-limpa", "par-3-1"],
+        "contra": ["pedal-14-segurar"],
+        "tecnica": "ar-constante",
+        "id": "reforco-3"
+      },
+      {
+        "novo": ["tres-5-4-3", "tres-4-2-3"],
+        "misturar": ["par-2-4", "par-1-4", "nota-limpa"],
+        "contra": ["pedal-14-segurar"],
+        "tecnica": "mandibula-lingua",
+        "id": "reforco-4"
+      },
+      {
+        "novo": ["tres-5-3-2", "tres-1-3-2"],
+        "misturar": ["par-5-2", "tres-4-2-3"],
+        "contra": ["pedal-14-segurar"],
+        "tecnica": "corpo",
+        "id": "reforco-5"
+      }
+    ],
+    "padrao": [
+      {
+        "novo": ["nota-limpa"],
+        "misturar": ["nota-limpa-facil"],
+        "contra": ["tonica-bordao"],
+        "seFirme": "pular",
+        "tecnica": "respirar",
+        "id": "padrao-1"
+      },
+      {
+        "novo": ["cinco-descida"],
+        "misturar": ["nota-limpa"],
+        "contra": ["pedal-14-segurar"],
+        "tecnica": "ar-constante",
+        "id": "padrao-2"
+      },
+      {
+        "novo": ["cinco-arco"],
+        "misturar": ["nota-limpa", "cinco-descida"],
+        "contra": ["pedal-14-mover"],
+        "tecnica": "inicio",
+        "id": "padrao-3"
+      },
+      {
+        "novo": ["pedal-14-segurar", "pedal-14-mover"],
+        "misturar": ["nota-limpa", "cinco-descida", "cinco-arco"],
+        "contra": ["pedal-14-segurar"],
+        "guiaDoParceiro": true,
+        "tecnica": "segurar-sua-voz",
+        "id": "padrao-4"
+      },
+      {
+        "novo": [],
+        "misturar": ["nota-limpa", "cinco-descida", "cinco-arco"],
+        "contra": ["pedal-14-segurar", "pedal-14-mover"],
+        "consolidacao": true,
+        "tecnica": "corpo",
+        "id": "padrao-5"
+      },
+      {
+        "novo": ["cinco-volta", "cinco-ziguezague"],
+        "misturar": ["nota-limpa", "cinco-arco"],
+        "contra": ["pedal-14-mover"],
+        "tecnica": "mandibula-lingua",
+        "id": "padrao-6"
+      },
+      {
+        "novo": ["cinco-subida", "saltos-descendo"],
+        "misturar": ["cinco-volta", "cinco-ziguezague"],
+        "contra": ["pedal-15-segurar"],
+        "tecnica": "dois-registros",
+        "id": "padrao-7"
+      },
+      {
+        "novo": ["sanfoninha-a"],
+        "misturar": ["saltos-descendo", "cinco-subida"],
+        "contra": ["pedal-15-mover"],
+        "tecnica": "frase-ligada",
+        "id": "padrao-8"
+      },
+      {
+        "novo": ["saltos-subindo"],
+        "misturar": ["sanfoninha-a", "cinco-ziguezague"],
+        "contra": ["pedal-15-segurar"],
+        "guiaDoParceiro": true,
+        "tecnica": "inicio",
+        "id": "padrao-9"
+      },
+      {
+        "novo": ["sanfoninha-b"],
+        "misturar": ["saltos-descendo", "saltos-subindo"],
+        "contra": ["pedal-14-segurar", "pedal-15-mover"],
+        "tecnica": "ar-constante",
+        "id": "padrao-10"
+      },
+      {
+        "novo": ["vogal-3-2", "vogal-5-1"],
+        "misturar": ["saltos-subindo", "sanfoninha-ab"],
+        "contra": ["pedal-16-segurar"],
+        "tecnica": "vogais",
+        "id": "padrao-11"
+      },
+      {
+        "novo": ["spassacamin-nu"],
+        "misturar": ["vogal-3-2", "cinco-volta"],
+        "contra": ["pedal-16-mover"],
+        "tecnica": "frase-ligada",
+        "id": "padrao-12"
+      },
+      {
+        "novo": ["spassacamin-letra"],
+        "misturar": ["sanfoninha-ab", "saltos-descendo"],
+        "contra": ["pedal-16-segurar"],
+        "preparar": "spassacamin-falado",
+        "guiaDoParceiro": true,
+        "tecnica": "mandibula-lingua",
+        "id": "padrao-13"
+      },
+      {
+        "novo": ["spassacamin-segurar"],
+        "misturar": ["maisFraco", "maisFraco"],
+        "contra": ["spassacamin-letra"],
+        "tecnica": "segurar-sua-voz",
+        "id": "padrao-14"
+      },
+      {
+        "novo": [],
+        "misturar": ["sorteio", "sorteio", "sorteio"],
+        "contra": ["spassacamin-letra", "spassacamin-segurar"],
+        "consolidacao": true,
+        "gravarDueto": "spassacamin-letra",
+        "tecnica": "dois-registros",
+        "id": "padrao-15"
+      }
+    ]
+  },
+  "tecnicas": [
+    {
+      "id": "corpo",
+      "nome": "Corpo solto",
+      "etapa": 0,
+      "minutos": 2,
+      "voz": 0,
+      "paraQue": "Tirar do caminho a tensão que chega à garganta.",
+      "passos": [
+        "Fique em pé, peso nos dois pés, joelhos soltos.",
+        "Suba os ombros, segure dois segundos e solte. Três vezes.",
+        "Vire a cabeça devagar para os dois lados.",
+        "Deixe o queixo na altura natural, sem avançar nem recolher."
+      ],
+      "certo": "No vídeo de lado, queixo e ombros ficam quietos quando você canta.",
+      "erro": "O queixo sobe na nota aguda. Baixe o volume e o tom.",
+      "aplicar": "Mantenha o queixo quieto no próximo exercício.",
+      "videos": ["Tc-_hoG4nec"],
+      "base": "Consenso entre professores; pouca evidência em iniciantes.",
+      "sinais": []
+    },
+    {
+      "id": "respirar",
+      "nome": "Respirar sem levantar os ombros",
+      "etapa": 0,
+      "minutos": 2,
+      "voz": 0,
+      "paraQue": "Ter ar para a frase sem apertar o pescoço.",
+      "passos": [
+        "Uma mão nas costelas de baixo, outra na barriga.",
+        "Solte o ar sem espremer até o fim.",
+        "Deixe o ar entrar sem barulho. Costelas e barriga cedem; ombros não sobem.",
+        "Encha o suficiente para uma fala longa, não até o limite. Cinco vezes, devagar."
+      ],
+      "certo": "A entrada de ar é silenciosa e o pescoço fica solto.",
+      "erro": "Encher demais. Dá tontura e aperto. Se ficar tonto, pare e respire normal.",
+      "aplicar": "Respire assim antes de cada tentativa do item novo.",
+      "videos": ["OH5sKfBDjW8", "Tc-_hoG4nec"],
+      "base": "Limitada. Não há um jeito único comprovado; exercício de respiração isolado precisa passar logo para o canto.",
+      "sinais": []
+    },
+    {
+      "id": "ar-constante",
+      "nome": "Ar constante",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 1,
+      "paraQue": "Chegar ao fim da frase sem a nota cair.",
+      "passos": [
+        "Faça \"s\" por uns 8 segundos, com o mesmo volume.",
+        "Repita em \"z\" ou \"v\", numa nota confortável.",
+        "Cante uma frase da música em \"v\".",
+        "Cante a mesma frase com a sílaba normal."
+      ],
+      "certo": "O volume não despenca no fim e não há suspiro de alívio.",
+      "erro": "Segurar até acabar o ar. Pare antes: tempo máximo não é meta.",
+      "aplicar": "Mantenha a última nota do próximo exercício igual do começo ao fim.",
+      "videos": ["OH5sKfBDjW8"],
+      "base": "Limitada.",
+      "sinais": ["caiu-no-fim", "baixo"]
+    },
+    {
+      "id": "canudo-labios",
+      "nome": "Canudo e vibração de lábios",
+      "etapa": 0,
+      "minutos": 3,
+      "voz": 2,
+      "paraQue": "Aquecer a voz com pouco esforço.",
+      "passos": [
+        "Escolha o que der menos esforço: canudo comum ou \"brrr\" com os dedos apoiando as bochechas.",
+        "Pouco volume. Deslize do grave ao médio e volte, cinco vezes.",
+        "Cante um pedaço da música assim.",
+        "Passe logo para \"má\" ou para a letra."
+      ],
+      "certo": "O som sai contínuo e a garganta não trabalha.",
+      "erro": "Muito volume ou bochecha dura. Se houver pressão na garganta, pare.",
+      "aplicar": "Leve a mesma leveza para a primeira nota do treino.",
+      "videos": ["0YEcSFGWBDg", "0xYDvwvmBIM", "GBn8pX2x7E4"],
+      "base": "Limitada: deixa a voz mais confortável. Nenhum tipo se mostrou melhor, e não há prova de que melhore a afinação.",
+      "sinais": ["alto"]
+    },
+    {
+      "id": "inicio",
+      "nome": "Começo da nota",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 1,
+      "paraQue": "Entrar direto na nota, sem escorregar nem bater.",
+      "passos": [
+        "Numa nota média, comece com ar antes: \"hhha\". Ouça o sopro.",
+        "Compare com um \"a\" que começa limpo.",
+        "Cante cinco \"má\" curtos.",
+        "Cante cinco \"a\" com o mesmo começo."
+      ],
+      "certo": "Na gravação, a nota começa sem chiado, sem estalo e já no lugar.",
+      "erro": "Escorregar de baixo. Ouça, espere em silêncio e só então cante.",
+      "aplicar": "Imagine a primeira nota por dois segundos antes de cada tentativa.",
+      "videos": ["a65XOsJre2o"],
+      "base": "Consenso entre professores.",
+      "sinais": ["escorregou", "deslocado"]
+    },
+    {
+      "id": "mandibula-lingua",
+      "nome": "Mandíbula e língua soltas",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 1,
+      "paraQue": "A letra mexer a boca sem mexer a nota.",
+      "passos": [
+        "Massageie de leve os músculos da mandíbula, na frente das orelhas.",
+        "Deixe a boca cair, sem empurrar.",
+        "Cante 1-2-3-2-1 em \"iá\", deixando o queixo cair.",
+        "Faça o mesmo numa frase da letra."
+      ],
+      "certo": "A região mole embaixo do queixo segue macia numa nota longa.",
+      "erro": "Caretas ou boca quase fechada. Olhe no espelho.",
+      "aplicar": "No exercício de vogais, mexa só o necessário.",
+      "videos": ["sGWoO0omy78", "iKAnNY6Erjs"],
+      "base": "Consenso entre professores.",
+      "sinais": []
+    },
+    {
+      "id": "vogais",
+      "nome": "Vogais no mesmo lugar",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 2,
+      "paraQue": "A nota não mudar quando a vogal muda.",
+      "passos": [
+        "Murmure \"mmm\" numa nota confortável.",
+        "Abra para \"má\" sem mudar o volume.",
+        "Passe por \"mu-ô-á\" e \"mi-ê-á\" num som só.",
+        "Se uma nota aguda apertar no \"i\", cante algo entre \"i\" e \"ê\"."
+      ],
+      "certo": "A linha da voz fica reta na troca e a palavra continua clara.",
+      "erro": "A nota cai em \"u\" ou sobe em \"i\". Mude menos a boca.",
+      "aplicar": "Repita a frase da música só nas vogais, depois com a letra.",
+      "videos": ["rBoOyCLlCcU"],
+      "base": "Limitada.",
+      "sinais": ["vogal-mudou"]
+    },
+    {
+      "id": "frase-ligada",
+      "nome": "Frase ligada",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 2,
+      "paraQue": "A música soar como fala contínua, e não como notas soltas.",
+      "passos": [
+        "Cante uma frase curta numa vogal só.",
+        "Cante nas vogais da letra, sem consoantes.",
+        "Fale a letra no ritmo, sem parar o ar entre as palavras.",
+        "Cante com a letra, encaixando as consoantes sem cortar o som."
+      ],
+      "certo": "O som só para onde você resolveu respirar.",
+      "erro": "Pronunciar cada sílaba com força. Fique mais perto da fala.",
+      "aplicar": "Use na música do dia.",
+      "videos": ["S6pXe7aqnxo"],
+      "base": "Consenso entre professores.",
+      "sinais": []
+    },
+    {
+      "id": "dois-registros",
+      "nome": "Voz de peito e voz de cabeça",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 2,
+      "paraQue": "Conhecer a quebra e passar por ela sem força.",
+      "passos": [
+        "Pouco volume. Deslize em \"u\" ou no canudo, atravessando a quebra.",
+        "Desça cinco notas em \"u\" leve, da voz de cabeça para a de peito.",
+        "Cante a mesma nota nos dois jeitos, se der."
+      ],
+      "certo": "A quebra fica previsível, sem você subir o volume.",
+      "erro": "Empurrar para esconder a quebra. Quebrar não é erro.",
+      "aplicar": "Não leva alvo: volte à região média no próximo exercício.",
+      "videos": ["wpGnG2v2PQc", "hZwTvcxlfeg"],
+      "base": "Limitada.",
+      "sinais": []
+    },
+    {
+      "id": "ouvir-se",
+      "nome": "Ouvir a própria voz",
+      "etapa": 0,
+      "minutos": 2,
+      "voz": 0,
+      "paraQue": "Perceber o erro sem depender da tela.",
+      "passos": [
+        "Ouça a gravação de ontem uma vez, sem ver o resultado.",
+        "Diga nota por nota: baixo, certo ou alto.",
+        "Confira.",
+        "Escolha uma coisa só para melhorar hoje."
+      ],
+      "certo": "Você acerta cada vez mais o que saiu errado.",
+      "erro": "Julgar se a voz é bonita. A pergunta é onde a nota ficou.",
+      "aplicar": "Responda \"como saiu?\" antes de olhar.",
+      "videos": [],
+      "base": "Limitada.",
+      "sinais": []
+    },
+    {
+      "id": "cuidar",
+      "nome": "Cuidar da voz",
+      "etapa": 0,
+      "minutos": 2,
+      "voz": 0,
+      "paraQue": "Poder cantar amanhã.",
+      "passos": [
+        "Beba água ao longo do dia.",
+        "Aqueça antes e pare antes de cansar.",
+        "Evite gritar, pigarrear e sussurrar quando a voz estiver cansada.",
+        "Não cante com dor nem rouquidão."
+      ],
+      "certo": "A voz falada está normal depois do treino e no dia seguinte.",
+      "erro": "Achar normal ficar rouco. Mais de 15 dias: procure um médico.",
+      "aplicar": "Leve isso para o dia, não para o exercício.",
+      "videos": ["lyBSOJ38URY"],
+      "base": "Consenso clínico.",
+      "sinais": []
+    },
+    {
+      "id": "segurar-sua-voz",
+      "nome": "Segurar a sua voz",
+      "etapa": 1,
+      "minutos": 2,
+      "voz": 2,
+      "paraQue": "Não ir para a nota do outro.",
+      "passos": [
+        "Cante a sua linha sozinho até não pensar nela.",
+        "Ligue a outra voz bem baixo.",
+        "Aumente aos poucos.",
+        "Tire o apoio da sua linha."
+      ],
+      "certo": "Você ouve as duas notas e a sua não se mexe.",
+      "erro": "Cantar mais forte para não se perder. Abaixe o outro.",
+      "aplicar": "Use no pedal do dia.",
+      "videos": ["ZmWmn1cGuvU", "qRGNMyPWOYM"],
+      "base": "Consenso entre professores.",
+      "sinais": ["foi-puxado"]
+    },
+    {
+      "id": "cantar-tocando",
+      "nome": "Cantar tocando",
+      "etapa": 4,
+      "minutos": 5,
+      "voz": 3,
+      "paraQue": "Juntar canto e instrumento sem estragar a voz.",
+      "passos": [
+        "A melodia sozinha já precisa estar afinada.",
+        "Cante com um acorde por compasso.",
+        "Junte a voz com uma mão; depois, com a outra.",
+        "Junte tudo devagar. Na gaita, marque separado onde respira e onde vira o fole."
+      ],
+      "certo": "A afinação é a mesma com e sem o instrumento.",
+      "erro": "Começar cedo demais ou cantar mais forte para vencer o instrumento.",
+      "aplicar": "Compare a gravação com e sem instrumento.",
+      "videos": ["LEvbUsDvKZw"],
+      "base": "Relato de músicos; pouca evidência.",
+      "sinais": []
+    }
+  ],
+  "tecnicasEtapa0": ["corpo", "respirar", "canudo-labios", "ouvir-se", "cuidar"],
+  "videos": [
+    {
+      "id": "OH5sKfBDjW8",
+      "titulo": "Respiração (Aula 2) | Técnica Vocal",
+      "canal": "Cifra Club",
+      "idioma": "pt",
+      "duracao": 467,
+      "inicio": 38,
+      "veja": "O padrão de respiração e dois exercícios em \"s\".",
+      "ressalva": "Ela pede costelas abertas e contração abaixo do umbigo. É uma opção, não regra: fique com o jeito que deixa ombros e pescoço soltos."
+    },
+    {
+      "id": "Tc-_hoG4nec",
+      "titulo": "Vocal Warm-Up | #1 Breathing",
+      "canal": "National Theatre",
+      "idioma": "en",
+      "duracao": 410,
+      "inicio": 17,
+      "veja": "Soltar o corpo, respirar baixo e soltar o ar em \"s\" e em \"z\".",
+      "ressalva": "Se tiver problema de joelho, coluna ou pressão, pule o agachamento e o corpo dobrado para a frente."
+    },
+    {
+      "id": "0xYDvwvmBIM",
+      "titulo": "Vocal Straw Exercise",
+      "canal": "NCVS456",
+      "idioma": "en",
+      "duracao": 277,
+      "inicio": 0,
+      "veja": "O exercício do canudo mostrado por Ingo Titze, pesquisador da voz.",
+      "ressalva": "Ele usa canudo fino e vai do mais grave ao mais agudo. No começo, use canudo comum e fique na região confortável."
+    },
+    {
+      "id": "0YEcSFGWBDg",
+      "titulo": "Exercícios para Voz: como fazer vibração de lábios e língua",
+      "canal": "Ricardo Morra estudio vocal",
+      "idioma": "pt",
+      "duracao": 537,
+      "inicio": 51,
+      "veja": "Como fazer os lábios vibrarem e o que usar se não saírem."
+    },
+    {
+      "id": "GBn8pX2x7E4",
+      "titulo": "Aquecimento I - Exercícios (Aula 2)",
+      "canal": "Cifra Club",
+      "idioma": "pt",
+      "duracao": 513,
+      "inicio": 0,
+      "veja": "Aquecimento para cantar junto: língua, lábios, \"z\", \"j\" e \"v\".",
+      "ressalva": "Os tons são os dela. Pare de acompanhar quando sair da sua região confortável."
+    },
+    {
+      "id": "a65XOsJre2o",
+      "titulo": "Master Your Song Beginnings with This One Technique",
+      "canal": "Dr Dan's Voice Essentials",
+      "idioma": "en",
+      "duracao": 383,
+      "inicio": 0,
+      "veja": "A diferença entre começo soproso, duro e equilibrado, e como usar \"yeah\" para acertar."
+    },
+    {
+      "id": "iKAnNY6Erjs",
+      "titulo": "Release Tongue and Jaw Tension",
+      "canal": "Vocal Warmups with Kathleen",
+      "idioma": "en",
+      "duracao": 759,
+      "inicio": 0,
+      "veja": "Exercícios guiados para soltar a mandíbula e a língua.",
+      "ressalva": "Não puxe a língua com a mão. Deixe-a só apoiada no lábio de baixo."
+    },
+    {
+      "id": "sGWoO0omy78",
+      "titulo": "Melhore a articulação vocal agora!",
+      "canal": "Full Voice Institute",
+      "idioma": "pt",
+      "duracao": 404,
+      "inicio": 26,
+      "veja": "Articular sem careta e sem boca mole, com um exercício.",
+      "ressalva": "O vídeo divulga um curso pago. Ele não é necessário."
+    },
+    {
+      "id": "rBoOyCLlCcU",
+      "titulo": "Vocal Warm-Up | #2 Resonance",
+      "canal": "National Theatre",
+      "idioma": "en",
+      "duracao": 210,
+      "inicio": 0,
+      "veja": "Murmurar com a boca fechada em várias regiões, sem apertar.",
+      "ressalva": "Sentir vibrar no peito ou no rosto ajuda você a se perceber, mas não prova que o som está certo."
+    },
+    {
+      "id": "wpGnG2v2PQc",
+      "titulo": "Como fazer Falsete e Voz de Cabeça e qual a diferença?",
+      "canal": "Cantar Bem",
+      "idioma": "pt",
+      "duracao": 564,
+      "inicio": 15,
+      "veja": "Ouvir a diferença entre voz de peito, voz de cabeça e falsete. Veja até 4:20.",
+      "ressalva": "A explicação científica é simplificada. Use o vídeo para reconhecer os sons."
+    },
+    {
+      "id": "hZwTvcxlfeg",
+      "titulo": "[EXERCÍCIO PRÁTICO] Voz Quebrada Como Corrigir?",
+      "canal": "Studio Vocal Marcio Markkx",
+      "idioma": "pt",
+      "duracao": 385,
+      "inicio": 0,
+      "veja": "Atravessar a quebra com pouco volume.",
+      "ressalva": "Pare de acompanhar quando a nota pedir força. A quebra não some em um dia."
+    },
+    {
+      "id": "S6pXe7aqnxo",
+      "titulo": "Secret to SMOOTH & SILKY Singing: 4 LEGATO Exercises",
+      "canal": "Healthy Vocal Technique",
+      "idioma": "en",
+      "duracao": 413,
+      "inicio": 0,
+      "veja": "Ligar a frase: uma vogal só, depois as vogais da letra, depois a letra."
+    },
+    {
+      "id": "lyBSOJ38URY",
+      "titulo": "Fonoaudióloga fala dos cuidados diários para manter a voz sempre saudável",
+      "canal": "TV Unesp",
+      "idioma": "pt",
+      "duracao": 423,
+      "inicio": 0,
+      "veja": "Água, rouquidão de mais de 15 dias e aquecimento, com a professora Lídia Teles, da USP."
+    },
+    {
+      "id": "ZmWmn1cGuvU",
+      "titulo": "COMO FAZER SEGUNDA VOZ? | Aula de canto completa",
+      "canal": "Cifra Club",
+      "idioma": "pt",
+      "duracao": 680,
+      "inicio": 0,
+      "veja": "Segurar a sua nota enquanto outra pessoa canta, com o apoio diminuindo aos poucos.",
+      "ressalva": "Divulga um curso pago, que não é necessário. Adapte o tom ao seu."
+    },
+    {
+      "id": "qRGNMyPWOYM",
+      "titulo": "Segunda Voz - Introdução (aula de canto)",
+      "canal": "Cifra Club",
+      "idioma": "pt",
+      "duracao": 532,
+      "inicio": 0,
+      "veja": "Aprender a segunda voz como melodia: sozinha, com acompanhamento e contra a primeira."
+    },
+    {
+      "id": "LEvbUsDvKZw",
+      "titulo": "Como cantar e tocar violão ao mesmo tempo",
+      "canal": "Violão DeBoa",
+      "idioma": "pt",
+      "duracao": 289,
+      "inicio": 0,
+      "veja": "Juntar voz e mão direita, voz e mão esquerda, e só então os três."
+    }
+  ],
+  "medidas": {
+    "inicial": {
+      "partitura": "01-teste-inicial",
+      "linha": "canto",
+      "outra": "guia",
+      "secoes": [
+        {
+          "nome": "Notas soltas",
+          "compassos": [1, 16],
+          "notas": 8
+        },
+        {
+          "nome": "Duas notas",
+          "compassos": [17, 32],
+          "notas": 16
+        },
+        {
+          "nome": "Cinco notas",
+          "compassos": [33, 48],
+          "notas": 20
+        }
+      ]
+    }
+  },
+  "testes": [
+    {
+      "id": "etapa-1",
+      "etapa": 1,
+      "dias": [
+        {
+          "partitura": "30-teste-etapa-1-dia-1",
+          "melodia": {
+            "linha": "voz1",
+            "compassos": [2, 14],
+            "notas": 30,
+            "passa": 24
+          },
+          "mover": {
+            "linha": "voz1",
+            "outra": "voz2",
+            "compassos": [15, 22],
+            "notas": 10,
+            "passa": 8
+          },
+          "segurar": {
+            "linha": "voz2",
+            "outra": "voz1",
+            "compassos": [15, 22],
+            "passa": {
+              "compassosSeguidosSemTroca": 4
+            }
+          }
+        },
+        {
+          "partitura": "31-teste-etapa-1-dia-2",
+          "melodia": {
+            "linha": "voz1",
+            "compassos": [2, 14],
+            "notas": 26,
+            "passa": 21
+          },
+          "mover": {
+            "linha": "voz2",
+            "outra": "voz1",
+            "compassos": [15, 22],
+            "notas": 10,
+            "passa": 8
+          },
+          "segurar": {
+            "linha": "voz1",
+            "outra": "voz2",
+            "compassos": [15, 22],
+            "passa": {
+              "compassosSeguidosSemTroca": 4
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "etapas": [
+    {
+      "n": 0,
+      "nome": "Medir",
+      "estado": "pronta",
+      "avanca": "Extensão, quebra e tom de casa medidos em dois dias, e teste inicial feito duas vezes. Sem nota mínima."
+    },
+    {
+      "n": 1,
+      "nome": "Acertar e sustentar",
+      "estado": "pronta",
+      "avanca": "Todos os itens não opcionais firmes; depois, teste em dois dias diferentes."
+    },
+    {
+      "n": 2,
+      "nome": "Uma melodia inteira",
+      "estado": "em-preparo",
+      "treina": "Frase, letra, extensão até perto da oitava, passagem para a voz de cabeça",
+      "duasVozes": "Eco, entrada defasada e cânone",
+      "avanca": "Música com letra, 90% em ±50 cents, terminando no tom; cânone sem se perder"
+    },
+    {
+      "n": 3,
+      "nome": "Terças",
+      "estado": "em-preparo",
+      "treina": "Segunda voz como melodia própria",
+      "duasVozes": "Segurar a nota enquanto a melodia anda; depois, terças paralelas",
+      "avanca": "Segunda voz sozinha, com acorde parado e contra a melodia: 80% em ±50 cents, 3 vezes, sem migrar"
+    },
+    {
+      "n": 4,
+      "nome": "Segunda voz de verdade",
+      "estado": "em-preparo",
+      "treina": "Terças corrigidas pelo acorde, sextas, melodia na voz grave; começar a cantar tocando",
+      "duasVozes": "Terças e sextas",
+      "avanca": "Duas músicas completas em dupla, com acompanhamento simples"
+    },
+    {
+      "n": 5,
+      "nome": "Dupla",
+      "estado": "em-preparo",
+      "treina": "Mistura, dinâmica, interpretação, criar segundas vozes",
+      "duasVozes": "Arranjo completo",
+      "avanca": "Contínua: 5 ou 6 músicas gravadas que a dupla mostraria a alguém"
+    }
+  ],
+  "extras": [
+    {
+      "id": "tecnica-video",
+      "nome": "Ver uma técnica",
+      "voz": 0,
+      "minutos": 5,
+      "texto": "O vídeo da técnica do dia, ou outra que você queira entender."
+    },
+    {
+      "id": "tecnica-treino",
+      "nome": "Treinar uma técnica",
+      "voz": 2,
+      "minutos": 4,
+      "texto": "Repita a técnica do dia e use-a numa frase da música."
+    },
+    {
+      "id": "ouvir-ontem",
+      "nome": "Julgar a gravação de ontem",
+      "voz": 0,
+      "minutos": 3,
+      "texto": "Ouça sem ver o resultado, diga nota por nota se saiu baixo, certo ou alto e só então confira."
+    },
+    {
+      "id": "imaginar",
+      "nome": "Imaginar a nota",
+      "voz": 0,
+      "minutos": 3,
+      "texto": "O app toca a tônica. Imagine o grau pedido em silêncio e toque para ouvir a resposta."
+    },
+    {
+      "id": "letra",
+      "nome": "Letra falada no ritmo",
+      "voz": 1,
+      "minutos": 4,
+      "texto": "Fale a letra da música da etapa junto com o metrônomo.",
+      "requer": "spassacamin-nu"
+    },
+    {
+      "id": "mais-fraco",
+      "nome": "Reforçar o ponto fraco",
+      "voz": 5,
+      "minutos": 6,
+      "texto": "Dois itens com menos acertos na semana, alternados."
+    },
+    {
+      "id": "outra-voz",
+      "nome": "Mais um pedal",
+      "voz": 5,
+      "minutos": 6,
+      "texto": "O último pedal firme, com os papéis trocados."
+    },
+    {
+      "id": "outro-tom",
+      "nome": "Mesmo item, outro tom",
+      "voz": 4,
+      "minutos": 5,
+      "texto": "Um item firme, um semitom acima ou abaixo, dentro da margem da voz."
+    },
+    {
+      "id": "musica",
+      "nome": "Cantar uma música",
+      "voz": 5,
+      "minutos": 5,
+      "texto": "Sanfoninha, 2ª parte, ou uma música da biblioteca que caiba na sua voz."
+    }
+  ]
+}

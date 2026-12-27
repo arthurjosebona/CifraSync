@@ -17,6 +17,18 @@ export interface TokenStore {
   set(token: string | null): Promise<void>;
 }
 
+export const REMINDER = { title: 'Treino de canto', body: 'O treino de hoje está pronto.' };
+
+/** Lembretes do treino de canto. */
+export interface Reminders {
+  /** Aparecem com o app fechado. */
+  background: boolean;
+  /** Pede permissão à pessoa; false se ela negar. */
+  allow(): Promise<boolean>;
+  /** Troca todos os agendados por estes. */
+  schedule(times: Date[], onOpen: () => void): Promise<void>;
+}
+
 export interface Platform {
   kind: PlatformKind;
   /** Mantém a tela ligada (modo palco). */
@@ -31,4 +43,6 @@ export interface Platform {
   /** Vários arquivos de uma vez; lista vazia se a pessoa cancelar. */
   openFiles(accept: string[]): Promise<File[]>;
   checkForUpdate(): Promise<UpdateInfo | null>;
+  /** Ausente onde não há como avisar. */
+  reminders?: Reminders;
 }
