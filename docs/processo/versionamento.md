@@ -79,6 +79,12 @@ O **`commit-and-tag-version`** lê os Conventional Commits desde a última tag. 
 
 **Hotfix:** mesmo procedimento, partindo da `main` em `hotfix/X.Y.Z`. O passo 2 incrementa o PATCH.
 
+## Atualização do app Android
+
+A release leva `cifrasync-telas-X.Y.Z-<nativo>.zip`, que o app instalado baixa e usa ao reabrir. Se a parte nativa mudou, ele oferece o APK. Nada disso exige passo manual ([ADR 0017](../adr/0017-atualizacao-do-app-android.md)).
+
+O APK é assinado com a chave criada uma vez por `pnpm chave:android`. **Não publique um APK para uso sem ela**: ele não instala por cima dos outros.
+
 ## Publicações na Vercel e branches do banco
 
 Só `main` (produção) e `develop` (homologação) publicam na Vercel. Cada branch publicada cria um branch no Neon, e o plano gratuito aceita 10 ([ADR 0011](../adr/0011-publicacoes-so-de-main-e-develop.md)). A regra está em `git.deploymentEnabled`, no `apps/web/vercel.json`, e um teste a protege.
