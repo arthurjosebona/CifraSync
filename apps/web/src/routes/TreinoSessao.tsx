@@ -1,4 +1,5 @@
 import {
+  markPain,
   saveTrainingProfile,
   saveTrainingSession,
   updateTrainingSession,
@@ -92,7 +93,7 @@ export default function TreinoSessao() {
   if (session.painAt)
     return (
       <Page title="Treino de hoje" actions={<Back />}>
-        <PainHelp />
+        <PainHelp undo={session.id} />
       </Page>
     );
   if (session.endedAt) {
@@ -167,12 +168,12 @@ function Bar({
       </Button>
       <Button
         variant="danger"
-        onClick={() =>
-          void updateTrainingSession(db, session.id, (s) => {
-            s.painAt = new Date().toISOString();
-            s.endedAt = s.painAt;
-          })
-        }
+        onClick={() => {
+          // o som para já; se foi sem querer, o treino fica em pausa
+          if (!paused) onPause();
+          if (confirm('Você sentiu dor? O treino para por hoje e a volta é aos poucos.'))
+            void markPain(db, session.id);
+        }}
       >
         <HeartPulse className="size-4" aria-hidden />
         Senti dor

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { createSong } from './helpers';
+
 /** Voz contínua em C5, como a de canto.spec.ts. */
 const FILE = join(mkdtempSync(join(tmpdir(), 'cifrasync-treino-')), 'voz.wav');
 const RATE = 48_000;
@@ -123,6 +125,25 @@ test('já fez o teste: vê o treino, faz a sessão curta e continua de onde paro
   expect(youtube).toEqual([]);
 });
 
+test('música mudando na biblioteca não para o exercício em curso', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.clock.install({ time: new Date('2027-01-06T12:00:00') });
+  await inform(page);
+  await page.getByRole('link', { name: 'Só tenho 10 minutos' }).click();
+  await checkup(page);
+  await page.getByRole('button', { name: 'Voz aquecida' }).click();
+  const other = await context.newPage();
+  await other.goto('/musicas/nova');
+  await page.getByRole('button', { name: 'Cantar', exact: true }).click();
+  const singing = page.getByRole('status').filter({ hasText: /^(Ouça|Cante)$/ });
+  await expect(singing).toBeVisible({ timeout: 15_000 });
+  // como faz a sincronização ao trazer uma música
+  await createSong(other, 'Chegou agora', 'G D');
+  await page.waitForTimeout(1500);
+  await expect(singing).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como saiu?' })).toBeVisible({ timeout: 40_000 });
+});
+
 test('começar do zero: guia as medidas, na ordem, com o microfone', async ({ page }) => {
   await monday(page);
   await page.goto('/canto/treino/comecar');
@@ -152,6 +173,14 @@ test('dor para tudo, e checagem ruim não abre caminho com voz', async ({ page }
   await inform(page);
   await page.getByRole('link', { name: /Começar ·/ }).click();
   await checkup(page);
+  // toque sem querer: cancelar só pausa, e depois de confirmar ainda dá para desfazer
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: 'Senti dor' }).click();
+  await page.getByRole('button', { name: 'Voltar ao treino' }).click();
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Senti dor' }).click();
+  await page.getByRole('button', { name: 'Foi sem querer, voltar ao treino' }).click();
+  await expect(page.getByRole('button', { name: 'Senti dor' })).toBeVisible();
   await page.getByRole('button', { name: 'Senti dor' }).click();
   await expect(page.getByRole('heading', { name: 'Pare por hoje' })).toBeVisible();
   await page.goto('/canto');

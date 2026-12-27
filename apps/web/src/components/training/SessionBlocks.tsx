@@ -1,4 +1,10 @@
-import { deleteVocalTakes, saveTrainingProfile, saveVocalTake, uuidv7 } from '@cifrasync/sync';
+import {
+  deleteVocalTakes,
+  saveTrainingProfile,
+  saveVocalTake,
+  undoPain,
+  uuidv7,
+} from '@cifrasync/sync';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Mic, Play, Square, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -308,10 +314,13 @@ export function Closing({
 export function PainHelp({
   why,
   recovery = true,
+  undo,
 }: {
   why?: string | null;
   /** Houve dor ou rouquidão: a volta é aos poucos. */
   recovery?: boolean;
+  /** Sessão parada pelo botão de dor: o toque pode ter sido sem querer. */
+  undo?: string;
 }) {
   return (
     <Card title="Pare por hoje">
@@ -333,6 +342,11 @@ export function PainHelp({
           </li>
         ))}
       </ul>
+      {undo && (
+        <Button className="min-h-14 self-start" onClick={() => void undoPain(db, undo)}>
+          Foi sem querer, voltar ao treino
+        </Button>
+      )}
     </Card>
   );
 }

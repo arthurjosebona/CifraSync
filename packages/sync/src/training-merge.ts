@@ -24,15 +24,23 @@ function sessions(
   for (const a of mine.attempts)
     if (a.judged !== null || !attempts.has(a.id)) attempts.set(a.id, a);
   const out = byField(base, mine as never, theirs as never) as unknown as TrainingSession;
-  const pain = [mine.painAt, theirs.painAt].filter((p) => p !== undefined).sort()[0];
-  const ended = mine.endedAt ?? theirs.endedAt;
+  const undone = [mine.painUndoneAt, theirs.painUndoneAt]
+    .filter((p) => p !== undefined)
+    .sort()
+    .at(-1);
+  const valid = (at: string | undefined) => at !== undefined && (!undone || at > undone);
+  const pain = [mine.painAt, theirs.painAt].filter(valid).sort()[0];
+  const ended = [mine.endedAt, theirs.endedAt].find(valid);
+  delete out.painAt;
+  delete out.endedAt;
   return {
     ...out,
     attempts: [...attempts.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)),
     extras: [...new Set([...theirs.extras, ...mine.extras])],
     block: Math.max(mine.block, theirs.block),
     check: out.check ?? mine.check ?? theirs.check,
-    // dor registrada em qualquer aparelho nunca some
+    ...(undone ? { painUndoneAt: undone } : {}),
+    // dor registrada em qualquer aparelho só some se a pessoa desfizer
     ...(pain ? { painAt: pain } : {}),
     ...(ended ? { endedAt: ended } : {}),
   };

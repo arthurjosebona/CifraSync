@@ -247,6 +247,22 @@ export function scoreFinder(
   };
 }
 
+const libraryTitles = new Set(
+  Object.values(CONTENT.partituras).flatMap((p) => (p.titulo ? [plain(p.titulo)] : [])),
+);
+let lastScores: { key: string; scores: Scores } | null = null;
+
+/**
+ * Como `scoreFinder`, mas devolve o mesmo objeto enquanto as partituras do treino não mudam: a
+ * sincronização de outra música não pode remontar, e com isso parar, o exercício em curso.
+ */
+export function trainingScores(songs: Parameters<typeof scoreFinder>[0]): Scores {
+  const used = songs.filter((s) => s.score && libraryTitles.has(plain(s.title)));
+  const key = JSON.stringify(used.map((s) => [s.id, s.title, s.artist, s.score]));
+  if (lastScores?.key !== key) lastScores = { key, scores: scoreFinder(used) };
+  return lastScores.scores;
+}
+
 export const line = (part: string): VocalLine => ({ part, voice: 0, pick: 'top' });
 
 /** Semitons em tom (até 11) e oitavas, como o trecho pede. */

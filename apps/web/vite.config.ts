@@ -55,8 +55,10 @@ export default defineConfig(({ mode }) => ({
     resolve: { conditions: ['source', 'module', 'node', 'development|production'] },
   },
   server: {
-    // API local (pnpm dev:api) na porta 8787
-    proxy: { '/api': 'http://localhost:8787' },
+    // API local (pnpm dev:api) na porta 8787, ou outra indicada em CIFRASYNC_API
+    proxy: {
+      '/api': { target: process.env.CIFRASYNC_API ?? 'http://localhost:8787', changeOrigin: true },
+    },
   },
   preview: mode === 'celular' ? { host: true, port: 5191, strictPort: true } : {},
   worker: { format: 'es' },
