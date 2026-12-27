@@ -17,6 +17,7 @@
  * | Treino de canto                        | Só a própria pessoa                               |
  * | Grupo (nome)                           | Dono do grupo                                     |
  * | Membros e papéis                       | Dono do grupo (o membro pode sair / aceitar)      |
+ * | Voltar ao grupo                        | Só com novo convite do dono, aceito pelo membro   |
  * | Compartilhar repertório no grupo       | Dono/editor que é dono do repertório              |
  * | Remover repertório do grupo            | Quem adicionou ou o dono do grupo                 |
  */
@@ -377,10 +378,15 @@ export async function canWrite(
       if (isOwner) {
         // o dono não muda o próprio papel nem sai sem transferir o grupo
         if (next.userId === userId) return next.role === 'owner' && !next.deleted;
+        // quem saiu só volta por um convite novo, que ainda vai aceitar: uma troca de papel feita
+        // antes de o aparelho do dono saber da saída não pode trazer a pessoa de volta
+        if (existing?.deleted && !next.deleted && next.status !== 'pending') return false;
         return next.role !== 'owner';
       }
       // o próprio membro pode aceitar o convite (pending → active) ou sair (deleted)
       if (!existing || existing.userId !== userId || next.userId !== userId) return false;
+      // quem saiu ou foi removido não se reativa
+      if (existing.deleted && !next.deleted) return false;
       const sameRole = next.role === existing.role;
       const accepting = existing.status === 'pending' && next.status === 'active';
       const leaving = next.deleted === true;
