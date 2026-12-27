@@ -74,6 +74,8 @@ const TIMBRES: Record<ScoreInstrument, Timbre> = {
   bass: { partials: [1, 0.5, 0.18, 0.06], attack: 0.006, decay: 1.4, release: 0.1, level: 0.42 },
 };
 
+const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
+
 export interface PlayerState {
   playing: boolean;
   /** true durante a contagem antes de começar. */
@@ -93,6 +95,10 @@ const TICK_MS = 25;
 const LOOKAHEAD = 0.15;
 /** Com a aba oculta, o navegador só acorda o timer uma vez por segundo. */
 const LOOKAHEAD_HIDDEN = 1.6;
+/** Quanto o playback costuma demorar a soar depois do play, até ser medido neste aparelho. */
+const AUDIO_LAG = 0.08;
+/** Depois da contagem, por quanto tempo é o playback que se ajusta ao metrônomo. */
+const SETTLE_SECONDS = 4;
 
 export class ScorePlayer {
   private onState: (s: PlayerState) => void = () => undefined;
@@ -127,6 +133,13 @@ export class ScorePlayer {
   private audio: HTMLAudioElement | null = null;
   private audioUrl: string | null = null;
   private audioOn = false;
+  /** Segundos entre mandar o playback tocar e ele andar; null = ainda não medido. */
+  private audioLag: number | null = null;
+  private lagMeasured = false;
+  /** Muda a cada ensaio ou partida do playback, para cancelar os anteriores. */
+  private audioRun = 0;
+  /** Até este instante (relógio do áudio) o playback alcança o metrônomo, e não o contrário. */
+  private settleUntil = 0;
 
   private playing = false;
   private counting = false;
@@ -223,6 +236,8 @@ export class ScorePlayer {
     this.audio = null;
     this.audioUrl = null;
     this.audioOn = false;
+    this.audioLag = null;
+    this.lagMeasured = false;
     if (data) {
       this.audioUrl = URL.createObjectURL(data);
       const audio = new Audio(this.audioUrl);
@@ -341,16 +356,24 @@ export class ScorePlayer {
     }
     if (this.playing || id !== this.startId || !this.timeline) return;
     if (this.position >= this.endPosition() - 0.05) this.position = this.startPosition();
+    // a contagem leva ao tempo 1: quem parou no meio do compasso volta ao começo dele
+    const bar = this.countBar();
+    if (bar) this.position = tickToTime(this.map, bar.start);
     this.playing = true;
     this.startAt = this.position;
     this.seekPointers();
-    const from = ctx.currentTime + 0.08 + this.backingLead();
+    const from = ctx.currentTime + 0.08 + this.backingLead() + (bar ? 0 : this.audioLead());
     const count = this.scheduleCountIn(from);
     this.anchorCtx = from + count;
     this.anchorMedia = this.position;
     if (this.audio) {
       this.audio.currentTime = Math.max(0, this.position);
       this.audio.playbackRate = this.rate;
+    }
+    this.settleUntil = 0;
+    if (count) {
+      this.settleUntil = this.anchorCtx + SETTLE_SECONDS;
+      if (!this.lagMeasured) void this.rehearseAudio();
     }
     this.counting = count > 0;
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -384,10 +407,13 @@ export class ScorePlayer {
     this.silence();
     this.position = time;
     this.startAt = time;
-    this.audioOn = false;
-    this.audio?.pause();
-    if (this.audio) this.audio.currentTime = Math.max(0, time);
-    this.anchorCtx = this.ctx.currentTime + 0.05 + this.backingLead();
+    this.stopAudio();
+    this.settleUntil = 0;
+    if (this.audio) {
+      this.audio.currentTime = Math.max(0, time);
+      this.audio.playbackRate = this.rate;
+    }
+    this.anchorCtx = this.ctx.currentTime + 0.05 + this.backingLead() + this.audioLead();
     this.anchorMedia = time;
     this.seekPointers();
   }
@@ -529,8 +555,7 @@ export class ScorePlayer {
     this.counting = false;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    this.audio?.pause();
-    this.audioOn = false;
+    this.stopAudio();
     this.silence();
     this.onState({ playing: false, counting: false });
   }
@@ -640,13 +665,19 @@ export class ScorePlayer {
     }
   }
 
-  /** Agenda a contagem a partir de um instante e devolve quanto ela dura. */
-  private scheduleCountIn(from: number): number {
+  /** Compasso em que a música entra depois da contagem; null = começa sem contagem. */
+  private countBar() {
     const { bars, end } = this.timeline!;
     const tick = timeToTick(this.map, this.position);
     // a introdução do playback já prepara a entrada
-    if (!this.countIn || !bars.length || tick < -5 || tick >= end) return 0;
-    const bar = bars[barAt(this.timeline!, tick)]!;
+    if (!this.countIn || !bars.length || tick < -5 || tick >= end) return null;
+    return bars[barAt(this.timeline!, tick + 5)]!;
+  }
+
+  /** Agenda a contagem a partir de um instante e devolve quanto ela dura. */
+  private scheduleCountIn(from: number): number {
+    const bar = this.countBar();
+    if (!bar) return 0;
     const beat = beatTicks(bar.time);
     const beats = Math.max(1, Math.round((bar.time.num * 4 * 5040) / bar.time.den / beat));
     const seconds =
@@ -704,23 +735,108 @@ export class ScorePlayer {
     }
   }
 
-  /** Liga o áudio na hora certa e corrige o relógio pela posição real dele. */
+  /** Tempo reservado para o playback arrancar, quando não há contagem antes. */
+  private audioLead() {
+    return this.audio ? (this.audioLag ?? AUDIO_LAG) : 0;
+  }
+
+  private stopAudio() {
+    this.audioRun++;
+    this.audioOn = false;
+    if (!this.audio) return;
+    this.audio.pause();
+    this.audio.muted = false;
+  }
+
+  /**
+   * Durante a contagem, toca o começo do playback sem som para medir quanto ele demora a arrancar
+   * neste aparelho. A segunda volta conta mais: a primeira ainda inclui abrir o arquivo.
+   */
+  private async rehearseAudio() {
+    const { audio, ctx } = this;
+    if (!audio || !ctx) return;
+    const run = ++this.audioRun;
+    const from = Math.max(0, this.position);
+    const active = () => this.audioRun === run && this.audio === audio;
+    const spentSince = (t: number) => ctx.currentTime - t;
+    try {
+      for (let round = 0, spent = 0.3; round < 2; round++) {
+        if (this.anchorCtx - ctx.currentTime < spent + 0.3) break;
+        const began = ctx.currentTime;
+        audio.muted = true;
+        await audio.play();
+        const ready = spentSince(began); // antes disso não há como ter soado
+        // a posição informada anda aos saltos, sempre atrás da real: vale a menor diferença
+        let lag = Infinity;
+        for (let played = 0; played < 0.12 && spentSince(began) < 1.5;) {
+          await new Promise((resolve) => setTimeout(resolve, 8));
+          if (!active()) return;
+          if (audio.seeking) continue; // ainda mostra a posição de antes
+          played = audio.currentTime - from;
+          if (played > 0) lag = Math.min(lag, spentSince(began) - played / audio.playbackRate);
+        }
+        if (lag < Infinity) this.audioLag = clamp(lag, ready, 1);
+        spent = spentSince(began);
+        audio.pause();
+        audio.currentTime = from;
+      }
+    } catch {
+      // sem ensaio, vale o atraso presumido
+    } finally {
+      if (active()) audio.muted = false;
+    }
+  }
+
+  private startAudio(audio: HTMLAudioElement) {
+    const run = ++this.audioRun; // encerra um ensaio que ainda esteja correndo
+    if (audio.muted) {
+      audio.pause();
+      audio.currentTime = Math.max(0, this.startAt);
+      audio.muted = false;
+    }
+    audio.play().catch(() => {
+      if (!this.playing || run !== this.audioRun) return;
+      this.halt();
+      this.onError('O navegador bloqueou o áudio. Toque em ▶ de novo.');
+    });
+  }
+
+  /** Liga o áudio na hora certa e mantém o relógio e a posição real dele juntos. */
   private followAudio() {
     const audio = this.audio;
     if (!audio || audio.ended) return;
     const now = this.mediaNow();
     if (!this.audioOn) {
-      if (now < this.startAt || now < 0 || now >= (audio.duration || Infinity)) return;
+      if (now >= (audio.duration || Infinity)) return;
+      // manda tocar antes, para soar na hora
+      const wait = (Math.max(this.startAt, 0) - now) / this.rate - this.audioLead();
+      if (wait > TICK_MS / 1000) return;
       this.audioOn = true;
-      audio.play().catch(() => {
-        if (!this.playing) return;
-        this.halt();
-        this.onError('O navegador bloqueou o áudio. Toque em ▶ de novo.');
-      });
+      const run = this.audioRun;
+      if (wait <= 0) this.startAudio(audio);
+      else
+        setTimeout(() => {
+          if (run === this.audioRun) this.startAudio(audio);
+        }, wait * 1000);
       return;
     }
-    if (audio.paused || audio.seeking || audio.readyState < 3 || audio.currentTime <= 0) return;
+    if (audio.paused || audio.seeking || audio.readyState < 3) return;
+    if (audio.currentTime <= Math.max(0, this.startAt)) return;
     const error = audio.currentTime - now;
+    if (this.ctx!.currentTime < this.settleUntil && Math.abs(error) < 0.5) {
+      if (!this.lagMeasured) {
+        // a partida de verdade corrige a medida do ensaio
+        this.lagMeasured = true;
+        this.audioLag = clamp(this.audioLead() - error / this.rate, 0, 1);
+      }
+      // a contagem já marcou o tempo: quem corre atrás é o playback, sem mudar de tom
+      if (Math.abs(error) > 0.01) {
+        audio.playbackRate = this.rate * (1 - clamp(error * 2, -0.2, 0.2));
+        return;
+      }
+      this.settleUntil = 0;
+    }
+    if (audio.playbackRate !== this.rate) audio.playbackRate = this.rate;
     if (Math.abs(error) > 0.1) this.anchor(audio.currentTime);
     else this.anchorMedia += error * 0.08;
   }

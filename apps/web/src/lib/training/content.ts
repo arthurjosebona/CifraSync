@@ -118,7 +118,7 @@ export interface Content {
     minutosSessaoCurta: number;
     minutosVozPorDia: number;
     minutosVozMaximoComExtra: number;
-    diasPorSemana: number;
+    diasMinimosPorSemana: number;
     margemSemitons: number;
     diferencaMaximaTomDaDupla: number;
     intervaloEntreMedidasDias: number;
