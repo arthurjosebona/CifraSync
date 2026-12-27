@@ -37,7 +37,8 @@ const server = createServer((req, res) => {
   res.end(readFileSync(join(dir, req.url.slice(1))));
 }).listen(8099, '127.0.0.1');
 
-adb('install', '-r', join(dir, '9.0.1.apk'));
+if (adb('shell', 'pm', 'list', 'packages', PKG).includes(PKG)) adb('uninstall', PKG);
+adb('install', join(dir, '9.0.1.apk'));
 adb('reverse', 'tcp:8099', 'tcp:8099');
 const [device] = await _android.devices();
 device.setDefaultTimeout(60_000);
@@ -105,6 +106,9 @@ try {
   await p.getByRole('link', { name: 'Ajustes' }).first().waitFor();
   await saveData(p);
   await check('APK instalado', p, '9.0.1');
+  // o Chromium leva 5 s para passar as preferências ao disco; fechar à força antes disso as perde
+  await sleep(7000);
+  await check('reaberto, ainda sem atualizar', await open(), '9.0.1');
 
   publish('9.0.2', [screens('9.0.2')]);
   p = await open();
