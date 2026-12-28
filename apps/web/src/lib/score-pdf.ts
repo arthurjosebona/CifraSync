@@ -84,18 +84,27 @@ function fitText(
   ctx.textAlign = 'left';
 }
 
+/**
+ * O que vai para o papel: com o andamento no começo e sem as marcações do acompanhamento (trecho,
+ * virada, ataques), que são instruções para o app e não para quem lê.
+ */
+export function printedScore(score: Score): Score {
+  return {
+    ...score,
+    measures: score.measures.map((m, i) => {
+      const { rhythm: _, ...rest } = m;
+      // o andamento só aparece quando está escrito num compasso
+      return i || m.bpm ? rest : { ...rest, bpm: Math.round(score.bpm) };
+    }),
+  };
+}
+
 export async function scorePdf(score: Score, opts: ScorePdfOptions): Promise<Blob> {
   // o desenho mede os símbolos: precisa da fonte musical carregada
   await document.fonts.load('30px Bravura', '\uE050');
   await document.fonts.ready;
 
-  // o andamento só aparece quando está escrito num compasso
-  const [head, ...rest] = score.measures;
-  const printed: Score =
-    head && !head.bpm
-      ? { ...score, measures: [{ ...head, bpm: Math.round(score.bpm) }, ...rest] }
-      : score;
-
+  const printed = printedScore(score);
   const ctx = newPage();
   const usable = PAGE.width - 2 * MARGIN.side;
   const body = PAGE.height - MARGIN.top - MARGIN.bottom;
