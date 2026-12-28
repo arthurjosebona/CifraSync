@@ -8,6 +8,7 @@ import {
   parseScore,
   readingInstrument,
   scoreForReading,
+  sourcePart,
   steadySync,
   syncedTimeMap,
   syncScale,
@@ -56,6 +57,8 @@ import {
   MAX_BPM,
   MIN_BPM,
   practiceBpm,
+  READING_VOICES,
+  readingVoices,
   savePracticeBpm,
   setAudioOff,
   useScorePrefs,
@@ -218,9 +221,10 @@ export function ScoreScreen({
   );
   // o som segue `score`; na folha, o que o instrumento lê
   const reading = readingInstrument(prefs.reading);
+  const voices = readingVoices(prefs.readingVoices);
   const sheetScore = useMemo(
-    () => (score ? scoreForReading(score, { instrument: reading?.id }) : null),
-    [score, reading],
+    () => (score && reading ? scoreForReading(score, { instrument: reading.id, voices }) : score),
+    [score, reading, voices],
   );
   const timeline = useMemo(() => (score ? buildTimeline(score) : null), [score]);
   const savedBpm = song?.bpm ?? written?.bpm ?? 90;
@@ -646,7 +650,9 @@ export function ScoreScreen({
           ref={sheet}
           score={sheetScore}
           zoom={prefs.zoom}
-          parts={visible.length ? visible : score.parts.map((p) => p.id)}
+          parts={sheetScore.parts
+            .map((p) => p.id)
+            .filter((p) => !visible.length || visible.includes(sourcePart(p)))}
           onPick={(p) => {
             if (syncing) return;
             // compasso repetido: prefere a passagem mais perto de onde a música está
@@ -680,6 +686,7 @@ export function ScoreScreen({
           title={song.title}
           artist={song.artist}
           reading={prefs.reading}
+          voices={voices}
           {...(visible.length ? { shown: visible } : {})}
           onClose={() => setPdf(false)}
         />
@@ -771,6 +778,22 @@ export function ScoreScreen({
                     PDF
                   </Button>
                 </div>
+                {reading && (
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
+                    <span className="w-28 shrink-0 text-muted">Notas juntas</span>
+                    <Select
+                      value={voices}
+                      onChange={(e) => setPrefs({ readingVoices: e.target.value })}
+                      className="min-w-0 flex-1"
+                    >
+                      {READING_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
                 <Volume
                   label="Partitura"
                   value={prefs.guideVolume}

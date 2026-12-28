@@ -2,11 +2,14 @@ import {
   READING_INSTRUMENTS,
   readingInstrument,
   scoreForReading,
+  sourcePart,
+  type ReadingVoices,
   type Score,
 } from '@cifrasync/core';
 import { FileDown, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { READING_VOICES, readingVoices } from '../../lib/score-prefs';
 import { slug } from '../../lib/transfer';
 import { platform } from '../../platform';
 import { Button, Field, IconButton, Select } from '../ui';
@@ -31,6 +34,7 @@ export function PdfDialog({
   title,
   artist,
   reading = '',
+  voices: initialVoices,
   shown,
   onClose,
 }: {
@@ -39,6 +43,7 @@ export function PdfDialog({
   title: string;
   artist: string;
   reading?: string;
+  voices?: ReadingVoices;
   /** Partes marcadas ao abrir (padrão: todas). */
   shown?: string[];
   onClose: () => void;
@@ -46,7 +51,10 @@ export function PdfDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [instrument, setInstrument] = useState(readingInstrument(reading)?.id ?? '');
   const [octave, setOctave] = useState(0);
-  const [melodyOnly, setMelodyOnly] = useState(false);
+  const [chosen, setChosen] = useState<ReadingVoices | null>(
+    readingInstrument(reading) ? (initialVoices ?? null) : null,
+  );
+  const voices = chosen ?? (instrument ? 'melody' : 'together');
   const [parts, setParts] = useState(() => shown ?? score.parts.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,15 +77,27 @@ export function PdfDialog({
       const { scorePdf } = await import('../../lib/score-pdf');
       const to = readingInstrument(instrument);
       const only = score.parts.filter((p) => parts.includes(p.id));
-      const label =
+      const who =
         to?.name ?? (score.parts.length > 1 ? only.map((p) => p.name).join(', ') : undefined);
-      const pdf = await scorePdf(scoreForReading(score, { instrument, octave, melodyOnly }), {
+      const line = { melody: '', second: 'segunda voz', two: '1 e 2', together: '' }[voices];
+      const label = [who, line].filter(Boolean).join(voices === 'two' ? ' ' : ' · ');
+      const sheet = scoreForReading(score, { instrument, octave, voices });
+      const suffix = {
+        melody: '',
+        second: '-segunda-voz',
+        two: '-duas-pautas',
+        together: '-dueto',
+      };
+      const pdf = await scorePdf(sheet, {
         title,
         artist,
-        parts: only.map((p) => p.id),
+        parts: sheet.parts.map((p) => p.id).filter((id) => parts.includes(sourcePart(id))),
         ...(label ? { label } : {}),
       });
-      await platform().saveFile(`${slug(title)}${to ? `-${to.id}` : ''}.pdf`, pdf);
+      await platform().saveFile(
+        `${slug(title)}${to ? `-${to.id}` : ''}${to || chosen ? suffix[voices] : ''}.pdf`,
+        pdf,
+      );
       onClose();
     } catch (e) {
       console.error('Falha ao gerar o PDF', e);
@@ -105,30 +125,30 @@ export function PdfDialog({
             <ReadingOptions />
           </Select>
         </Field>
-        {instrument ? (
-          <>
-            <Field label="Oitava">
-              <Select value={octave} onChange={(e) => setOctave(Number(e.target.value))}>
-                <option value={1}>Uma acima</option>
-                <option value={0}>Automática</option>
-                <option value={-1}>Uma abaixo</option>
-              </Select>
-            </Field>
-            <p className="text-sm text-muted">
-              Notas, armadura e cifras saem como esse instrumento lê, para soar no tom da música.
-              Onde há notas juntas, fica a mais aguda.
-            </p>
-          </>
-        ) : (
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={melodyOnly}
-              onChange={(e) => setMelodyOnly(e.target.checked)}
-              className="size-5 accent-(--accent)"
-            />
-            Só a melodia (a nota mais aguda)
-          </label>
+        <Field label="Notas juntas">
+          <Select
+            value={voices}
+            onChange={(e) => setChosen(readingVoices(e.target.value))}
+            aria-describedby="pdf-notas-juntas"
+          >
+            {READING_VOICES.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p id="pdf-notas-juntas" className="text-sm text-muted">
+          {READING_VOICES.find((v) => v.id === voices)!.hint}
+        </p>
+        {instrument && (
+          <Field label="Oitava">
+            <Select value={octave} onChange={(e) => setOctave(Number(e.target.value))}>
+              <option value={1}>Uma acima</option>
+              <option value={0}>Automática</option>
+              <option value={-1}>Uma abaixo</option>
+            </Select>
+          </Field>
         )}
         {score.parts.length > 1 && (
           <fieldset>

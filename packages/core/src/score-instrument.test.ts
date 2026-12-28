@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseScore, parseVoices, pitchToMidi, type Score } from './score';
-import { READING_INSTRUMENTS, scoreForReading } from './score-instrument';
+import { READING_INSTRUMENTS, scoreForReading, sourcePart } from './score-instrument';
 import { buildTimeline } from './score-timeline';
 
 const make = (measures: object[], over: object = {}): Score =>
@@ -38,9 +38,43 @@ describe('partitura para outro instrumento', () => {
         { notes: { melodia: 'A4+C5/4 B4+D5/4~' } },
         { notes: { melodia: 'B4+D5/2' } },
       ]),
-      { melodyOnly: true },
+      { voices: 'melody' },
     );
     expect(notes(s)).toEqual(['C5/8 C5/8 A4/8 G4/8', 'C5/4 D5/4~', 'D5/2']);
+  });
+
+  it('separa duas pautas: a de baixo segura a ligadura e dobra a nota sozinha', () => {
+    const s = scoreForReading(
+      make([
+        { notes: { melodia: 'E4+C5/8 E4+C5/8~ E4+A4/8 G4/8' }, lyrics: { melodia: 'Zi- que za-' } },
+      ]),
+      { ...tenor, voices: 'two' },
+    );
+    expect(s.parts.map((p) => p.id)).toEqual(['melodia', 'melodia~2']);
+    expect(s.parts.map((p) => sourcePart(p.id))).toEqual(['melodia', 'melodia']);
+    expect(s.measures[0]!.notes).toEqual({
+      melodia: 'D5/8 D5/8 B4/8 A4/8',
+      'melodia~2': 'F#4/8 F#4/8~ F#4/8 A4/8',
+    });
+    expect(Object.keys(s.measures[0]!.lyrics!)).toEqual(['melodia']);
+  });
+
+  it('a segunda voz escrita à parte vale, e as pausas dela vêm das notas juntas', () => {
+    const second = (melodia: string) =>
+      notes(scoreForReading(make([{ notes: { melodia } }]), { voices: 'second' }))[0];
+    expect(second('G4+C#5/8 G4+C#5/8 B4/8 A4/8 ; R/4 G4/4')).toBe('G4/8 G4/8 G4/4');
+    // a pausa não coincide com as notas da melodia: continua pausa
+    expect(second('E4+C5/2 ; R/4 G4/4')).toBe('R/4 G4/4');
+    expect(second('3{E4+C5/8 D5/8 E5/8} C5/4 ; R/4 3{G4/8 A4/8 G4/8}')).toBe(
+      '3{E4/8 D5/8 E5/8} 3{G4/8 A4/8 G4/8}',
+    );
+  });
+
+  it('dueto na mesma pauta mantém as notas juntas', () => {
+    const s = make([{ notes: { melodia: 'E4+C5/4 F4+D5/4' } }]);
+    expect(notes(scoreForReading(s, { ...tenor, voices: 'together' }))).toEqual([
+      'F#4+D5/4 G4+E5/4',
+    ]);
   });
 
   it('a letra continua embaixo das mesmas notas', () => {
@@ -48,7 +82,7 @@ describe('partitura para outro instrumento', () => {
       make([
         { notes: { melodia: 'E4+C5/8 E4+C5/8~ E4+A4/8 G4/8' }, lyrics: { melodia: 'Zi- que za-' } },
       ]),
-      { melodyOnly: true },
+      { voices: 'melody' },
     );
     expect(s.measures[0]!.lyrics!.melodia).toBe('Zi- que _ za-');
   });

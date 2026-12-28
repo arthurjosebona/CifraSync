@@ -67,3 +67,18 @@ test('na tela, a folha fica no tom do sax e a música continua no dela', async (
   await expect(page.getByLabel('Escrever para')).toHaveValue('sax-tenor');
   expect((await generate(page)).name).toBe('cancao-do-sax-sax-tenor.pdf');
 });
+
+test('com notas juntas, faz uma pauta para cada sax', async ({ page }) => {
+  await importScore(page);
+  await page.getByRole('button', { name: 'Tocar', exact: true }).click();
+  const heads = page.locator('.score-sheet .vf-stavenote');
+  await expect(heads).toHaveCount(360);
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page.getByLabel('Escrita para').selectOption('sax-tenor');
+  await page.getByLabel('Notas juntas').selectOption('two');
+  await expect(heads).toHaveCount(720);
+
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await expect(page.getByRole('dialog').getByLabel('Notas juntas')).toHaveValue('two');
+  expect((await generate(page)).name).toBe('cancao-do-sax-sax-tenor-duas-pautas.pdf');
+});
