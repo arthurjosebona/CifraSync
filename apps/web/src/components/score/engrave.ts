@@ -24,6 +24,7 @@ import {
   Annotation,
   Barline,
   Beam,
+  CanvasContext,
   Dot,
   Formatter,
   Renderer,
@@ -260,12 +261,20 @@ function buildVoice(
   return { part: part.id, voice, elements, notes, vex, beams, tuplets, high, low };
 }
 
+/** Desenha numa página da tela (SVG) ou num canvas já posicionado e com escala (PDF). */
 export function engrave(
-  container: HTMLDivElement,
+  target: HTMLDivElement | CanvasRenderingContext2D,
   score: Score,
-  opts: { width: number; zoom: number; parts?: string[] },
+  opts: {
+    width: number;
+    zoom: number;
+    parts?: string[];
+    /** Número só no começo de cada linha, como no papel (padrão: em todos os compassos). */
+    lineNumbers?: boolean;
+  },
 ): Engraving {
-  container.replaceChildren();
+  const container = target instanceof HTMLDivElement ? target : null;
+  container?.replaceChildren();
   const width = Math.max(260, opts.width / opts.zoom);
   const parts = score.parts.filter((p) => !opts.parts || opts.parts.includes(p.id));
   const contexts = measureContexts(score);
@@ -276,8 +285,9 @@ export function engrave(
   const hasLyrics = (part: string) =>
     score.measures.some((m) => lyricVerses(m.lyrics?.[part]).length > 0);
 
-  const renderer = new Renderer(container, Renderer.Backends.SVG);
-  const ctx = renderer.getContext();
+  const renderer = container && new Renderer(container, Renderer.Backends.SVG);
+  const ctx: RenderContext =
+    renderer?.getContext() ?? new CanvasContext(target as CanvasRenderingContext2D);
   ctx.setFillStyle('currentColor');
   ctx.setStrokeStyle('currentColor');
 
@@ -489,6 +499,7 @@ export function engrave(
         staffTop: rows[0]!.staffTop,
         chordY,
         systemStart: col === 0,
+        numbered: col === 0 || !opts.lineNumbers,
       });
       measures[b.index] = {
         x,
@@ -517,8 +528,8 @@ export function engrave(
     refKey,
   );
 
-  renderer.resize(width * opts.zoom, y * opts.zoom);
-  const svg = container.querySelector('svg');
+  renderer?.resize(width * opts.zoom, y * opts.zoom);
+  const svg = container?.querySelector('svg');
   svg?.setAttribute('viewBox', `0 0 ${width} ${y}`);
   svg?.setAttribute('aria-hidden', 'true');
   return { measures, notes: noteBoxes, chords: chordBoxes, height: y };
@@ -563,6 +574,7 @@ function drawMarks(
     staffTop: number;
     chordY: number;
     systemStart: boolean;
+    numbered: boolean;
   },
 ) {
   const m = score.measures[b.index]!;
@@ -612,7 +624,7 @@ function drawMarks(
   if (m.bpm) put(`♩ = ${m.bpm}`, { size: 12 });
   if (m.rhythm) put(rhythmMarksLabel(m.rhythm), { size: 11, className: 'score-rhythm' });
   // na virada de linha o número sobe, para não bater na clave
-  if (b.index > 0)
+  if (b.index > 0 && at.numbered)
     text(ctx, String(b.index + 1), at.x + 1, at.staffTop - (at.systemStart ? 16 : 4), {
       size: 9,
       className: 'score-number',

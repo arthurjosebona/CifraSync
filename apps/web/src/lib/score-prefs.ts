@@ -15,6 +15,8 @@ export interface ScorePrefs {
   backingVolume: number;
   /** Arquivo de sons dos ritmos; vazio = o mais completo. */
   backingFont: string;
+  /** Instrumento para quem a partitura aparece escrita; vazio = como foi escrita. */
+  reading: string;
 }
 
 const DEFAULTS: ScorePrefs = {
@@ -28,6 +30,7 @@ const DEFAULTS: ScorePrefs = {
   backing: true,
   backingVolume: 1,
   backingFont: '',
+  reading: '',
 };
 const KEY = 'cifrasync:partitura';
 

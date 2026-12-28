@@ -46,6 +46,11 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
 16. **Sons de arquivo:** a pessoa adiciona um SoundFont (.sf2 ou .sf3) e escolhe um som dele para cada parte, com busca em português e amostra ao tocar.
     - O arquivo fica **só no aparelho**. A escolha vai com a música e a conta lembra quais arquivos usa.
     - Num aparelho sem o arquivo, o app diz qual falta e toca com o som próprio mais parecido.
+17. **Escrita para outro instrumento:** a pessoa escolhe para quem a folha é escrita (flauta, clarinete, trompete, trompa e saxofones). É diferente de transpor: a música continua soando no mesmo tom.
+    - Notas, armadura e cifras vão para o tom que o instrumento lê, em clave de sol e na oitava que melhor cabe nele.
+    - Fica uma nota por vez: a mais aguda da primeira voz. Ligaduras que eram só das notas de baixo somem.
+    - Na tela de tocar, a escolha fica guardada no aparelho e não altera a música.
+18. **PDF:** gera a partitura em A4 para imprimir, sem internet, no tom escolhido. A pessoa escolhe o instrumento, a oitava, as partes e se quer só a melodia.
 
 ### Atalhos do editor
 
