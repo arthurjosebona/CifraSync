@@ -54,14 +54,12 @@ export function PdfDialog({
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
-    el.showModal();
+    if (!el.open) el.showModal();
     // os atalhos da tela de trás não valem aqui
     const keep = (e: KeyboardEvent) => e.stopPropagation();
     el.addEventListener('keydown', keep);
-    return () => {
-      el.removeEventListener('keydown', keep);
-      el.close();
-    };
+    // sem fechar aqui: o aviso de fechamento chegaria à tela, que desmontaria a janela recém-aberta
+    return () => el.removeEventListener('keydown', keep);
   }, []);
 
   const save = async () => {
