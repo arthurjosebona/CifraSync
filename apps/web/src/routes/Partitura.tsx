@@ -6,6 +6,9 @@ import {
   measureContexts,
   parseKey,
   parseScore,
+  readingInstrument,
+  scoreForReading,
+  sourcePart,
   steadySync,
   syncedTimeMap,
   syncScale,
@@ -21,6 +24,7 @@ import {
   ChevronRight,
   Drum,
   Dumbbell,
+  FileDown,
   Mic,
   Music2,
   Pause,
@@ -38,6 +42,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { BpmControl } from '../components/BpmControl';
 import { RhythmPanel } from '../components/RhythmPanel';
+import { PdfDialog, ReadingOptions } from '../components/score/PdfDialog';
 import { ScoreSheet, type ScoreSheetApi } from '../components/score/ScoreSheet';
 import { MissingSounds, SoundPicker } from '../components/SoundPicker';
 import { Button, Field, IconButton, Input, Select } from '../components/ui';
@@ -52,6 +57,8 @@ import {
   MAX_BPM,
   MIN_BPM,
   practiceBpm,
+  READING_VOICES,
+  readingVoices,
   savePracticeBpm,
   setAudioOff,
   useScorePrefs,
@@ -198,6 +205,7 @@ export function ScoreScreen({
   /** Modo de sincronizar pelo BPM: o que está digitado (aceita vírgula). */
   const [tempo, setTempo] = useState<{ bpm: string; start: string } | null>(null);
   const syncing = !!sync || !!tempo;
+  const [pdf, setPdf] = useState(false);
   const sheet = useRef<ScoreSheetApi>(null);
   const scroller = useRef<HTMLElement>(null);
   const inStage = !!queue;
@@ -210,6 +218,13 @@ export function ScoreScreen({
   const score = useMemo(
     () => (written ? transposeScore(written, semitones) : null),
     [written, semitones],
+  );
+  // o som segue `score`; na folha, o que o instrumento lê
+  const reading = readingInstrument(prefs.reading);
+  const voices = readingVoices(prefs.readingVoices);
+  const sheetScore = useMemo(
+    () => (score && reading ? scoreForReading(score, { instrument: reading.id, voices }) : score),
+    [score, reading, voices],
   );
   const timeline = useMemo(() => (score ? buildTimeline(score) : null), [score]);
   const savedBpm = song?.bpm ?? written?.bpm ?? 90;
@@ -529,7 +544,7 @@ export function ScoreScreen({
 
   // ------------------------------------------------------------ render
   if (song === undefined || audio === undefined) return null;
-  if (!song || !written || !score || !timeline)
+  if (!song || !written || !score || !sheetScore || !timeline)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
         <p>{song ? 'Esta música ainda não tem partitura.' : 'Música não encontrada.'}</p>
@@ -625,11 +640,19 @@ export function ScoreScreen({
       )}
 
       <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-1 py-2 md:px-6">
+        {reading && (
+          <p className="px-2 pb-1 text-sm text-muted">
+            Escrita para {reading.name}, em {keyLabel(parseKey(sheetScore.key))}. O som continua em{' '}
+            {keyLabel(parseKey(score.key))}.
+          </p>
+        )}
         <ScoreSheet
           ref={sheet}
-          score={score}
+          score={sheetScore}
           zoom={prefs.zoom}
-          parts={visible.length ? visible : score.parts.map((p) => p.id)}
+          parts={sheetScore.parts
+            .map((p) => p.id)
+            .filter((p) => !visible.length || visible.includes(sourcePart(p)))}
           onPick={(p) => {
             if (syncing) return;
             // compasso repetido: prefere a passagem mais perto de onde a música está
@@ -655,6 +678,18 @@ export function ScoreScreen({
             <MissingSounds missing={missing} />
           </div>
         </div>
+      )}
+
+      {pdf && (
+        <PdfDialog
+          score={{ ...score, bpm: songBpm }}
+          title={song.title}
+          artist={song.artist}
+          reading={prefs.reading}
+          voices={voices}
+          {...(visible.length ? { shown: visible } : {})}
+          onClose={() => setPdf(false)}
+        />
       )}
 
       {picking && (
@@ -728,6 +763,37 @@ export function ScoreScreen({
                     className="h-11 min-w-0 flex-1 accent-(--accent)"
                   />
                 </label>
+                <div className="flex min-h-11 items-center gap-3 text-sm">
+                  <span className="w-28 shrink-0 text-muted">Escrita para</span>
+                  <Select
+                    aria-label="Escrita para"
+                    value={reading?.id ?? ''}
+                    onChange={(e) => setPrefs({ reading: e.target.value })}
+                    className="min-w-0 flex-1"
+                  >
+                    <ReadingOptions />
+                  </Select>
+                  <Button onClick={() => setPdf(true)}>
+                    <FileDown className="size-4" aria-hidden />
+                    PDF
+                  </Button>
+                </div>
+                {reading && (
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
+                    <span className="w-28 shrink-0 text-muted">Notas juntas</span>
+                    <Select
+                      value={voices}
+                      onChange={(e) => setPrefs({ readingVoices: e.target.value })}
+                      className="min-w-0 flex-1"
+                    >
+                      {READING_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
                 <Volume
                   label="Partitura"
                   value={prefs.guideVolume}

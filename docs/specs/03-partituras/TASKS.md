@@ -21,3 +21,5 @@ Implementa o [PLAN](PLAN.md). Branch: `feature/partituras`.
 - [x] **P17** — Acompanhamento por ritmos, com mixes e marcações ([prompt 0023](../../prompts/0023-ritmos.md), [ADR 0013](../../adr/0013-acompanhamento-por-ritmos.md)).
 - [x] **P19** — Troca de ritmo no meio da música, com mix e ajuste fino de cada um ([ADR 0013](../../adr/0013-acompanhamento-por-ritmos.md)).
 - [ ] **P18** 👤 — Ouvir os ritmos reais em algumas músicas e comparar com o JJazzLab.
+- [x] **P20** — Partitura escrita para outro instrumento e em PDF ([prompt 0027](../../prompts/0027-instrumento-e-pdf.md)).
+- [ ] **P21** 👤 — Gerar um PDF no Android e no desktop, e imprimir.

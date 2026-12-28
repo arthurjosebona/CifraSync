@@ -1,4 +1,5 @@
 /** Preferências de reprodução da partitura, guardadas só neste aparelho. */
+import type { ReadingVoices } from '@cifrasync/core';
 import { useCallback, useState } from 'react';
 
 export interface ScorePrefs {
@@ -15,6 +16,10 @@ export interface ScorePrefs {
   backingVolume: number;
   /** Arquivo de sons dos ritmos; vazio = o mais completo. */
   backingFont: string;
+  /** Instrumento para quem a partitura aparece escrita; vazio = como foi escrita. */
+  reading: string;
+  /** Notas juntas na folha do instrumento: melodia, segunda voz, duas pautas ou dueto. */
+  readingVoices: string;
 }
 
 const DEFAULTS: ScorePrefs = {
@@ -28,6 +33,8 @@ const DEFAULTS: ScorePrefs = {
   backing: true,
   backingVolume: 1,
   backingFont: '',
+  reading: '',
+  readingVoices: 'melody',
 };
 const KEY = 'cifrasync:partitura';
 
@@ -110,3 +117,30 @@ export function useScorePrefs() {
   }, []);
   return [prefs, update] as const;
 }
+
+/** O que fazer com notas juntas ao escrever para outro instrumento. */
+export const READING_VOICES: readonly { id: ReadingVoices; name: string; hint: string }[] = [
+  {
+    id: 'melody',
+    name: 'Só a melodia',
+    hint: 'Onde há notas juntas, fica a mais aguda.',
+  },
+  {
+    id: 'second',
+    name: 'Só a segunda voz',
+    hint: 'A folha do segundo músico: a nota de baixo. Onde a melodia está sozinha, ele toca junto.',
+  },
+  {
+    id: 'two',
+    name: 'Duas pautas, uma para cada músico',
+    hint: 'Melodia em cima e segunda voz embaixo. Onde a melodia está sozinha, os dois tocam a mesma nota.',
+  },
+  {
+    id: 'together',
+    name: 'Dueto na mesma pauta',
+    hint: 'As notas juntas continuam juntas: um músico toca a de cima e o outro, a de baixo.',
+  },
+];
+
+export const readingVoices = (id: string): ReadingVoices =>
+  READING_VOICES.find((v) => v.id === id)?.id ?? 'melody';

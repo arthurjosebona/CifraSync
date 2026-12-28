@@ -1,7 +1,9 @@
+import { parseScore, transposeScore } from '@cifrasync/core';
 import { addSetlistItem, copySongToLibrary, deleteSong, saveSong } from '@cifrasync/sync';
 import {
   Copy,
   Download,
+  FileDown,
   FileMusic,
   Minus,
   Pencil,
@@ -15,6 +17,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { Empty, Page } from '../components/Page';
+import { PdfDialog } from '../components/score/PdfDialog';
 import { SongView } from '../components/SongView';
 import { Button, IconButton, Select } from '../components/ui';
 import { db, useSetlists, useSong } from '../lib/data';
@@ -45,6 +48,7 @@ export default function Musica() {
   const [spelling, setSpelling] = useState<SpellingChoice>('auto');
   const [capoMode, setCapoMode] = useState<CapoMode>('shapes');
   const [added, setAdded] = useState<string | null>(null);
+  const [pdf, setPdf] = useState(false);
   const [loadedId, setLoadedId] = useState<string | null>(null);
 
   // ao abrir (ou trocar de) música, parte da transposição salva
@@ -57,6 +61,11 @@ export default function Musica() {
     () => (song ? songDisplay(song, { semitones, spelling, capoMode }) : null),
     [song, semitones, spelling, capoMode],
   );
+
+  const printable = useMemo(() => {
+    const written = pdf && song?.score ? parseScore(song.score).score : null;
+    return written && transposeScore({ ...written, bpm: song?.bpm ?? written.bpm }, semitones);
+  }, [pdf, song, semitones]);
 
   if (song === undefined) return null;
   if (song === null)
@@ -273,6 +282,15 @@ export default function Musica() {
 
       {song.notes && <p className="mt-4 text-sm whitespace-pre-wrap text-muted">{song.notes}</p>}
 
+      {printable && (
+        <PdfDialog
+          score={printable}
+          title={song.title}
+          artist={song.artist}
+          onClose={() => setPdf(false)}
+        />
+      )}
+
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <Select
           aria-label="Adicionar a um repertório"
@@ -310,10 +328,16 @@ export default function Musica() {
           </>
         )}
         {song.score && (
-          <Button onClick={() => void exportSongScore(song)} title="Baixar a partitura em JSON">
-            <Download className="size-4" aria-hidden />
-            Partitura
-          </Button>
+          <>
+            <Button onClick={() => setPdf(true)} title="Gerar a partitura em PDF, para imprimir">
+              <FileDown className="size-4" aria-hidden />
+              PDF
+            </Button>
+            <Button onClick={() => void exportSongScore(song)} title="Baixar a partitura em JSON">
+              <Download className="size-4" aria-hidden />
+              Partitura
+            </Button>
+          </>
         )}
         <div className="flex-1" />
         {isMine && (
