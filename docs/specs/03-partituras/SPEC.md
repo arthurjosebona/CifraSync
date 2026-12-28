@@ -51,7 +51,7 @@ Guardar partituras num formato que o app desenha e toca no BPM da música, tocar
     - **Notas juntas:** a pessoa escolhe só a melodia (padrão, a nota mais aguda), só a segunda voz, uma pauta para cada músico ou o dueto na mesma pauta. Onde a melodia está sozinha, a segunda voz toca a mesma nota.
     - Cada voz mantém só as próprias ligaduras, e as duas usam a mesma oitava, para as folhas combinarem.
     - Na tela de tocar, a escolha fica guardada no aparelho e não altera a música.
-18. **PDF:** gera a partitura em A4 para imprimir, sem internet, no tom escolhido. A pessoa escolhe o instrumento, a oitava, as partes e o que fazer com notas juntas.
+18. **PDF:** gera a partitura em A4 para imprimir, sem internet, no tom escolhido. A pessoa escolhe o instrumento, a oitava, as partes e o que fazer com notas juntas. As marcações do acompanhamento (trecho, virada, ataques) não saem no papel.
 
 ### Atalhos do editor
 
