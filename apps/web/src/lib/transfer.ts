@@ -26,7 +26,7 @@ import {
 import { platform } from '../platform';
 import { db } from './data';
 
-function slug(s: string): string {
+export function slug(s: string): string {
   return (
     s
       .normalize('NFD')
