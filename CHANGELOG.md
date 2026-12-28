@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.2.0](https://github.com/arthurjosebona/CifraSync/compare/v1.1.1...v1.2.0) (2026-12-28)
+
+### Funcionalidades
+
+* **web:** partitura para outro instrumento e em PDF ([#83](https://github.com/arthurjosebona/CifraSync/issues/83)) ([8023831](https://github.com/arthurjosebona/CifraSync/commit/80238311600a4f1ba8520d30a17dab748b98832c))
+
+### Correções
+
+* **web:** tira as marcações de ritmo do PDF da partitura ([#84](https://github.com/arthurjosebona/CifraSync/issues/84)) ([0881e10](https://github.com/arthurjosebona/CifraSync/commit/0881e1016dd8ea947236c03ec4c1e38ec7712adf))
+
 ## [1.1.1](https://github.com/arthurjosebona/CifraSync/compare/v1.1.0...v1.1.1) (2026-12-27)
 
 ### Correções
