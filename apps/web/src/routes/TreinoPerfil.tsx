@@ -126,6 +126,20 @@ export default function TreinoPerfil() {
                   }
                 />
               </Field>
+              <Field label="Instrumento">
+                <Select
+                  value={profile.instrument ?? 'outro'}
+                  onChange={(e) =>
+                    void saveTrainingProfile(db, {
+                      instrument: e.target.value as 'acordeon' | 'violao' | 'outro',
+                    })
+                  }
+                >
+                  <option value="acordeon">Acordeon</option>
+                  <option value="violao">Violão</option>
+                  <option value="outro">Outro ou nenhum</option>
+                </Select>
+              </Field>
               <Field label="Aquecimento">
                 <Select
                   value={profile.warmup}

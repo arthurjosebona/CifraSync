@@ -180,6 +180,7 @@ function readSession(v: Obj): TrainingSession | null {
           tip: opt(a.tip),
           judged: opt(a.judged),
           revealed: a.revealed === true,
+          hint: int(a.hint, 0, 50),
           voiceSeconds:
             typeof a.voiceSeconds === 'number' && a.voiceSeconds >= 0 && a.voiceSeconds < 3600
               ? a.voiceSeconds
@@ -229,6 +230,14 @@ function readProfile(v: unknown): Partial<TrainingProfile> | null {
     phrase: isText(v.phrase) ? v.phrase.slice(0, 200) : undefined,
     closingPhrase: isText(v.closingPhrase) ? v.closingPhrase.slice(0, 200) : undefined,
     warmup: CONTENT.aquecimentos.find((a) => a.id === v.warmup)?.id,
+    instrument: (['acordeon', 'violao', 'outro'] as const).find((i) => i === v.instrument),
+    troubles: Array.isArray(v.troubles)
+      ? list(v.troubles).flatMap((t) =>
+          isText(t.id) && isDay(t.day) ? [{ id: t.id, day: t.day }] : [],
+        )
+      : undefined,
+    uselessTips: Array.isArray(v.uselessTips) ? v.uselessTips.filter(isText) : undefined,
+    seenTips: Array.isArray(v.seenTips) ? v.seenTips.filter(isText) : undefined,
     screened: isObj(v.screened)
       ? { effort: v.screened.effort === true, hoarse: v.screened.hoarse === true }
       : undefined,
@@ -304,7 +313,9 @@ export function readTraining(text: string): TrainingData {
   for (const r of list(raw.outrosTestes)) {
     const keys =
       r.kind === 'etapa'
-        ? ['melodia', 'mover', 'segurar']
+        ? r.stage === 2
+          ? ['musica', 'canone']
+          : ['melodia', 'mover', 'segurar']
         : r.kind === 'condicoes'
           ? ['conforto', 'acima', 'abaixo', 'letra', 'acordes']
           : null;
@@ -324,7 +335,7 @@ export function readTraining(text: string): TrainingData {
         retest: r.retest === true,
         shift: int(r.shift, -48, 48) ?? 0,
         results: all,
-        failed: (['melodia', 'mover', 'segurar'] as const).filter(
+        failed: (['melodia', 'mover', 'segurar', 'musica', 'canone'] as const).filter(
           (k) => Array.isArray(r.failed) && r.failed.includes(k),
         ),
         strained: r.strained === true,

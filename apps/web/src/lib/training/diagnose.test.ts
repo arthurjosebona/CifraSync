@@ -7,7 +7,7 @@ import { createVoiceMeter } from '../voice-meter';
 import { getItem, itemPlan, scoreFinder } from './content';
 import {
   diagnose,
-  feedback,
+  entryFault,
   firmRun,
   heldBars,
   judge,
@@ -16,6 +16,7 @@ import {
   perceived,
   shiftedVowel,
 } from './diagnose';
+import { feedback } from './tips';
 
 const NAMES = 'C C# D D# E F F# G G# A A# B'.split(' ');
 const midi = (x: string) => NAMES.indexOf(x.slice(0, -1)) + 12 * (Number(x.at(-1)) + 1);
@@ -155,4 +156,34 @@ describe('segurar', () => {
     expect(j.passed).toBe(true);
     expect(feedback(j)).toMatch(/^Certo/);
   }, 20_000);
+});
+
+describe('cânone', () => {
+  const item = getItem('canone-curto-segundo')!;
+  const plan = itemPlan(item, scoreFinder([]), -6)!;
+  const beat = 60 / plan.passage.bpm;
+  const mine = plan.mine.filter((n) => !n.lead);
+  /** Canta as notas dadas, deslocadas no tempo. */
+  const sung = (notes: { start: number; end: number; midi: number }[], late = 0): SungPoint[] =>
+    Array.from({ length: Math.round((plan.map.times.at(-1)! + 2) * 90) }, (_, i) => {
+      const time = i / 90;
+      const n = notes.find((x) => x.start + late <= time && x.end + late > time);
+      return { time, pitch: n ? n.midi + 0.1 : null };
+    });
+  const result = (c: SungPoint[]) => judge(item, plan, evaluate(plan.mine, plan.other, c, 50), c);
+
+  it('na hora, passa; meio tempo de atraso não é entrada perdida', () => {
+    expect(result(sung(mine)).passed).toBe(true);
+    expect(entryFault(plan, sung(mine, beat / 2))).toBeNull();
+  });
+  it('um compasso antes ou depois é entrada, não nota errada', () => {
+    for (const late of [-4 * beat, 4 * beat])
+      expect(result(sung(mine, late))).toMatchObject({ passed: false, cause: 'perdeu-entrada' });
+  });
+  it('cantar a linha do outro é ser puxado', () => {
+    expect(result(sung(plan.other))).toMatchObject({ passed: false, cause: 'foi-puxado' });
+  });
+  it('sem voz continua sendo sem voz', () => {
+    expect(result(sung([]))).toMatchObject({ passed: false, cause: 'nao-cantada' });
+  });
 });

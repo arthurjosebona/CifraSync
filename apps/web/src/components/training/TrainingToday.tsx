@@ -1,7 +1,10 @@
-import { CONTENT, getTechnique, REQUIRED } from '../../lib/training/content';
+import { Link } from 'react-router';
+
+import { CONTENT, getTechnique, requiredOf } from '../../lib/training/content';
 import { dayLabel } from '../../lib/training/days';
 import {
   advice,
+  canCoolDown,
   dayType,
   itemStates,
   offerExtras,
@@ -60,7 +63,8 @@ function Today({ training }: { training: Training }) {
   const history = training.history!;
   const states = itemStates(sessions, trackOf(history)?.review);
   const stage = stageStatus(records, states, today);
-  const firm = REQUIRED.filter((i) => stateOf(states, i.id).everFirm).length;
+  const required = requiredOf(stage.stage);
+  const firm = required.filter((i) => stateOf(states, i.id).everFirm).length;
   const missing = position(trackOf(history)!, history.sessions, states, available).missing;
   const tip = advice(history, today);
 
@@ -69,12 +73,13 @@ function Today({ training }: { training: Training }) {
       <ListeningHint session={session} today={today} />
       <p className="text-sm text-muted">
         {stage.passed
-          ? 'Etapa 1 vencida. A etapa 2 está em preparo.'
+          ? 'Etapa 2 vencida. A etapa 3 está em preparo.'
           : stage.open
             ? 'Teste da etapa liberado.'
             : stage.opensOn
               ? `O teste reabre em ${dayLabel(stage.opensOn)}.`
-              : `${firm} de ${REQUIRED.length} itens firmes para liberar o teste.`}
+              : `${firm} de ${required.length} itens firmes para liberar o teste.`}
+        {stage.stage === 2 && !stage.passed && ' Etapa 2: esta parte ainda está sendo ajustada.'}
       </p>
       {missing.length > 0 && (
         <p className="text-sm text-muted">
@@ -95,6 +100,12 @@ function Today({ training }: { training: Training }) {
           app não vê.
         </p>
       )}
+      <Link
+        to="/canto/treino/ajuda"
+        className="inline-flex min-h-11 items-center self-start text-sm text-accent underline"
+      >
+        Está difícil?
+      </Link>
     </>
   );
 
@@ -237,6 +248,9 @@ export function Extras({ training }: { training: Training }) {
           );
         })}
       </ul>
+      {canCoolDown(session) && (
+        <LinkButton to="/canto/treino/extra/desaquecer">Desaquecer · 1 min</LinkButton>
+      )}
     </section>
   );
 }

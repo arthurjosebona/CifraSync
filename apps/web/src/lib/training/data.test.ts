@@ -1,3 +1,4 @@
+import type { TrainingProfile } from '@cifrasync/sync';
 import { describe, expect, it } from 'vitest';
 
 import { exportTraining, outOf44, readTraining, TrainingFileError } from './data';
@@ -37,6 +38,35 @@ const file = (extra: object = {}) =>
   });
 
 describe('arquivo de dados do treino', () => {
+  it('leva e traz a etapa 2, as dicas e os problemas marcados', () => {
+    const profile = {
+      id: 'eu',
+      instrument: 'violao',
+      troubles: [{ id: 'falta-ar', day: '2027-01-04' }],
+      uselessTips: ['x'],
+      seenTips: ['gravacao'],
+    } as unknown as TrainingProfile;
+    const test = {
+      id: 't',
+      day: '2027-01-04',
+      createdAt: '2027-01-04T10:00:00Z',
+      origin: 'medido',
+      kind: 'etapa',
+      stage: 2,
+      part: 1,
+      retest: false,
+      shift: -6,
+      results: { musica: { right: 30, of: 34 }, canone: { right: 20, of: 34 } },
+      failed: ['canone'],
+      strained: false,
+      passed: false,
+    } as const;
+    const back = readTraining(exportTraining(profile, [{ ...test, failed: [...test.failed] }], []));
+    expect(back.records).toEqual([test]);
+    const { instrument, troubles, uselessTips, seenTips } = profile;
+    expect(back.profile).toMatchObject({ instrument, troubles, uselessTips, seenTips });
+  });
+
   it('lê o exemplo do formato e leva à trilha certa', () => {
     const { records } = readTraining(file());
     expect(records[0]).toMatchObject({

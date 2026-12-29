@@ -42,6 +42,13 @@ export interface TrainingProfile {
   soundChecked?: boolean;
   hiddenVideos: string[];
   links: { technique: string; url: string; title: string }[];
+  instrument?: 'acordeon' | 'violao' | 'outro';
+  /** O que a pessoa marcou em "Está difícil?": só o problema e o dia. */
+  troubles?: { id: string; day: Day }[];
+  /** Frases de correção que não ajudaram: vão para o fim da fila. */
+  uselessTips?: string[];
+  /** Dicas gerais que já apareceram. */
+  seenTips?: string[];
   createdAt: string;
 }
 
@@ -107,6 +114,8 @@ export interface TrainingAttempt {
   /** O que a pessoa respondeu antes de ver. */
   judged: string | null;
   revealed: boolean;
+  /** Frase mostrada, no banco de dicas da causa. */
+  hint?: number;
   takeId?: string;
   voiceSeconds: number;
 }
@@ -169,16 +178,17 @@ export interface InitialTest extends RecordBase {
   notes?: TrainingNote[];
   takeId?: string;
 }
-export type StagePart = 'melodia' | 'mover' | 'segurar';
+export type StagePart = 'melodia' | 'mover' | 'segurar' | 'musica' | 'canone';
 export interface StageTest extends RecordBase {
   kind: 'etapa';
   stage: number;
-  /** Qual das duas partituras do teste. */
+  /** Qual dos dois dias do teste. */
   part: number;
   /** A partitura já tinha sido usada: não é mais leitura de primeira. */
   retest: boolean;
   shift: number;
-  results: Record<StagePart, SectionScore>;
+  /** Só as partes da etapa. */
+  results: Partial<Record<StagePart, SectionScore>>;
   failed: StagePart[];
   strained: boolean;
   passed: boolean;

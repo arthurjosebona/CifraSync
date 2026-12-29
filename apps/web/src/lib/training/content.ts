@@ -1,6 +1,6 @@
 /** Conteúdo do treino: exercícios, trilhas, técnicas e partituras embutidas. */
 import { parseScore, transposeScore, type Score } from '@cifrasync/core';
-import type { StagePart, TrainingBlockId, VocalLine, VocalPassage } from '@cifrasync/sync';
+import type { TrainingBlockId, VocalLine, VocalPassage } from '@cifrasync/sync';
 
 import raw from '../../content/treino/treino.json';
 import { barRange, buildPlan, type SingingPlan } from '../singing';
@@ -23,7 +23,11 @@ export interface Item {
   /** A outra voz existe, mas fica calada. */
   outraMuda?: boolean;
   silaba: string;
-  papel?: 'segurar' | 'mover';
+  /** Cânone: a voz 1 entra primeiro. */
+  papel?: 'segurar' | 'mover' | 'canone';
+  etapa: number;
+  /** Conteúdo que ainda pode mudar. */
+  provisorio?: boolean;
   facilita?: string;
   /** Não é exigido para o teste da etapa. */
   apoio?: boolean;
@@ -70,6 +74,8 @@ export interface Technique {
   videos: string[];
   base: string;
   sinais: string[];
+  /** Itens em que a técnica se pratica. */
+  pratica: string[];
 }
 export interface Video {
   id: string;
@@ -88,6 +94,20 @@ interface TestPart {
   notas?: number;
   passa: number | { compassosSeguidosSemTroca: number };
 }
+export interface Trouble {
+  id: string;
+  area: string;
+  sintoma: string;
+  causas: string[];
+  agora: string;
+  depois: string;
+  alerta?: string;
+  tecnicas: string[];
+}
+interface Share {
+  proporcao: number;
+  ultimaAfinada: boolean;
+}
 export interface Extra {
   id: string;
   nome: string;
@@ -100,7 +120,7 @@ export interface Extra {
 export interface Stage {
   n: number;
   nome: string;
-  estado: 'pronta' | 'em-preparo';
+  estado: 'pronta' | 'provisoria' | 'em-preparo';
   treina?: string;
   duasVozes?: string;
   avanca: string;
@@ -146,7 +166,14 @@ export interface Content {
   >;
   fichas: Record<string, Card>;
   itens: Item[];
-  trilhas: { reforco: TrackSession[]; padrao: TrackSession[] };
+  trilhas: { reforco: TrackSession[]; padrao: TrackSession[]; etapa2: TrackSession[] };
+  dicas: {
+    porCausa: Record<string, string[]>;
+    porBloco: Record<string, string[]>;
+    porFicha: Record<string, string[]>;
+    gerais: Record<'gravacao' | 'adistancia' | 'acordeon' | 'violao' | 'sozinho', string[]>;
+  };
+  problemas: Trouble[];
   tecnicas: Technique[];
   tecnicasEtapa0: string[];
   videos: Video[];
@@ -158,11 +185,20 @@ export interface Content {
       secoes: { nome: string; compassos: [number, number]; notas: number }[];
     };
   };
-  testes: {
-    id: string;
-    etapa: number;
-    dias: ({ partitura: string } & Record<StagePart, TestPart>)[];
-  }[];
+  testes: [
+    {
+      id: string;
+      etapa: 1;
+      dias: ({ partitura: string } & Record<'melodia' | 'mover' | 'segurar', TestPart>)[];
+    },
+    {
+      id: string;
+      etapa: 2;
+      dias: { musica: string; canone: string }[];
+      passaMusica: Share;
+      passaCanone: Share;
+    },
+  ];
   etapas: Stage[];
   extras: Extra[];
   /** Treino de escuta: módulos, níveis e textos. */
@@ -204,7 +240,11 @@ export const getItem = (id: string) => items.get(id);
 export const getTechnique = (id: string) => techniques.get(id);
 export const getVideo = (id: string) => videos.get(id);
 /** Sem os apoios e reforços: o que o teste da etapa exige. */
-export const REQUIRED = CONTENT.itens.filter((i) => !i.apoio && !i.reforco);
+export const requiredOf = (stage: number) =>
+  CONTENT.itens.filter((i) => i.etapa === stage && !i.apoio && !i.reforco);
+export const REQUIRED = requiredOf(1);
+export const ALL_TRACKS = Object.values(CONTENT.trilhas).flat();
+export const trackSession = (id: string | null) => ALL_TRACKS.find((t) => t.id === id);
 
 const files = import.meta.glob<unknown>('../../content/treino/partituras/*.json', {
   eager: true,

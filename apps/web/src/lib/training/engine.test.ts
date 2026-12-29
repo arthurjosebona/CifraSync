@@ -9,7 +9,7 @@ import type {
 } from '@cifrasync/sync';
 import { describe, expect, it } from 'vitest';
 
-import { CONTENT, getItem, REQUIRED } from './content';
+import { CONTENT, getItem, getTechnique, REQUIRED, requiredOf } from './content';
 import { addDays, daysBetween, weekday } from './days';
 import {
   advice,
@@ -20,6 +20,11 @@ import {
   mayHum,
   nextItem,
   offerExtras,
+  pickTechnique,
+  canPractice,
+  canCoolDown,
+  surpriseScore,
+  SURPRISE,
   planDay,
   position,
   shouldReveal,
@@ -186,7 +191,7 @@ function live(
         createdAt: `${day}T11:00:00Z`,
         origin: 'medido',
         kind: 'etapa',
-        stage: 1,
+        stage: st.stage,
         part: st.part,
         retest: st.retest,
         shift: -6,
@@ -218,20 +223,28 @@ describe('trilha', () => {
   });
 
   it('quem sempre acerta vence a trilha e a etapa', () => {
-    const { h, plans } = live(80, 28, () => true);
+    const { h, plans } = live(140, 28, () => true);
     const states = itemStates(h.sessions);
-    expect(REQUIRED.filter((i) => !stateOf(states, i.id).everFirm)).toEqual([]);
-    const st = stageStatus(h.records, states, addDays(START, 80));
-    expect(st.passed).toBe(true);
-    const tests = h.records.filter((r) => r.kind === 'etapa');
-    expect(new Set(tests.map((t) => t.day)).size).toBe(2);
+    const st = stageStatus(h.records, states, addDays(START, 140));
+    expect(st).toMatchObject({ stage: 2, passed: true });
+    for (const stage of [1, 2]) {
+      expect(requiredOf(stage).filter((i) => !stateOf(states, i.id).everFirm)).toEqual([]);
+      const tests = h.records.filter((r) => r.kind === 'etapa' && r.stage === stage);
+      expect(new Set(tests.map((t) => t.day)).size).toBe(2);
+    }
+    // a etapa 2 só abre depois dos dois dias da 1
+    const opened = plans.find((p) => p.trackId?.startsWith('etapa2'))!.day;
+    const won = h.records.filter((r) => r.kind === 'etapa' && r.stage === 1).at(-1)!.day;
+    expect(opened > won).toBe(true);
     expect(plans.at(-1)!.blocks.length).toBeGreaterThan(3);
     expect(plans.at(-1)!.focus).toBe('Revisão');
   });
 
   it.each([15, 28, 38])('quem começa com %i também chega ao fim', (right) => {
     const { h } = live(120, right, () => true);
-    expect(stageStatus(h.records, itemStates(h.sessions), addDays(START, 120)).passed).toBe(true);
+    expect(stageStatus(h.records, itemStates(h.sessions), addDays(START, 120), 1).passed).toBe(
+      true,
+    );
   });
 
   it('quem nunca acerta não fica preso nem sem treino', () => {
@@ -261,6 +274,24 @@ describe('trilha', () => {
     expect(pos.current).toBeNull();
     expect(pos.missing.length).toBeGreaterThan(0);
     expect(stageStatus(h.records, states, addDays(START, 80)).unlocked).toBe(false);
+  });
+
+  it('sem a Gaita Velha, a etapa 2 segue com os outros itens e pode ser vencida', () => {
+    const available = (i: { partitura: string }) => i.partitura !== '45-roubo-da-gaita-velha';
+    const { h, plans } = live(140, 28, () => true, { available });
+    const nine = plans.filter((p) => ['etapa2-9', 'etapa2-10', 'etapa2-11'].includes(p.trackId!));
+    expect(new Set(nine.map((p) => p.trackId)).size).toBe(3);
+    for (const p of nine) {
+      const items = p.blocks.flatMap((b) => b.items);
+      expect(items.length).toBeGreaterThan(2);
+      expect(items.some((id) => id.startsWith('gaita'))).toBe(false);
+    }
+    expect(stageStatus(h.records, itemStates(h.sessions), addDays(START, 140)).passed).toBe(true);
+  });
+
+  it('sem passar nos dois dias da etapa 1, a etapa 2 não abre', () => {
+    const { plans } = live(120, 28, () => true, { test: false });
+    expect(plans.some((p) => p.trackId?.startsWith('etapa2'))).toBe(false);
   });
 
   it('o que não firmou volta; o que firmou, não', () => {
@@ -390,9 +421,15 @@ describe('teste da etapa', () => {
     const one = [test(START, 0, true)];
     expect(stageStatus(one, states, START)).toMatchObject({ open: false, passed: false, part: 1 });
     expect(stageStatus(one, states, addDays(START, 1)).open).toBe(true);
-    expect(
-      stageStatus([...one, test(addDays(START, 1), 1, true)], states, addDays(START, 1)).passed,
-    ).toBe(true);
+    const both = [...one, test(addDays(START, 1), 1, true)];
+    expect(stageStatus(both, states, addDays(START, 1), 1).passed).toBe(true);
+    // e a etapa 2 começa do zero, com o próprio teste fechado
+    expect(stageStatus(both, states, addDays(START, 1))).toMatchObject({
+      stage: 2,
+      passed: false,
+      unlocked: false,
+      part: 0,
+    });
   });
   it('falhou: uma semana na parte que faltou, depois refaz', () => {
     const h = {
@@ -568,5 +605,78 @@ describe('entrada e dias', () => {
     }
     expect(weekday(START)).toBe(1);
     expect(daysBetween('2027-02-28', '2027-03-01')).toBe(1);
+  });
+});
+
+describe('técnica', () => {
+  const failing = (day: Day, technique: string) =>
+    session(day, { technique, attempts: [attempt('par-3-1', false, { cause: 'foi-puxado' })] });
+  const at = (n: number) => addDays(START, n);
+
+  it('duas técnicas para o mesmo erro se alternam por semana', () => {
+    const vowel = (day: Day, technique: string) => ({
+      ...failing(day, technique),
+      attempts: [attempt('vogal-3-2', false, { cause: null, tip: 'vogal-mudou' })],
+    });
+    const past = [vowel(at(0), 'vogais')];
+    const pick = (day: Day, list = past, stage = 2) => pickTechnique(null, 0, list, day, stage);
+    expect(pick(at(2))).toBe('vogais');
+    const week = [...past, vowel(at(5), 'vogais')];
+    expect(pick(at(8), week)).toBe('nasais');
+    expect(pick(at(9), [...week, vowel(at(8), 'nasais')])).toBe('nasais');
+    expect(pick(at(16), [...week, vowel(at(8), 'nasais'), vowel(at(14), 'nasais')])).toBe('vogais');
+    // na etapa 1 só há uma
+    expect(pick(at(8), week, 1)).toBe('vogais');
+  });
+  it('nunca de uma etapa adiante', () => {
+    for (let i = 0; i < 60; i++) {
+      const past = [failing(at(0), 'segurar-sua-voz'), failing(at(i), 'segurar-sua-voz')];
+      expect(getTechnique(pickTechnique(null, 0, past, at(i + 1), 1))!.etapa).toBeLessThan(2);
+    }
+  });
+  it('o mesmo problema em três dias puxa a técnica dele, uma vez', () => {
+    const problem = CONTENT.problemas.find((p) => getTechnique(p.tecnicas[0]!)?.etapa === 1)!;
+    const troubles = [0, 3, 6].map((n) => ({ id: problem.id, day: at(n) }));
+    const pick = (t: typeof troubles, list: TrainingSession[] = []) =>
+      pickTechnique('frase-ligada', 0, list, at(7), 1, t);
+    expect(pick(troubles.slice(0, 2))).toBe('frase-ligada');
+    expect(pick(troubles)).toBe(problem.tecnicas[0]);
+    expect(pick(troubles, [session(at(6), { technique: problem.tecnicas[0]! })])).toBe(
+      'frase-ligada',
+    );
+  });
+});
+
+describe('praticar, desaquecer e melodia surpresa', () => {
+  const sung = session(START, { attempts: [attempt('nota-limpa', true)] });
+
+  it('praticar agora só com o treino feito, item já visto e voz sobrando', () => {
+    const can = (s: TrainingSession | undefined, id = 'nota-limpa') =>
+      canPractice(id, s ? [s] : [], s, all);
+    expect(can(sung)).toBe(true);
+    expect(can(undefined)).toBe(false);
+    expect(can({ ...sung, endedAt: undefined })).toBe(false);
+    expect(can({ ...sung, painAt: 'x' })).toBe(false);
+    expect(can({ ...sung, kind: 'leve' })).toBe(false);
+    expect(can(sung, 'par-3-1')).toBe(false);
+    const tired = { ...sung, attempts: [attempt('nota-limpa', true, { voiceSeconds: 1800 })] };
+    expect(can(tired)).toBe(false);
+  });
+  it('desaquecer: depois de cantar, nunca com dor', () => {
+    expect(canCoolDown(sung)).toBe(true);
+    expect(canCoolDown({ ...sung, painAt: 'x' })).toBe(false);
+    expect(canCoolDown({ ...sung, attempts: [] })).toBe(false);
+    expect(canCoolDown({ ...sung, extras: ['desaquecer'] })).toBe(false);
+  });
+  it('a melodia surpresa não firma item nem vence sessão da trilha', () => {
+    const fresh = session(START, {
+      extras: [SURPRISE],
+      attempts: [1, 2, 3].map(() =>
+        attempt(SURPRISE, true, { practice: true, block: 'extra', right: 4, total: 5 }),
+      ),
+    });
+    expect(itemStates([fresh]).has(SURPRISE)).toBe(false);
+    expect(surpriseScore([fresh])!.fresh).toEqual({ right: 12, of: 15 });
+    expect(surpriseScore([sung])).toBeNull();
   });
 });

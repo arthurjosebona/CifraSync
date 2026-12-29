@@ -12,11 +12,15 @@ export function duoTone(mine: number, partner: number): { shift: number; far: bo
   };
 }
 
-/** Exercícios a dois: um segura, o outro se move. */
+/** Exercícios a dois: um segura e o outro se move, ou cânone. */
 export const DUO_ITEMS = CONTENT.itens.filter((i) => i.papel);
 
 export const opposite = (item: Item) =>
-  DUO_ITEMS.find((i) => i.partitura === item.partitura && i.papel !== item.papel);
+  DUO_ITEMS.find((i) => i.partitura === item.partitura && i.linha !== item.linha);
+
+/** Segura a nota ou, no cânone, entra primeiro. */
+export const leads = (item: Item) =>
+  item.papel === 'canone' ? item.linha === 'voz1' : item.papel === 'segurar';
 
 /** Item cantado numa gravação de dueto. */
 export const itemOfTake = (take: VocalTake, partitura: string) =>

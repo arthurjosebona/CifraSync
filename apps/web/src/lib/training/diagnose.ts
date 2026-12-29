@@ -30,7 +30,8 @@ export type Cause =
   | 'intervalo-estreito'
   | 'alto'
   | 'baixo'
-  | 'foi-puxado';
+  | 'foi-puxado'
+  | 'perdeu-entrada';
 export type Tip = 'escorregou' | 'caiu-no-fim' | 'subiu-no-fim' | 'vogal-mudou';
 
 export interface Diagnosis {
@@ -193,6 +194,69 @@ export function firmRun(bars: readonly HeldBar[]): number {
   return best;
 }
 
+const MIN_RUN = 0.25;
+const BREATH = 0.12;
+
+/** Trechos contínuos de voz; ruído curto não conta como canto. */
+function voicedRuns(sung: readonly SungPoint[]) {
+  const runs: { start: number; end: number }[] = [];
+  for (const p of sung) {
+    if (p.pitch === null) continue;
+    const last = runs.at(-1);
+    if (last && p.time - last.end <= BREATH) last.end = p.time;
+    else runs.push({ start: p.time, end: p.time });
+  }
+  return runs.filter((r) => r.end - r.start >= MIN_RUN);
+}
+
+/**
+ * Cânone: a frase começou na hora? Mais de um tempo antes ou depois, ou frase sem voz, é entrada
+ * perdida. Quem cantou a linha do outro foi puxado.
+ */
+export function entryFault(
+  plan: SingingPlan,
+  sung: readonly SungPoint[],
+): 'perdeu-entrada' | 'foi-puxado' | null {
+  const beat = 60 / plan.passage.bpm;
+  const mine = plan.mine.filter((n) => !n.lead);
+  const phrases: TargetNote[][] = [];
+  for (const n of mine) {
+    const last = phrases.at(-1);
+    if (last && n.start - last.at(-1)!.end < beat / 2) last.push(n);
+    else phrases.push([n]);
+  }
+  const near = (pitch: number, midi: number) => {
+    const d = pitch - midi;
+    return Math.abs(d - 12 * Math.round(d / 12)) * 100 <= CUTS.tolerance;
+  };
+  const at = (notes: readonly TargetNote[], t: number) =>
+    notes.find((n) => n.start <= t && n.end > t)?.midi;
+  for (const phrase of phrases) {
+    let all = 0;
+    let theirs = 0;
+    for (const p of sung) {
+      if (p.pitch === null || p.time < phrase[0]!.start || p.time >= phrase.at(-1)!.end) continue;
+      all++;
+      const [own, other] = [at(phrase, p.time), at(plan.other, p.time)];
+      if (other !== undefined && near(p.pitch, other) && (own === undefined || !near(p.pitch, own)))
+        theirs++;
+    }
+    if (theirs > all / 2) return 'foi-puxado';
+  }
+  const runs = voicedRuns(sung);
+  let free = 0;
+  for (const phrase of phrases) {
+    const start = phrase[0]!.start;
+    const end = phrase.at(-1)!.end;
+    // o fim da frase anterior pode sobrar um pouco
+    if (runs.some((r) => r.start >= free && r.start < start - beat)) return 'perdeu-entrada';
+    const first = runs.find((r) => r.end > start && r.start < end);
+    if (!first || first.start > start + beat) return 'perdeu-entrada';
+    free = end + MIN_RUN;
+  }
+  return null;
+}
+
 /** Vogal que mudou a altura, comparando as vogais cantadas na mesma nota. */
 export function shiftedVowel(
   notes: readonly { midi: number; cents: number | null }[],
@@ -281,6 +345,15 @@ export function judge(
     (passa?.afinadas !== undefined && !shortened
       ? d.right >= passa.afinadas && (!passa.ultimaAfinada || notes.at(-1)?.verdict === 'afinada')
       : passesNotes(notes.map((n) => n.verdict)));
+  if (
+    item.papel === 'canone' &&
+    !passed &&
+    d.cause !== 'nao-cantada' &&
+    d.cause !== 'outra-oitava'
+  ) {
+    const cause = entryFault(plan, sung);
+    if (cause) return { ...base, passed, cause, tip: null, at: null };
+  }
   const vowel = item.id.startsWith('vogal-') ? shiftedVowel(notes) : null;
   if (d.cause && !(passed && d.cause !== 'nao-cantada'))
     return { ...base, passed, cause: d.cause, tip: null, at: d.contour[0] ?? null };
@@ -295,40 +368,6 @@ function tipOf(notes: readonly TrainingNote[]): { tip: Tip | null; at: number | 
   if (moved >= 0)
     return { tip: notes[moved]!.drift === 'caiu' ? 'caiu-no-fim' : 'subiu-no-fim', at: moved };
   return { tip: null, at: null };
-}
-
-const CAUSE_TEXT: Record<Cause, string> = {
-  'nao-cantada': 'Não ouvi quase nada. Confira o microfone.',
-  'outra-oitava': 'Notas certas, em outra oitava.',
-  contorno: 'Aqui a melodia muda de direção.',
-  deslocado: 'O intervalo está certo. Faltou firmar a primeira nota.',
-  'intervalo-largo': 'A segunda nota passou do ponto.',
-  'intervalo-estreito': 'Faltou chegar à segunda nota.',
-  alto: 'Saiu um pouco alto. Menos volume.',
-  baixo: 'Saiu um pouco baixo. Vogal mais clara.',
-  'foi-puxado': 'Você foi para a outra voz. Ouça a sua nota antes de ela entrar.',
-};
-const TIP_TEXT: Record<Tip, string> = {
-  escorregou: 'Certo. O começo escorregou até a nota: ouça, espere e só então cante.',
-  'caiu-no-fim': 'Certo. A nota caiu no fim: mantenha o ar até acabar.',
-  'subiu-no-fim': 'Certo. A nota subiu no fim: não empurre.',
-  'vogal-mudou': 'A nota mudou junto com a vogal. Mexa menos a boca.',
-};
-
-/** Uma frase por tentativa. `plan` afina a frase quando ela depende do desenho pedido. */
-export function feedback(j: Judged): string {
-  if (j.cause === 'contorno' && j.at !== null && j.at > 0)
-    return j.notes[j.at]!.midi > j.notes[j.at - 1]!.midi
-      ? 'Aqui a melodia volta a subir.'
-      : 'Aqui a melodia volta a descer.';
-  if (j.cause === 'outra-oitava') {
-    const c = median(j.notes.flatMap((n) => (n.cents === null ? [] : [n.cents])));
-    return `Notas certas, uma oitava ${c > 0 ? 'acima' : 'abaixo'}.`;
-  }
-  if (j.cause) return CAUSE_TEXT[j.cause];
-  if (j.tip)
-    return j.passed || j.tip === 'vogal-mudou' ? TIP_TEXT[j.tip] : TIP_TEXT[j.tip].slice(7);
-  return j.passed ? 'Certo.' : 'Quase todas certas. Cuide da última nota.';
 }
 
 /** A pessoa percebeu o que saiu? `null` quando não dá para comparar. */

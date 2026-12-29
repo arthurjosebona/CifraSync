@@ -84,18 +84,18 @@ it.each([0, 1])('teste da etapa, partitura %i', (part) => {
     ['melodia', part ? 26 : 30],
     ['mover', 10],
   ] as const) {
-    const { plan } = stagePlan(part, id, -6);
+    const { plan } = stagePlan(1, part, id, -6);
     expect(plan.mine).toHaveLength(notes);
     const all = plan.mine.map((n) => ({ ...n, verdict: 'afinada' as const, cents: 0 }));
-    expect(scoreStage(part, id, plan, all, []).passed).toBe(true);
-    expect(scoreStage(part, id, plan, all.slice(0, 7), []).passed).toBe(false);
+    expect(scoreStage(1, part, id, plan, all, []).passed).toBe(true);
+    expect(scoreStage(1, part, id, plan, all.slice(0, 7), []).passed).toBe(false);
   }
-  const { plan } = stagePlan(part, 'segurar', -6);
+  const { plan } = stagePlan(1, part, 'segurar', -6);
   const sung = Array.from({ length: Math.round(plan.seconds * 90) }, (_, i) => {
     const n = plan.mine.find((m) => m.start <= i / 90 && m.end > i / 90);
     return { time: i / 90, pitch: n ? n.midi : null };
   });
-  expect(scoreStage(part, 'segurar', plan, [], sung)).toEqual({
+  expect(scoreStage(1, part, 'segurar', plan, [], sung)).toEqual({
     passed: true,
     score: { right: 8, of: 8 },
   });
@@ -110,4 +110,22 @@ it('cada condição ruim tem o seu remédio', () => {
   expect(
     remedies({ ...base, conforto: s(1), acima: s(1), abaixo: s(1), letra: s(4), acordes: s(1) })[0],
   ).toContain('já com a letra');
+});
+
+it.each([0, 1])('teste da etapa 2, dia %i: música e cânone', (part) => {
+  for (const id of ['musica', 'canone'] as const) {
+    const { plan } = stagePlan(2, part, id, -6);
+    const all = plan.mine.map((n) => ({ ...n, verdict: 'afinada' as const, cents: 0 }));
+    const miss = (n: number) =>
+      all.map((x, i) => (i < n ? { ...x, verdict: 'alta' as const, cents: 90 } : x));
+    const passed = (r: typeof all | ReturnType<typeof miss>) =>
+      scoreStage(2, part, id, plan, r, []).passed;
+    const spare = Math.floor(all.length * (id === 'musica' ? 0.1 : 0.2));
+    expect(passed(all)).toBe(true);
+    expect(passed(miss(spare))).toBe(true);
+    expect(passed(miss(spare + 1))).toBe(false);
+    // a última conta sozinha
+    expect(passed([...all.slice(0, -1), { ...all.at(-1)!, verdict: 'alta' as never }])).toBe(false);
+    if (id === 'musica') expect(plan.other).toEqual([]);
+  }
 });

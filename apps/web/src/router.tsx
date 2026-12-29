@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'canto/treino/comecar', element: page(() => import('./routes/TreinoComecar')) },
       { path: 'canto/treino/medidas/:passo', element: page(() => import('./routes/TreinoMedida')) },
       { path: 'canto/treino/progresso', element: page(() => import('./routes/TreinoProgresso')) },
+      { path: 'canto/treino/ajuda', element: page(() => import('./routes/TreinoAjuda')) },
       { path: 'canto/treino/dupla', element: page(() => import('./routes/TreinoDupla')) },
       { path: 'canto/treino/perfil', element: page(() => import('./routes/TreinoPerfil')) },
       { path: 'canto/notas', element: page(() => import('./routes/CantoNotas')) },

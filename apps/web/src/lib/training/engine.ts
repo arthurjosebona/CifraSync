@@ -21,11 +21,13 @@ import {
   getItem,
   getTechnique,
   PARAMS,
-  REQUIRED,
+  ALL_TRACKS,
+  requiredOf,
   type Item,
   type TrackSession,
 } from './content';
 import { addDays, daysBetween, weekday } from './days';
+import { opposite } from './duo';
 import { healthGate, type Gate } from './health';
 import { suggestHome, type Voice } from './tone';
 
@@ -194,9 +196,25 @@ export const stateOf = (states: Map<string, ItemState>, id: string) => states.ge
 // ---------------------------------------------------------------------------
 
 export interface Track {
+  stage: Stage;
   sequence: TrackSession[];
   review: string[];
 }
+
+/** Etapas com trilha e teste. */
+export type Stage = 1 | 2;
+const passedDays = (records: readonly TrainingRecord[], stage: Stage) => {
+  const out = new Map<number, Day>();
+  for (const r of records)
+    if (r.kind === 'etapa' && r.stage === stage && r.passed && !out.has(r.part))
+      out.set(r.part, r.day);
+  return out;
+};
+const passedStage = (records: readonly TrainingRecord[], stage: Stage) =>
+  CONTENT.testes[stage - 1]!.dias.every((_, i) => passedDays(records, stage).has(i));
+/** Etapa em que a pessoa treina. Depois da última com trilha, fica nela, em manutenção. */
+export const stageOf = (records: readonly TrainingRecord[]): Stage =>
+  passedStage(records, 1) ? 2 : 1;
 
 /** Por onde a pessoa começa. Depois do início, um teste novo não muda a trilha. */
 export function trackOf(h: Pick<History, 'records' | 'sessions'>): Track | null {
@@ -206,12 +224,14 @@ export function trackOf(h: Pick<History, 'records' | 'sessions'>): Track | null 
     (began ? tests.filter((t) => t.createdAt <= began).at(-1) : undefined) ??
     (began ? tests[0] : tests.at(-1));
   if (!test) return null;
-  const { reforco, padrao } = CONTENT.trilhas;
+  const { reforco, padrao, etapa2 } = CONTENT.trilhas;
+  const begun = (first: Track): Track =>
+    stageOf(h.records) === 2 ? { ...first, stage: 2, sequence: etapa2 } : first;
   const right = (test.right * PARAMS.totalTesteInicial) / test.total;
   if (right < PARAMS.trilhaReforcoAbaixoDe)
-    return { sequence: [...reforco, ...padrao.slice(1)], review: [] };
-  if (right < PARAMS.atalhoAPartirDe) return { sequence: padrao, review: [] };
-  return { sequence: padrao.slice(1), review: padrao[0]!.novo };
+    return begun({ stage: 1, sequence: [...reforco, ...padrao.slice(1)], review: [] });
+  if (right < PARAMS.atalhoAPartirDe) return begun({ stage: 1, sequence: padrao, review: [] });
+  return begun({ stage: 1, sequence: padrao.slice(1), review: padrao[0]!.novo });
 }
 
 export interface Position {
@@ -231,7 +251,9 @@ export function position(
   states: Map<string, ItemState>,
   available: Available,
 ): Position {
-  const missing = REQUIRED.filter((i) => !available(i) && !stateOf(states, i.id).everFirm);
+  const missing = requiredOf(track.stage).filter(
+    (i) => !available(i) && !stateOf(states, i.id).everFirm,
+  );
   const stuck: string[] = [];
   for (const ts of track.sequence) {
     const done = sessions.filter((s) => s.trackId === ts.id && s.attempts.some(heard));
@@ -255,16 +277,21 @@ export function position(
 // Teste da etapa
 // ---------------------------------------------------------------------------
 
-export const STAGE_TEST = CONTENT.testes[0]!;
-const PARTS: StagePart[] = ['melodia', 'mover', 'segurar'];
+const PARTS: Record<Stage, StagePart[]> = {
+  1: ['melodia', 'mover', 'segurar'],
+  2: ['musica', 'canone'],
+};
 /** Treino da parte que falhou antes de refazer. */
 const FOCUS: Record<StagePart, string[]> = {
   melodia: ['cinco-ziguezague', 'cinco-volta', 'saltos-descendo', 'saltos-subindo'],
   mover: ['pedal-14-mover', 'pedal-15-mover', 'pedal-16-mover'],
   segurar: ['pedal-14-segurar', 'pedal-15-segurar', 'pedal-16-segurar'],
+  musica: ['noite-nu', 'noite-letra', 'seis-descida', 'nasal-a', 'nasal-b'],
+  canone: ['canone-curto-primeiro', 'canone-curto-segundo', 'noite-primeiro', 'noite-segundo'],
 };
 
 export interface StageStatus {
+  stage: Stage;
   passed: boolean;
   /** Todos os itens exigidos firmaram. */
   unlocked: boolean;
@@ -282,27 +309,28 @@ export function stageStatus(
   records: readonly TrainingRecord[],
   states: Map<string, ItemState>,
   today: Day,
+  stage: Stage = stageOf(records),
 ): StageStatus {
-  const tests = records.filter((r): r is StageTest => r.kind === 'etapa');
-  const passes = new Map<number, Day>();
-  for (const t of tests) if (t.passed && !passes.has(t.part)) passes.set(t.part, t.day);
-  const total = STAGE_TEST.dias.length;
+  const tests = records.filter((r): r is StageTest => r.kind === 'etapa' && r.stage === stage);
+  const passes = passedDays(records, stage);
+  const total = CONTENT.testes[stage - 1]!.dias.length;
   const part = Array.from({ length: total }, (_, i) => i).find((i) => !passes.has(i)) ?? total;
   const passed = part === total;
-  const unlocked = passed || REQUIRED.every((i) => stateOf(states, i.id).everFirm);
+  const unlocked = passed || requiredOf(stage).every((i) => stateOf(states, i.id).everFirm);
   const last = tests.at(-1);
   const failed = last && !last.passed ? last.failed : [];
   const opensOn = last && !last.passed ? addDays(last.day, 7) : null;
   // dois testes no mesmo dia não valem como dois dias
   const sameDay = last?.day === today;
   return {
+    stage,
     passed,
     unlocked,
     part,
     retest: tests.some((t) => t.part === part),
     open: unlocked && !passed && !sameDay && (!opensOn || opensOn <= today),
     opensOn: opensOn && opensOn > today ? opensOn : null,
-    failed: failed.length ? failed : last && !last.passed ? PARTS : [],
+    failed: failed.length ? failed : last && !last.passed ? PARTS[stage] : [],
   };
 }
 
@@ -321,13 +349,36 @@ export function seeded(text: string): () => number {
   };
 }
 
+/** Extra com melodias que a pessoa nunca ouviu. Não é item: não firma nem entra na mistura. */
+export const SURPRISE = 'melodia-surpresa';
+
+/** Notas certas em melodias novas e nos itens da mesma época; null sem melodias novas. */
+export function surpriseScore(sessions: readonly TrainingSession[]) {
+  const sum = (list: readonly TrainingAttempt[]) => ({
+    right: list.reduce((n, a) => n + a.right, 0),
+    of: list.reduce((n, a) => n + a.total, 0),
+  });
+  const heardNotes = sessions.flatMap((s) => s.attempts.filter((a) => heard(a) && a.notes.length));
+  const fresh = heardNotes.filter((a) => a.itemId === SURPRISE).slice(-9);
+  if (!fresh.length) return null;
+  const known = heardNotes.filter(
+    (a) => a.itemId !== SURPRISE && a.firmBars === undefined && a.at >= fresh[0]!.at,
+  );
+  return { fresh: sum(fresh), known: sum(known) };
+}
+const memorized = (sessions: readonly TrainingSession[], today: Day) => {
+  const s = surpriseScore(sessions.filter((x) => daysBetween(x.day, today) <= 28));
+  if (!s || s.fresh.of < 15 || s.known.of < 15) return false;
+  return s.known.right / s.known.of - s.fresh.right / s.fresh.of >= 0.25;
+};
+
 /** Itens cantados nas últimas duas semanas, do pior para o melhor. */
 export function weakest(sessions: readonly TrainingSession[], today: Day, days = 14): string[] {
   const rate = new Map<string, { n: number; ok: number }>();
   for (const s of sessions) {
     if (daysBetween(s.day, today) > days) continue;
     for (const a of s.attempts) {
-      if (!heard(a) || a.block === 'teste' || !a.notes.length) continue;
+      if (!heard(a) || a.block === 'teste' || !a.notes.length || !getItem(a.itemId)) continue;
       const r = rate.get(a.itemId) ?? { n: 0, ok: 0 };
       rate.set(a.itemId, { n: r.n + 1, ok: r.ok + (a.passed ? 1 : 0) });
     }
@@ -348,21 +399,56 @@ export function commonSignal(sessions: readonly TrainingSession[], today: Day): 
   return [...n].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))[0]?.[0] ?? null;
 }
 
+/** O mesmo problema em três dias de duas semanas: a técnica dele vem na próxima vez. */
+function askedTechnique(
+  troubles: TrainingProfile['troubles'],
+  sessions: readonly TrainingSession[],
+  today: Day,
+  stage: number,
+): string | null {
+  const days = new Map<string, Day[]>();
+  for (const t of troubles ?? [])
+    if (daysBetween(t.day, today) <= 14 && !days.get(t.id)?.includes(t.day))
+      days.set(t.id, [...(days.get(t.id) ?? []), t.day]);
+  for (const [id, list] of days) {
+    const technique = CONTENT.problemas
+      .find((p) => p.id === id)
+      ?.tecnicas.find((t) => (getTechnique(t)?.etapa ?? 9) <= stage);
+    const third = list.sort()[2];
+    if (technique && third && !sessions.some((s) => s.technique === technique && s.day >= third))
+      return technique;
+  }
+  return null;
+}
+
+/** Mais de uma técnica para o mesmo erro: uma por semana, na ordem. */
+function rotate(ids: readonly string[], sessions: readonly TrainingSession[], today: Day): string {
+  const used = sessions.filter((s) => s.technique && ids.includes(s.technique));
+  const last = used.at(-1);
+  if (!last || daysBetween(last.day, today) > 21) return ids[0]!;
+  const since = used.findLastIndex((s) => s.technique !== last.technique) + 1;
+  const at = ids.indexOf(last.technique!);
+  return ids[daysBetween(used[since]!.day, today) >= 7 ? (at + 1) % ids.length : at]!;
+}
+
 /** A técnica da trilha; se a sessão se arrasta, a que o erro pede ou a menos vista. */
 export function pickTechnique(
   planned: string | null,
   repeats: number,
   sessions: readonly TrainingSession[],
   today: Day,
+  stage: number = 1,
+  troubles?: TrainingProfile['troubles'],
 ): string {
+  const asked = askedTechnique(troubles, sessions, today, stage);
+  if (asked) return asked;
   if (planned && repeats < 3) return planned;
   const signal = commonSignal(sessions, today);
-  const bySignal = signal && CONTENT.tecnicas.find((t) => t.sinais.includes(signal));
-  if (bySignal) return bySignal.id;
+  const open = CONTENT.tecnicas.filter((t) => t.etapa <= stage);
+  const bySignal = open.filter((t) => signal && t.sinais.includes(signal)).map((t) => t.id);
+  if (bySignal.length) return rotate(bySignal, sessions, today);
   const seen = (id: string) => sessions.findLast((s) => s.technique === id)?.day ?? '';
-  return CONTENT.tecnicas
-    .filter((t) => t.etapa <= 1)
-    .reduce((a, b) => (seen(b.id) < seen(a.id) ? b : a)).id;
+  return open.reduce((a, b) => (seen(b.id) < seen(a.id) ? b : a)).id;
 }
 
 const minutes = (id: TrainingBlockId) => CONTENT.blocos.find((b) => b.id === id)?.minutos ?? 5;
@@ -496,13 +582,15 @@ export function planDay(
   } else if (stage.passed) {
     novo = [];
     bump = [1, -1, 2, -2][done % 4]!;
-    why = 'Etapa 1 vencida. Manutenção enquanto a etapa 2 fica pronta.';
+    why = 'Etapa 2 vencida. Manutenção enquanto a etapa 3 fica pronta.';
   } else if (stage.failed.length && stage.opensOn) {
     novo = byWeak(stage.failed.flatMap((p) => FOCUS[p]).filter(usable));
     why = 'Uma semana só com a parte do teste que faltou.';
   } else {
     novo = byWeak(
-      REQUIRED.filter((i) => usable(i.id) && !stateOf(states, i.id).everFirm).map((i) => i.id),
+      requiredOf(stage.stage)
+        .filter((i) => usable(i.id) && !stateOf(states, i.id).everFirm)
+        .map((i) => i.id),
     );
     if (novo.length) bump = [0, 1, -1, 2, -2][done % 5]!;
     why = novo.length
@@ -521,8 +609,15 @@ export function planDay(
   if (test || measure) novo = [];
   blocks.push({ id: 'tecnica', minutes: minutes('tecnica'), items: [] });
   if (cold) blocks.push({ id: 'frio', minutes: minutes('frio'), items: [cold] });
+  // quem acerta o conhecido e se perde no novo decorou: menos repetição, mais mistura
+  const shiftMinutes = novo.length && memorized(h.sessions, today) ? 3 : 0;
   if (novo.length) {
-    blocks.push({ id: 'novo', minutes: minutes('novo'), items: novo });
+    const first = ts?.preparar && usable(ts.preparar) ? [ts.preparar] : [];
+    blocks.push({
+      id: 'novo',
+      minutes: minutes('novo') - shiftMinutes,
+      items: [...first, ...novo],
+    });
     blocks.push({ id: 'pausa', minutes: minutes('pausa'), items: [] });
   }
 
@@ -551,10 +646,12 @@ export function planDay(
   const turn = mix.length ? repeats % mix.length : 0;
   blocks.push({
     id: 'misturar',
-    minutes: minutes('misturar'),
+    minutes: minutes('misturar') + shiftMinutes,
     items: [...mix.slice(turn), ...mix.slice(0, turn)],
   });
-  const contra = model.contra.filter(usable);
+  // em manutenção, um dia de cânone e um de pedal
+  const pedals = done % 2 ? [`pedal-14-segurar`, `pedal-16-mover`] : model.contra;
+  const contra = (!ts && stage.passed ? pedals : model.contra).filter(usable);
   blocks.push({
     id: 'contra',
     minutes: minutes('contra'),
@@ -566,10 +663,17 @@ export function planDay(
     kind: 'completa',
     trackId: ts?.id ?? null,
     blocks,
-    technique: pickTechnique(ts?.tecnica ?? null, repeats, h.sessions, today),
+    technique: pickTechnique(
+      ts?.tecnica ?? null,
+      repeats,
+      h.sessions,
+      today,
+      stage.stage,
+      h.profile.troubles,
+    ),
     bump,
     focus: test
-      ? 'Teste da etapa 1'
+      ? `Teste da etapa ${stage.stage}`
       : measure
         ? 'Medida de quinze dias'
         : novo.length
@@ -620,9 +724,12 @@ export function nextItem(
   if (block.id === 'frio') return inBlock.length ? null : items[0]!;
   if (block.id === 'novo')
     return (
-      items.find(
-        (id) => !isFirm(attempts.filter((a) => a.itemId === id && counts(a)).map((a) => a.passed)),
-      ) ?? null
+      items.find((id) => {
+        const tries = attempts.filter((a) => a.itemId === id);
+        // letra falada só prepara: uma vez basta
+        if (getItem(id)?.avaliar === false) return !tries.length;
+        return !isFirm(tries.filter(counts).map((a) => a.passed));
+      }) ?? null
     );
   // alterna; os pedais, quando há um só, repetem
   const last = inBlock.at(-1)?.itemId;
@@ -672,6 +779,31 @@ export interface ExtraOffer {
   shift: number;
 }
 
+/** Exercício já visto, com treino do dia feito e voz sobrando. */
+export function canPractice(
+  id: string,
+  sessions: readonly TrainingSession[],
+  today: TrainingSession | undefined,
+  available: Available,
+): boolean {
+  const item = getItem(id);
+  return (
+    !!item &&
+    !!today?.endedAt &&
+    !voiceBlocked(today) &&
+    today.kind !== 'leve' &&
+    available(item) &&
+    voiceMinutes(today) + PRACTICE.voz <= PARAMS.minutosVozMaximoComExtra &&
+    sessions.some((s) => s.attempts.some((a) => a.itemId === id))
+  );
+}
+/** "Praticar agora", da ficha de técnica. */
+export const PRACTICE = { id: 'praticar', nome: 'Praticar agora', minutos: 4, voz: 3 };
+
+/** Um minuto de som leve, para quem cantou hoje e ainda não desaqueceu. */
+export const canCoolDown = (s: TrainingSession | undefined) =>
+  !!s?.endedAt && !voiceBlocked(s) && voiceMinutes(s) > 0 && !s.extras.includes('desaquecer');
+
 /** De um a três extras: ponto fraco, papel trocado, música; sem voz quando o dia pede. */
 export function offerExtras(
   h: History,
@@ -685,7 +817,10 @@ export function offerExtras(
   const silent =
     !!session?.painAt || session?.kind === 'nenhuma' || session?.kind === 'leve' || !session;
   const limit = PARAMS.minutosVozMaximoComExtra;
-  const usable = (id: string) => available(getItem(id)!);
+  const usable = (id: string) => {
+    const item = getItem(id);
+    return !!item && available(item);
+  };
   const offers: ExtraOffer[] = [];
   const fits = (id: string) => used + CONTENT.extras.find((e) => e.id === id)!.voz <= limit;
   const add = (id: string, items: string[] = [], shift = 0) => {
@@ -697,22 +832,27 @@ export function offerExtras(
     const pedal = CONTENT.itens.findLast(
       (i) => i.papel && stateOf(states, i.id).everFirm && usable(i.id),
     );
-    const swapped =
-      pedal &&
-      CONTENT.itens.find(
-        (i) =>
-          i.papel && i.partitura === pedal.partitura && i.papel !== pedal.papel && usable(i.id),
-      );
-    if (swapped && fits('outra-voz')) add('outra-voz', [swapped.id]);
+    // novidade dia sim, dia não: sem isso ela ficaria sempre atrás dos outros
+    const surprise = () => {
+      if (stateOf(states, 'cinco-descida').everFirm && fits(SURPRISE)) add(SURPRISE);
+    };
+    const early = seeded(`${today}|surpresa`)() < 0.5;
+    if (early) surprise();
+    const swapped = pedal && opposite(pedal);
+    if (swapped && usable(swapped.id) && fits('outra-voz')) add('outra-voz', [swapped.id]);
     const song = getItem('sanfoninha-c')!;
     if (stateOf(states, 'sanfoninha-ab').everFirm && available(song) && fits('musica'))
       add('musica', [song.id]);
+    if (!early) surprise();
     const firm = CONTENT.itens.find(
       (i) => stateOf(states, i.id).status === 'retido' && usable(i.id),
     );
     if (firm && fits('outro-tom')) add('outro-tom', [firm.id], seeded(today)() < 0.5 ? 1 : -1);
-    if (stateOf(states, 'spassacamin-nu').tries && usable('spassacamin-falado') && fits('letra'))
-      add('letra', ['spassacamin-falado']);
+    const spoken = [
+      ['noite-nu', 'noite-falada'],
+      ['spassacamin-nu', 'spassacamin-falado'],
+    ].find(([sung, said]) => stateOf(states, sung!).tries && usable(said!));
+    if (spoken && fits('letra')) add('letra', [spoken[1]!]);
   }
   const why = silent
     ? session && session.kind !== 'nenhuma' && !session.painAt
@@ -757,9 +897,7 @@ export function advice(h: History, today: Day): 'condicoes' | 'aula' | null {
   if (!last) return null;
   const same = h.sessions.filter((s) => s.trackId === last.trackId && s.kind === 'completa');
   const states = itemStates(h.sessions, trackOf(h)?.review);
-  const ts = [...CONTENT.trilhas.reforco, ...CONTENT.trilhas.padrao].find(
-    (t) => t.id === last.trackId,
-  );
+  const ts = ALL_TRACKS.find((t) => t.id === last.trackId);
   const open = ts?.novo.some((id) => !stateOf(states, id).everFirm);
   const tested = h.records.findLast((r) => r.kind === 'condicoes');
   if (
