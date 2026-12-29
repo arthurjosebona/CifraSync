@@ -557,7 +557,7 @@ describe('grupos', () => {
     ).toBe('rejected');
   });
 
-  it('pôr a música alheia num repertório aberto meu não me deixa editá-la', async () => {
+  it('música posta por outra pessoa num repertório aberto: edita enquanto o dono está no grupo', async () => {
     const s = await shared('ab3', false);
     const mine = {
       ...base(),
@@ -586,7 +586,6 @@ describe('grupos', () => {
       (m: { userId: string; groupId: string }) =>
         m.userId === s.owner.userId && m.groupId === group.id,
     );
-    await push(s.owner, 'groupMembers', { ...invite, status: 'active' }, invite.version);
     await push(s.member, 'groupSetlists', {
       ...base(),
       id: id(),
@@ -595,17 +594,35 @@ describe('grupos', () => {
       addedBy: s.member.userId,
       openEdit: true,
     });
-    // tenta se passar pelo dono da música ao pôr o item
     await push(s.member, 'setlistItems', {
       ...s.item,
       ...base(),
       id: id(),
       setlistId: mine.id,
-      addedBy: s.owner.userId,
     });
-    expect((await push(s.member, 'songs', { ...s.song, title: 'Tomei' }, 1)).status).toBe(
+    const rename = async (title: string, version: number) =>
+      (await push(s.member, 'songs', { ...s.song, title }, version)).status;
+    // convite ainda não aceito pelo dono da música
+    expect(await rename('Cedo', 1)).toBe('rejected');
+    const joined = await push(
+      s.owner,
+      'groupMembers',
+      { ...invite, status: 'active' },
+      invite.version,
+    );
+    expect(await rename('Do grupo', 1)).toBe('ok');
+    expect((await push(s.member, 'songs', { ...s.song, deleted: true }, 2, 'delete')).status).toBe(
       'rejected',
     );
+    // o dono da música saiu do grupo
+    await push(
+      s.owner,
+      'groupMembers',
+      { ...joined.row, deleted: true },
+      joined.row.version,
+      'delete',
+    );
+    expect(await rename('Tarde', 2)).toBe('rejected');
   });
 
   it('dois aparelhos editam a mesma partitura ao mesmo tempo e nada se perde', async () => {

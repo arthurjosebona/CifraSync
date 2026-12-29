@@ -248,8 +248,8 @@ export default function Repertorio() {
 
       {open && (
         <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
-          Repertório do grupo: todos mudam a lista e as músicas que cada um pôs aqui. O que um muda
-          aparece para os outros.
+          Repertório do grupo: todos mudam a lista e as músicas. O que um muda aparece para os
+          outros.
         </p>
       )}
 
