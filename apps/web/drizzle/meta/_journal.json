@@ -64,6 +64,13 @@
       "when": 1798343747182,
       "tag": "0008_treino_de_canto",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798583908235,
+      "tag": "0009_autoria_dos_itens_antigos",
+      "breakpoints": true
     }
   ]
 }
