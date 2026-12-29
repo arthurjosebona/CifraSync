@@ -139,8 +139,8 @@ export function useGroupSetlists(): GroupWithSetlists[] | undefined {
 }
 
 /**
- * Posso editar esta música? Minha, ou posta pelo dono num repertório aberto de um grupo em que
- * nós dois estamos. É a mesma regra do servidor (server/sync/permissions.ts).
+ * Posso editar esta música? Minha, ou num repertório aberto de um grupo em que eu e o dono dela
+ * estamos. É a mesma regra do servidor (server/sync/permissions.ts).
  */
 export function useCanEditSong(song: Song | null | undefined): boolean | undefined {
   return useLiveQuery(async () => {
@@ -161,8 +161,7 @@ export function songIsOpen(
   const active = (groupId: string, userId: string | undefined) =>
     s.members.some((m) => m.groupId === groupId && m.userId === userId && m.status === 'active');
   return items.some((i) => {
-    const setlist = s.setlists.get(i.setlistId);
-    if (i.deleted || !setlist || (i.addedBy ?? setlist.ownerId) !== song.ownerId) return false;
+    if (i.deleted || !s.setlists.has(i.setlistId)) return false;
     return s.groupSetlists.some(
       (g) =>
         g.openEdit &&
