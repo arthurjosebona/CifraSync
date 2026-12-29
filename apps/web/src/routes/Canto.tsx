@@ -42,6 +42,7 @@ export default function Canto() {
       <div className="flex flex-col gap-6">
         <TrainingToday />
         <nav aria-label="Canto" className="flex flex-wrap gap-2">
+          <LinkButton to="/canto/escuta">Treino de escuta</LinkButton>
           <LinkButton to="/canto/visor">Visor de afinação</LinkButton>
           <LinkButton to="/canto/tecnicas">Técnicas</LinkButton>
           <LinkButton to="/canto/treino/progresso">Progresso</LinkButton>

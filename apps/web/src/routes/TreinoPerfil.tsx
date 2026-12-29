@@ -154,9 +154,9 @@ export default function TreinoPerfil() {
         )}
         <Card title="Meus dados">
           <p className="text-sm text-muted">
-            Com a conta ligada, medidas, testes e sessões vão para os seus outros aparelhos,
-            inclusive a checagem de saúde. Só você vê: nem o grupo nem o parceiro recebem. As
-            gravações ficam só neste aparelho e não entram no arquivo exportado.
+            Com a conta ligada, medidas, testes, sessões e o treino de escuta vão para os seus
+            outros aparelhos, inclusive a checagem de saúde. Só você vê: nem o grupo nem o parceiro
+            recebem. As gravações ficam só neste aparelho e não entram no arquivo exportado.
           </p>
           {message && <p role="status">{message}</p>}
           <div className="flex flex-wrap gap-2">

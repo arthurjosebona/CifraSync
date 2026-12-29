@@ -17,6 +17,7 @@ import {
   heard,
   isFirm,
   itemStates,
+  mayHum,
   nextItem,
   offerExtras,
   planDay,
@@ -27,6 +28,7 @@ import {
   stateOf,
   takesToDrop,
   trackOf,
+  trained,
   type DayPlan,
   type History,
 } from './engine';
@@ -447,6 +449,26 @@ describe('saúde', () => {
     const { offers } = offerExtras(h, today, day, all);
     expect(offers.length).toBeGreaterThan(0);
     expect(offers.every((o) => CONTENT.extras.find((e) => e.id === o.id)!.voz === 0)).toBe(true);
+  });
+
+  it('escuta: sempre à mão sem voz, some depois de feita e nunca propõe cantar em dia de dor', () => {
+    const h = history(28, usual);
+    const ids = (s?: TrainingSession) => offerExtras(h, s, day, all).offers.map((o) => o.id);
+    const pain = session(day, { painAt: 'x' });
+    expect(ids(pain)).toContain('ouvido');
+    expect(ids()).toContain('ouvido');
+    expect(ids({ ...pain, extras: ['ouvido'] })).not.toContain('ouvido');
+
+    expect(mayHum({ history: h, session: undefined }, day)).toBe(true);
+    expect(mayHum({ history: h, session: pain }, day)).toBe(false);
+    expect(mayHum({ history: null, session: undefined }, day)).toBe(true);
+    const rest = { ...h, profile: { ...h.profile, days: [] } };
+    expect(mayHum({ history: rest, session: undefined }, day)).toBe(false);
+    // no dia seguinte à dor, a volta é só com canudo
+    const after = { ...h, sessions: [...usual, session(day, { painAt: 'x' })] };
+    expect(mayHum({ history: after, session: undefined }, addDays(day, 1))).toBe(false);
+    // só escutar não firma item nem conta como dia treinado
+    expect(trained(session(day, { extras: ['ouvido'], endedAt: undefined }))).toBe(false);
   });
 
   it('depois da dor, volta em três dias', () => {

@@ -9,9 +9,10 @@ O treino do dia sai do histórico. Com o histórico preso a um aparelho, celular
 
 ## Decisão
 
-- **Uma tabela, `trainings`**, com três tipos de registro: perfil, sessão e medida ou teste. O conteúdo é JSON. O perfil usa o id da conta, para dois aparelhos não criarem dois.
+- **Uma tabela, `trainings`**, com quatro tipos de registro: perfil, sessão, medida ou teste e dia de escuta. O conteúdo é JSON. O perfil usa o id da conta, para dois aparelhos não criarem dois.
 - **Só a própria pessoa recebe.** O treino vai no escopo "me" do pull, nunca no de um grupo, e a recusa de uma gravação não devolve o registro alheio.
 - **Conflito se resolve no aparelho.** O servidor devolve a versão dele sem gravar. O aparelho junta as duas e reenvia: tentativas se somam, dor registrada só some se a pessoa desfizer o toque, e o perfil é juntado campo a campo.
+- **O treino de escuta guarda acontecimentos, não o nível.** Cada resposta entra no registro do dia, e o nível sai do histórico. Dois aparelhos se somam sem conflito.
 - **Apagar esvazia o conteúdo** no servidor; fica só a marca de exclusão. A cópia de idempotência também não guarda o conteúdo.
 - **O tom de casa vai para o grupo só se a pessoa escolher aquele grupo** em Dupla (`group_members.home_tone`). Só ela muda o próprio tom.
 - **As gravações continuam só no aparelho** (ADR 0015).

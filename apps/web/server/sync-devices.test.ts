@@ -4,6 +4,8 @@
 import 'fake-indexeddb/auto';
 
 import {
+  addListeningEvent,
+  listListeningDays,
   acceptInvite,
   adoptLocalData,
   CifraDB,
@@ -214,6 +216,37 @@ describe('treino de canto', () => {
       expect(s).toMatchObject({ block: 3, painAt: '2027-01-06T12:10:00.000Z' });
       expect(await d.db.outbox.count()).toBe(0);
     }
+  });
+
+  it('escuta: respostas dos dois aparelhos se somam, inclusive as de antes de entrar', async () => {
+    const { token, userId } = await api.signUp('escuta1');
+    const said = { t: 'resposta', m: 'direcao', ok: true, r: 'sobe' } as const;
+    const a = await device(token, userId);
+    const localDb = new CifraDB(`aparelho-${uuidv7()}`);
+    await addListeningEvent(localDb, '2027-01-06', said);
+    await addListeningEvent(a.db, '2027-01-06', said);
+    await a.engine.sync();
+    await adoptLocalData(localDb, userId);
+    const b = { db: localDb, engine: new SyncEngine(localDb, transportFor(token)) };
+    await b.engine.sync();
+    await a.engine.sync();
+    // agora os dois mexem no mesmo registro, sem internet
+    await addListeningEvent(a.db, '2027-01-06', said);
+    await addListeningEvent(b.db, '2027-01-06', { t: 'teste', cents: 80 });
+    for (const d of [a, b, a, b]) await d.engine.sync();
+    for (const d of [a, b]) {
+      const events = (await listListeningDays(d.db)).flatMap((x) => x.events);
+      expect(events.map((e) => e.t).sort()).toEqual(['resposta', 'resposta', 'resposta', 'teste']);
+      expect(await d.db.outbox.count()).toBe(0);
+    }
+    // não cria perfil de treino para quem só escuta
+    expect(await getTrainingProfile(b.db)).toBeUndefined();
+
+    // só a própria pessoa recebe
+    const other = await api.signUp('escuta2');
+    const c = await device(other.token, other.userId);
+    await c.engine.sync();
+    expect(await listListeningDays(c.db)).toEqual([]);
   });
 
   it('perfil: um por conta, junta campo a campo', async () => {

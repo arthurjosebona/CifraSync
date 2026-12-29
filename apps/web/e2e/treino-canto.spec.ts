@@ -262,3 +262,46 @@ test('dá para treinar os sete dias, com um mínimo de três', async ({ page }) 
   await expect(day('Sex')).toBeDisabled();
   await expect(day('Seg')).toBeEnabled();
 });
+
+/** Uma rodada inteira da escuta, até o resumo. */
+async function listen(page: Page) {
+  await page.goto('/canto/escuta');
+  await page.getByRole('link', { name: /^Desenho de três notas/ }).click();
+  const done = page.getByRole('link', { name: 'Concluir' });
+  const option = page.getByRole('group', { name: 'Resposta' }).locator('button:enabled').first();
+  await expect(async () => {
+    if (await option.isVisible()) await option.click({ timeout: 500 });
+    else if (await page.getByRole('button', { name: 'Próxima' }).isVisible())
+      await page.getByRole('button', { name: 'Próxima' }).click({ timeout: 500 });
+    await expect(done).toBeVisible({ timeout: 1 });
+  }).toPass({ intervals: [50], timeout: 60_000 });
+}
+
+test('escuta: abre com dor e no descanso, sem a parte de cantar, e não conta como treino', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const hum = page.getByRole('heading', { name: 'Agora ligue o ouvido à voz' });
+  await monday(page);
+  await inform(page);
+  const start = page.getByRole('link', { name: /Começar ·/ });
+  const before = await start.textContent();
+  await listen(page);
+  await expect(hum).toBeVisible();
+  await page.goto('/canto');
+  await expect(start).toHaveText(before!);
+
+  await start.click();
+  await checkup(page);
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Senti dor' }).click();
+  await expect(page.getByRole('heading', { name: 'Pare por hoje' })).toBeVisible();
+  await listen(page);
+  await expect(hum).toHaveCount(0);
+
+  await page.clock.setFixedTime(new Date('2027-01-10T12:00:00')); // domingo
+  await page.goto('/canto');
+  await expect(page.getByText('Hoje é descanso')).toBeVisible();
+  await listen(page);
+  await expect(hum).toHaveCount(0);
+});

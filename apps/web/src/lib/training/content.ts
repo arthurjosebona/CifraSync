@@ -165,6 +165,32 @@ export interface Content {
   }[];
   etapas: Stage[];
   extras: Extra[];
+  /** Treino de escuta: módulos, níveis e textos. */
+  ouvido: {
+    modulos: EarModule[];
+    sessao: { blocos: number; perguntas: number; exemplos: number };
+    testeACadaDias: number;
+    sugerirAcimaDeCents: number;
+  };
+}
+
+export type EarModuleId =
+  'direcao' | 'desenho' | 'afinacao' | 'inicio' | 'segura' | 'salto' | 'errada' | 'junto' | 'vozes';
+export type EarGroup = 'nota' | 'voz' | 'dupla';
+/** Nível: cents, ou o que muda na frase ou na distância entre as vozes. */
+export type EarLevel =
+  number | { n: number; c: number } | { abre: number; passos: number[]; juntas?: boolean };
+export interface EarModule {
+  id: EarModuleId;
+  grupo: EarGroup;
+  nome: string;
+  tipo: 'escada' | 'conjunto';
+  unidade?: 'cents';
+  inicio: number;
+  pergunta: string;
+  treina: string;
+  niveis: { valor: EarLevel; texto: string }[];
+  opcoes?: [id: string, texto: string][];
 }
 
 export const CONTENT = raw as unknown as Content;

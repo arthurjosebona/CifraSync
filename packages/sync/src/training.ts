@@ -6,6 +6,7 @@ import type { Training } from '@cifrasync/shared';
 
 import type { CifraDB, VocalVerdict } from './db';
 import { uuidv7 } from './ids';
+import { mergeEvents } from './training-merge';
 import { enqueue, getCurrentUserId, newSyncColumns, stamp, type SyncRow } from './repo';
 
 /** Dia local da pessoa: "2026-01-31". */
@@ -189,6 +190,27 @@ export interface ConditionsTest extends RecordBase {
 }
 export type TrainingRecord = VoiceMeasure | InitialTest | StageTest | ConditionsTest;
 
+/** Um acontecimento do treino de escuta. O nível de cada módulo sai da sequência deles. */
+export type ListeningEvent = { at: string } & (
+  | { t: 'resposta'; m: string; ok: boolean; r: string }
+  | { t: 'teste'; cents: number }
+  | { t: 'sessao' }
+  /** Progresso colado da página de referência ou de outro aparelho. */
+  | { t: 'progresso'; estado: object }
+  /** O app convidou a medir o ouvido: não insiste. */
+  | { t: 'convite' }
+  | { t: 'dispensou'; o: string }
+);
+type WithoutTime<T> = T extends unknown ? Omit<T, 'at'> : never;
+export type NewListeningEvent = WithoutTime<ListeningEvent>;
+
+/** Um dia de escuta num aparelho. Dois aparelhos no mesmo dia podem criar dois: eles se somam. */
+export interface ListeningDay {
+  id: string;
+  day: Day;
+  events: ListeningEvent[];
+}
+
 const rowsOf = async (db: CifraDB, kind: Training['kind']) =>
   (await db.trainings.where('kind').equals(kind).toArray()).filter((r) => !r.deleted);
 
@@ -303,6 +325,31 @@ export const saveTrainingRecord = (db: CifraDB, r: TrainingRecord) =>
   db.transaction('rw', tables(db), async () =>
     put(db, 'registro', await findById(db, 'registro', r.id), r),
   );
+
+export const listListeningDays = async (db: CifraDB) =>
+  unique<ListeningDay>(await rowsOf(db, 'escuta')).sort((a, b) => cmp(a.day, b.day));
+
+/** Acrescenta um acontecimento ao dia. Cada resposta é guardada na hora. */
+export const addListeningEvent = (db: CifraDB, day: Day, event: NewListeningEvent) =>
+  db.transaction('rw', tables(db), async () => {
+    const old = (await rowsOf(db, 'escuta')).find((r) => r.data.day === day);
+    const data = (old?.data ?? { id: uuidv7(), day, events: [] }) as unknown as ListeningDay;
+    // a hora identifica o acontecimento: nunca se repete nem volta, mesmo que o relógio volte
+    const last = Date.parse(data.events.at(-1)?.at ?? '') || 0;
+    const at = new Date(Math.max(Date.now(), last + 1)).toISOString();
+    await put(db, 'escuta', old, { ...data, events: [...data.events, { ...event, at }] });
+  });
+
+/** Um dia vindo de arquivo: soma ao que já existe. Devolve se trouxe algo novo. */
+export const mergeListeningDay = (db: CifraDB, day: ListeningDay) =>
+  db.transaction('rw', tables(db), async () => {
+    const old = await findById(db, 'escuta', day.id);
+    const before = (old?.data as unknown as ListeningDay | undefined)?.events ?? [];
+    const events = mergeEvents(before, day.events);
+    if (events.length === before.length) return false;
+    await put(db, 'escuta', old, { ...day, events });
+    return true;
+  });
 
 /** Apaga o treino aqui e na conta; o conteúdo sai também do servidor. */
 export async function clearTraining(db: CifraDB): Promise<void> {

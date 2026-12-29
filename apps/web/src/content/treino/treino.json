@@ -1687,6 +1687,13 @@
       "texto": "Ouça sem ver o resultado, diga nota por nota se saiu baixo, certo ou alto e só então confira."
     },
     {
+      "id": "ouvido",
+      "nome": "Treino de escuta",
+      "voz": 0,
+      "minutos": 6,
+      "texto": "Só com fone: ouça uma voz e diga se saiu alta ou baixa, se escorregou, se caiu no fim ou que nota errou."
+    },
+    {
       "id": "imaginar",
       "nome": "Imaginar a nota",
       "voz": 0,
@@ -1729,5 +1736,439 @@
       "minutos": 5,
       "texto": "Sanfoninha, 2ª parte, ou uma música da biblioteca que caiba na sua voz."
     }
-  ]
+  ],
+  "ouvido": {
+    "modulos": [
+      {
+        "id": "direcao",
+        "grupo": "nota",
+        "nome": "Subiu ou desceu",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 2,
+        "pergunta": "A segunda nota é mais aguda ou mais grave?",
+        "treina": "Saber para que lado corrigir a voz.",
+        "niveis": [
+          {
+            "valor": 1200,
+            "texto": "12 semitons"
+          },
+          {
+            "valor": 900,
+            "texto": "9 semitons"
+          },
+          {
+            "valor": 700,
+            "texto": "7 semitons"
+          },
+          {
+            "valor": 500,
+            "texto": "5 semitons"
+          },
+          {
+            "valor": 400,
+            "texto": "4 semitons"
+          },
+          {
+            "valor": 300,
+            "texto": "3 semitons"
+          },
+          {
+            "valor": 200,
+            "texto": "2 semitons"
+          },
+          {
+            "valor": 100,
+            "texto": "1 semitom"
+          },
+          {
+            "valor": 70,
+            "texto": "70 cents"
+          },
+          {
+            "valor": 50,
+            "texto": "50 cents"
+          },
+          {
+            "valor": 35,
+            "texto": "35 cents"
+          },
+          {
+            "valor": 25,
+            "texto": "25 cents"
+          },
+          {
+            "valor": 18,
+            "texto": "18 cents"
+          },
+          {
+            "valor": 12,
+            "texto": "12 cents"
+          }
+        ],
+        "opcoes": [
+          ["desce", "Desceu"],
+          ["sobe", "Subiu"]
+        ]
+      },
+      {
+        "id": "desenho",
+        "grupo": "nota",
+        "nome": "Desenho de três notas",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 0,
+        "pergunta": "Qual é o desenho da melodia?",
+        "treina": "Não se perder quando a melodia muda de direção.",
+        "niveis": [
+          {
+            "valor": 700,
+            "texto": "7 semitons"
+          },
+          {
+            "valor": 500,
+            "texto": "5 semitons"
+          },
+          {
+            "valor": 400,
+            "texto": "4 semitons"
+          },
+          {
+            "valor": 300,
+            "texto": "3 semitons"
+          },
+          {
+            "valor": 200,
+            "texto": "2 semitons"
+          },
+          {
+            "valor": 100,
+            "texto": "1 semitom"
+          }
+        ],
+        "opcoes": [
+          ["sobe-sobe", "Sobe e sobe"],
+          ["desce-desce", "Desce e desce"],
+          ["sobe-desce", "Sobe e desce"],
+          ["desce-sobe", "Desce e sobe"]
+        ]
+      },
+      {
+        "id": "afinacao",
+        "grupo": "voz",
+        "nome": "Voz alta, baixa ou certa",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 0,
+        "pergunta": "A voz cantou a nota baixo, certo ou alto?",
+        "treina": "Julgar uma nota da sua gravação.",
+        "niveis": [
+          {
+            "valor": 100,
+            "texto": "1 semitom"
+          },
+          {
+            "valor": 70,
+            "texto": "70 cents"
+          },
+          {
+            "valor": 50,
+            "texto": "50 cents"
+          },
+          {
+            "valor": 35,
+            "texto": "35 cents"
+          },
+          {
+            "valor": 25,
+            "texto": "25 cents"
+          },
+          {
+            "valor": 18,
+            "texto": "18 cents"
+          },
+          {
+            "valor": 12,
+            "texto": "12 cents"
+          }
+        ],
+        "opcoes": [
+          ["baixa", "Baixo"],
+          ["certa", "Certo"],
+          ["alta", "Alto"]
+        ]
+      },
+      {
+        "id": "inicio",
+        "grupo": "voz",
+        "nome": "Começo da nota",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 0,
+        "pergunta": "Como a voz chegou na nota?",
+        "treina": "Notar o escorregão antes de a nota firmar.",
+        "niveis": [
+          {
+            "valor": 400,
+            "texto": "4 semitons"
+          },
+          {
+            "valor": 300,
+            "texto": "3 semitons"
+          },
+          {
+            "valor": 200,
+            "texto": "2 semitons"
+          },
+          {
+            "valor": 150,
+            "texto": "150 cents"
+          },
+          {
+            "valor": 100,
+            "texto": "1 semitom"
+          },
+          {
+            "valor": 70,
+            "texto": "70 cents"
+          }
+        ],
+        "opcoes": [
+          ["baixo", "De baixo"],
+          ["limpo", "Limpo"],
+          ["cima", "De cima"]
+        ]
+      },
+      {
+        "id": "segura",
+        "grupo": "voz",
+        "nome": "Nota longa",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 0,
+        "pergunta": "A nota longa caiu, ficou parada ou subiu?",
+        "treina": "Notar a voz que vai saindo do lugar no fim da frase.",
+        "niveis": [
+          {
+            "valor": 200,
+            "texto": "2 semitons"
+          },
+          {
+            "valor": 150,
+            "texto": "150 cents"
+          },
+          {
+            "valor": 100,
+            "texto": "1 semitom"
+          },
+          {
+            "valor": 70,
+            "texto": "70 cents"
+          },
+          {
+            "valor": 50,
+            "texto": "50 cents"
+          },
+          {
+            "valor": 35,
+            "texto": "35 cents"
+          },
+          {
+            "valor": 25,
+            "texto": "25 cents"
+          }
+        ],
+        "opcoes": [
+          ["caiu", "Caiu"],
+          ["parada", "Parada"],
+          ["subiu", "Subiu"]
+        ]
+      },
+      {
+        "id": "salto",
+        "grupo": "voz",
+        "nome": "Tamanho do salto",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 0,
+        "pergunta": "O salto da voz saiu curto, certo ou largo?",
+        "treina": "Medir o intervalo cantado contra o modelo.",
+        "niveis": [
+          {
+            "valor": 150,
+            "texto": "150 cents"
+          },
+          {
+            "valor": 100,
+            "texto": "1 semitom"
+          },
+          {
+            "valor": 70,
+            "texto": "70 cents"
+          },
+          {
+            "valor": 50,
+            "texto": "50 cents"
+          },
+          {
+            "valor": 35,
+            "texto": "35 cents"
+          },
+          {
+            "valor": 25,
+            "texto": "25 cents"
+          }
+        ],
+        "opcoes": [
+          ["curto", "Curto"],
+          ["certo", "Certo"],
+          ["largo", "Largo"]
+        ]
+      },
+      {
+        "id": "errada",
+        "grupo": "voz",
+        "nome": "Que nota saiu errada",
+        "tipo": "conjunto",
+        "inicio": 0,
+        "pergunta": "Que nota a voz errou?",
+        "treina": "Achar o ponto exato do erro numa frase.",
+        "niveis": [
+          {
+            "valor": {
+              "n": 3,
+              "c": 200
+            },
+            "texto": "3 notas, erro de 2 semitons"
+          },
+          {
+            "valor": {
+              "n": 3,
+              "c": 100
+            },
+            "texto": "3 notas, erro de 1 semitom"
+          },
+          {
+            "valor": {
+              "n": 4,
+              "c": 100
+            },
+            "texto": "4 notas, erro de 1 semitom"
+          },
+          {
+            "valor": {
+              "n": 5,
+              "c": 100
+            },
+            "texto": "5 notas, erro de 1 semitom"
+          },
+          {
+            "valor": {
+              "n": 5,
+              "c": 70
+            },
+            "texto": "5 notas, erro de 70 cents"
+          },
+          {
+            "valor": {
+              "n": 5,
+              "c": 50
+            },
+            "texto": "5 notas, erro de 50 cents"
+          }
+        ]
+      },
+      {
+        "id": "junto",
+        "grupo": "dupla",
+        "nome": "Mesma nota ou brigando",
+        "tipo": "escada",
+        "unidade": "cents",
+        "inicio": 0,
+        "pergunta": "As duas vozes estão na mesma nota?",
+        "treina": "Ouvir a tremida que aparece quando o uníssono não fecha.",
+        "niveis": [
+          {
+            "valor": 60,
+            "texto": "60 cents"
+          },
+          {
+            "valor": 45,
+            "texto": "45 cents"
+          },
+          {
+            "valor": 35,
+            "texto": "35 cents"
+          },
+          {
+            "valor": 25,
+            "texto": "25 cents"
+          },
+          {
+            "valor": 18,
+            "texto": "18 cents"
+          }
+        ],
+        "opcoes": [
+          ["juntas", "Juntas"],
+          ["brigando", "Brigando"]
+        ]
+      },
+      {
+        "id": "vozes",
+        "grupo": "dupla",
+        "nome": "Qual voz se mexeu",
+        "tipo": "conjunto",
+        "inicio": 0,
+        "pergunta": "Duas vozes juntas: qual delas mudou de nota?",
+        "treina": "Seguir a sua linha com a outra soando.",
+        "niveis": [
+          {
+            "valor": {
+              "abre": 12,
+              "passos": [3, 4]
+            },
+            "texto": "distância de 8ª"
+          },
+          {
+            "valor": {
+              "abre": 12,
+              "passos": [1, 2]
+            },
+            "texto": "distância de 8ª"
+          },
+          {
+            "valor": {
+              "abre": 7,
+              "passos": [2, 3]
+            },
+            "texto": "distância de 5ª"
+          },
+          {
+            "valor": {
+              "abre": 7,
+              "passos": [1, 2],
+              "juntas": true
+            },
+            "texto": "distância de 5ª, com as duas mudando"
+          },
+          {
+            "valor": {
+              "abre": 4,
+              "passos": [1, 2],
+              "juntas": true
+            },
+            "texto": "distância de 3ª, com as duas mudando"
+          }
+        ]
+      }
+    ],
+    "sessao": {
+      "blocos": 3,
+      "perguntas": 10,
+      "exemplos": 4
+    },
+    "testeACadaDias": 7,
+    "sugerirAcimaDeCents": 100
+  }
 }

@@ -26,7 +26,7 @@ import {
   type TrackSession,
 } from './content';
 import { addDays, daysBetween, weekday } from './days';
-import type { Gate } from './health';
+import { healthGate, type Gate } from './health';
 import { suggestHome, type Voice } from './tone';
 
 export interface History {
@@ -723,6 +723,7 @@ export function offerExtras(
     : used >= limit - 1
       ? 'Você já usou a voz o bastante por hoje: só atividades sem voz.'
       : null;
+  add('ouvido');
   add('imaginar');
   add('tecnica-video');
   if (pastTake(h.sessions, today)) add('ouvir-ontem');
@@ -773,6 +774,28 @@ export function advice(h: History, today: Day): 'condicoes' | 'aula' | null {
 /** Dor ou voz ruim hoje: nada do treino pede para cantar, nem medidas, nem extras. */
 export const voiceBlocked = (today: TrainingSession | undefined) =>
   !!today && (!!today.painAt || today.kind === 'nenhuma');
+
+/** Checagem de um dia comum, para prever o treino antes da resposta da pessoa. */
+export const USUAL_CHECK = {
+  effort: 0,
+  discomfort: 0,
+  high: 0,
+  condition: 'normal',
+} as const;
+
+/** No fim da escuta, dá para propor três notas baixinho? Nunca em dia de dor ou de descanso. */
+export function mayHum(
+  t: { history: History | null; session: TrainingSession | undefined },
+  today: Day,
+): boolean {
+  if (voiceBlocked(t.session)) return false;
+  if (!t.history) return true;
+  if (dayType(t.history, today) === 'descanso') return false;
+  if (voiceMinutes(t.session) >= PARAMS.minutosVozMaximoComExtra) return false;
+  const check = t.session?.check ?? USUAL_CHECK;
+  const { load } = healthGate(check, t.history.sessions, today, t.history.profile);
+  return load === 'completa' || load === 'leve';
+}
 
 // ---------------------------------------------------------------------------
 // Gravações que valem guardar

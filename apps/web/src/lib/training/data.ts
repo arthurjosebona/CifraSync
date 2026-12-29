@@ -3,6 +3,8 @@ import {
   uuidv7,
   type Day,
   type InitialTest,
+  type ListeningDay,
+  type ListeningEvent,
   type SectionScore,
   type TrainingProfile,
   type TrainingRecord,
@@ -22,6 +24,7 @@ export interface TrainingData {
   profile: Partial<TrainingProfile> | null;
   records: TrainingRecord[];
   sessions: TrainingSession[];
+  listening: ListeningDay[];
 }
 
 type Obj = Record<string, unknown>;
@@ -40,6 +43,7 @@ export function exportTraining(
   profile: TrainingProfile | undefined,
   records: readonly TrainingRecord[],
   sessions: readonly TrainingSession[],
+  listening: readonly ListeningDay[] = [],
 ): string {
   const section = (s: SectionScore) => ({ certas: s.right, de: s.of });
   return JSON.stringify(
@@ -82,6 +86,7 @@ export function exportTraining(
         })),
       outrosTestes: records.filter((r) => r.kind === 'etapa' || r.kind === 'condicoes'),
       sessoes: sessions,
+      escuta: listening,
     },
     null,
     1,
@@ -183,6 +188,31 @@ function readSession(v: Obj): TrainingSession | null {
       ];
     }),
   });
+}
+
+function readEvent(v: Obj): ListeningEvent | null {
+  if (!isDate(v.at)) return null;
+  const { at } = v;
+  switch (v.t) {
+    case 'resposta':
+      return isText(v.m) && isText(v.r) && v.r.length < 20
+        ? { at, t: 'resposta', m: v.m, ok: v.ok === true, r: v.r }
+        : null;
+    case 'teste':
+      return typeof v.cents === 'number' && v.cents > 0 && v.cents <= 1200
+        ? { at, t: 'teste', cents: v.cents }
+        : null;
+    case 'progresso':
+      // conferido por inteiro sempre que é usado
+      return isObj(v.estado) ? { at, t: 'progresso', estado: v.estado } : null;
+    case 'dispensou':
+      return isText(v.o) ? { at, t: 'dispensou', o: v.o } : null;
+    case 'sessao':
+    case 'convite':
+      return { at, t: v.t };
+    default:
+      return null;
+  }
 }
 
 function readProfile(v: unknown): Partial<TrainingProfile> | null {
@@ -302,9 +332,15 @@ export function readTraining(text: string): TrainingData {
       });
   }
   const sessions = list(raw.sessoes).flatMap((s) => readSession(s) ?? []);
-  if (!records.length && !sessions.length)
+  const listening = list(raw.escuta).flatMap((d) => {
+    const events = list(d.events).flatMap((e) => readEvent(e) ?? []);
+    return isText(d.id) && d.id && isDay(d.day) && events.length
+      ? [{ id: d.id, day: d.day, events }]
+      : [];
+  });
+  if (!records.length && !sessions.length && !listening.length)
     throw new TrainingFileError('O arquivo não tem medidas, testes nem sessões.');
-  return { profile: readProfile(raw.perfil), records, sessions };
+  return { profile: readProfile(raw.perfil), records, sessions, listening };
 }
 
 export const newRecord = (day: Day, origin: 'medido' | 'informado') => ({

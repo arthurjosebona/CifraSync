@@ -12,12 +12,14 @@ import {
   stateOf,
   techniqueName,
   trackOf,
+  USUAL_CHECK,
   voiceMinutes,
 } from '../../lib/training/engine';
 import { healthGate } from '../../lib/training/health';
 import { BLOCK_NAMES, plural } from '../../lib/training/text';
 import { PainHelp } from './SessionBlocks';
 import { Card, LinkButton } from './ui';
+import { ListeningHint } from './ListeningHint';
 import { useTraining, type Training } from './useTraining';
 
 /** O treino de hoje: a primeira coisa da área de Canto. */
@@ -53,8 +55,6 @@ export function TrainingToday() {
   return <Today training={training} />;
 }
 
-const USUAL = { effort: 0, discomfort: 0, high: 0, condition: 'normal' } as const;
-
 function Today({ training }: { training: Training }) {
   const { today, session, sessions, records, available, voice } = training;
   const history = training.history!;
@@ -66,6 +66,7 @@ function Today({ training }: { training: Training }) {
 
   const footer = (
     <>
+      <ListeningHint session={session} today={today} />
       <p className="text-sm text-muted">
         {stage.passed
           ? 'Etapa 1 vencida. A etapa 2 está em preparo.'
@@ -97,7 +98,15 @@ function Today({ training }: { training: Training }) {
     </>
   );
 
-  if (session?.painAt) return <PainHelp undo={session.id} />;
+  if (session?.painAt)
+    return (
+      <>
+        <PainHelp undo={session.id} />
+        <Card>
+          <Extras training={training} />
+        </Card>
+      </>
+    );
   if (session && !session.endedAt) {
     const block = CONTENT.blocos.find((b) => b.id === session.blocks[session.block]?.id);
     return (
@@ -138,7 +147,7 @@ function Today({ training }: { training: Training }) {
         {footer}
       </Card>
     );
-  const gate = healthGate(USUAL, history.sessions, today, history.profile);
+  const gate = healthGate(USUAL_CHECK, history.sessions, today, history.profile);
   const plan = planDay(history, today, gate, available);
   const minutes = plan.blocks.reduce((n, b) => n + b.minutes, 0) + 1;
   return (
@@ -217,7 +226,9 @@ export function Extras({ training }: { training: Training }) {
                 to={
                   o.id === 'tecnica-video'
                     ? `/canto/tecnicas?ficha=${technique}`
-                    : `/canto/treino/extra/${o.id}`
+                    : o.id === 'ouvido'
+                      ? '/canto/escuta'
+                      : `/canto/treino/extra/${o.id}`
                 }
               >
                 Fazer
