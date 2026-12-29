@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.3.1](https://github.com/arthurjosebona/CifraSync/compare/v1.3.0...v1.3.1) (2026-12-29)
+
+### Correções
+
+* **grupos:** abre para edição as músicas que um colega pôs no repertório antes da 0.16.0 ([44683ac](https://github.com/arthurjosebona/CifraSync/commit/44683ac1186b8802f8a92e7bb700c362511ea0af))
+
 ## [1.3.0](https://github.com/arthurjosebona/CifraSync/compare/v1.2.0...v1.3.0) (2026-12-29)
 
 ### Funcionalidades
