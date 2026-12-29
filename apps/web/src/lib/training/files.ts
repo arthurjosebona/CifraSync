@@ -1,8 +1,10 @@
 /** Exportar e importar os dados do treino pelo aparelho. */
 import {
   getTrainingProfile,
+  listListeningDays,
   listTrainingRecords,
   listTrainingSessions,
+  mergeListeningDay,
   saveTrainingProfile,
   saveTrainingRecord,
   saveTrainingSession,
@@ -20,6 +22,7 @@ export async function saveTrainingFile(): Promise<void> {
     await getTrainingProfile(db),
     await listTrainingRecords(db),
     await listTrainingSessions(db),
+    await listListeningDays(db),
   );
   await platform().saveFile(
     `cifrasync-treino-${dayOf(new Date())}.json`,
@@ -45,7 +48,10 @@ export async function mergeTraining(target: CifraDB, data: TrainingData): Promis
         await saveTrainingSession(target, s);
         added++;
       }
+    for (const d of data.listening) if (await mergeListeningDay(target, d)) added++;
     const mine = await getTrainingProfile(target);
+    // arquivo só de escuta não abre um treino de canto
+    if (!mine && !data.profile && !data.records.length && !data.sessions.length) return;
     const all = await listTrainingRecords(target);
     const home = all.filter((r) => r.kind === 'voz' && r.home !== undefined).at(-1);
     const complete = voiceOf(all) && all.some((r) => r.kind === 'inicial');

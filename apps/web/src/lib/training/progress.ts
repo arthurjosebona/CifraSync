@@ -17,7 +17,8 @@ export function judgement(
 export function sides(sessions: readonly TrainingSession[]) {
   const cents = sessions.flatMap((s) =>
     s.attempts
-      .filter(heard)
+      // entrada fora da hora não é nota alta nem baixa
+      .filter((a) => heard(a) && a.cause !== 'perdeu-entrada')
       .flatMap((a) =>
         a.notes.flatMap((n) =>
           n.cents === null ? [] : [n.cents - 1200 * Math.round(n.cents / 1200)],

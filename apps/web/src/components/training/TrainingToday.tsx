@@ -1,7 +1,10 @@
-import { CONTENT, getTechnique, REQUIRED } from '../../lib/training/content';
+import { Link } from 'react-router';
+
+import { CONTENT, getTechnique, requiredOf } from '../../lib/training/content';
 import { dayLabel } from '../../lib/training/days';
 import {
   advice,
+  canCoolDown,
   dayType,
   itemStates,
   offerExtras,
@@ -12,12 +15,14 @@ import {
   stateOf,
   techniqueName,
   trackOf,
+  USUAL_CHECK,
   voiceMinutes,
 } from '../../lib/training/engine';
 import { healthGate } from '../../lib/training/health';
 import { BLOCK_NAMES, plural } from '../../lib/training/text';
 import { PainHelp } from './SessionBlocks';
 import { Card, LinkButton } from './ui';
+import { ListeningHint } from './ListeningHint';
 import { useTraining, type Training } from './useTraining';
 
 /** O treino de hoje: a primeira coisa da área de Canto. */
@@ -53,27 +58,28 @@ export function TrainingToday() {
   return <Today training={training} />;
 }
 
-const USUAL = { effort: 0, discomfort: 0, high: 0, condition: 'normal' } as const;
-
 function Today({ training }: { training: Training }) {
   const { today, session, sessions, records, available, voice } = training;
   const history = training.history!;
   const states = itemStates(sessions, trackOf(history)?.review);
   const stage = stageStatus(records, states, today);
-  const firm = REQUIRED.filter((i) => stateOf(states, i.id).everFirm).length;
+  const required = requiredOf(stage.stage);
+  const firm = required.filter((i) => stateOf(states, i.id).everFirm).length;
   const missing = position(trackOf(history)!, history.sessions, states, available).missing;
   const tip = advice(history, today);
 
   const footer = (
     <>
+      <ListeningHint session={session} today={today} />
       <p className="text-sm text-muted">
         {stage.passed
-          ? 'Etapa 1 vencida. A etapa 2 está em preparo.'
+          ? 'Etapa 2 vencida. A etapa 3 está em preparo.'
           : stage.open
             ? 'Teste da etapa liberado.'
             : stage.opensOn
               ? `O teste reabre em ${dayLabel(stage.opensOn)}.`
-              : `${firm} de ${REQUIRED.length} itens firmes para liberar o teste.`}
+              : `${firm} de ${required.length} itens firmes para liberar o teste.`}
+        {stage.stage === 2 && !stage.passed && ' Etapa 2: esta parte ainda está sendo ajustada.'}
       </p>
       {missing.length > 0 && (
         <p className="text-sm text-muted">
@@ -94,10 +100,24 @@ function Today({ training }: { training: Training }) {
           app não vê.
         </p>
       )}
+      <Link
+        to="/canto/treino/ajuda"
+        className="inline-flex min-h-11 items-center self-start text-sm text-accent underline"
+      >
+        Está difícil?
+      </Link>
     </>
   );
 
-  if (session?.painAt) return <PainHelp undo={session.id} />;
+  if (session?.painAt)
+    return (
+      <>
+        <PainHelp undo={session.id} />
+        <Card>
+          <Extras training={training} />
+        </Card>
+      </>
+    );
   if (session && !session.endedAt) {
     const block = CONTENT.blocos.find((b) => b.id === session.blocks[session.block]?.id);
     return (
@@ -138,7 +158,7 @@ function Today({ training }: { training: Training }) {
         {footer}
       </Card>
     );
-  const gate = healthGate(USUAL, history.sessions, today, history.profile);
+  const gate = healthGate(USUAL_CHECK, history.sessions, today, history.profile);
   const plan = planDay(history, today, gate, available);
   const minutes = plan.blocks.reduce((n, b) => n + b.minutes, 0) + 1;
   return (
@@ -217,7 +237,9 @@ export function Extras({ training }: { training: Training }) {
                 to={
                   o.id === 'tecnica-video'
                     ? `/canto/tecnicas?ficha=${technique}`
-                    : `/canto/treino/extra/${o.id}`
+                    : o.id === 'ouvido'
+                      ? '/canto/escuta'
+                      : `/canto/treino/extra/${o.id}`
                 }
               >
                 Fazer
@@ -226,6 +248,9 @@ export function Extras({ training }: { training: Training }) {
           );
         })}
       </ul>
+      {canCoolDown(session) && (
+        <LinkButton to="/canto/treino/extra/desaquecer">Desaquecer · 1 min</LinkButton>
+      )}
     </section>
   );
 }

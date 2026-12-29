@@ -11,7 +11,7 @@ import {
   itemPassage,
   itemPlan,
   line,
-  REQUIRED,
+  requiredOf,
   scoreFinder,
   trainingScores,
 } from './content';
@@ -19,7 +19,7 @@ import { fitShift, itemRange, noteOf, suggestHome, tonicName } from './tone';
 
 const none = scoreFinder([]);
 const { itens, trilhas, tecnicas, videos, partituras } = CONTENT;
-const tracks = [...trilhas.reforco, ...trilhas.padrao];
+const tracks = [...trilhas.reforco, ...trilhas.padrao, ...trilhas.etapa2];
 const embedded = Object.entries(partituras).filter(([, p]) => p.origem === 'embutida');
 
 describe('conteúdo do treino', () => {
@@ -43,13 +43,26 @@ describe('conteúdo do treino', () => {
       expect(getTechnique(t.tecnica), t.id).toBeTruthy();
       expect(t.novo.length).toBeLessThanOrEqual(CONTENT.parametros.novosPorSessao);
     }
-    for (const t of tecnicas) for (const v of t.videos) expect(getVideo(v), t.id).toBeTruthy();
+    for (const t of tecnicas) {
+      for (const v of t.videos) expect(getVideo(v), `${t.id} ${v}`).toBeTruthy();
+      for (const id of t.pratica) expect(getItem(id), `${t.id} ${id}`).toBeTruthy();
+    }
+    for (const p of CONTENT.problemas)
+      for (const id of p.tecnicas) expect(getTechnique(id), `${p.id} ${id}`).toBeTruthy();
+    for (const id of Object.keys(CONTENT.dicas.porFicha))
+      expect(CONTENT.fichas[id], id).toBeTruthy();
     for (const id of CONTENT.tecnicasEtapa0) expect(getTechnique(id)).toBeTruthy();
   });
 
   it('as trilhas cobrem tudo o que o teste exige', () => {
-    const taught = new Set(tracks.flatMap((t) => [...t.novo, ...t.misturar, ...t.contra]));
-    expect(REQUIRED.filter((i) => !taught.has(i.id)).map((i) => i.id)).toEqual([]);
+    const missing = (stage: number, list: typeof tracks) => {
+      const taught = new Set(list.flatMap((t) => [...t.novo, ...t.misturar, ...t.contra]));
+      return requiredOf(stage)
+        .filter((i) => !taught.has(i.id))
+        .map((i) => i.id);
+    };
+    expect(missing(1, [...trilhas.reforco, ...trilhas.padrao])).toEqual([]);
+    expect(missing(2, trilhas.etapa2)).toEqual([]);
   });
 
   it.each(embedded.map(([id]) => id))('partitura %s é válida', (id) => {
@@ -95,14 +108,17 @@ describe('conteúdo do treino', () => {
         s.notas,
       );
     }
-    for (const t of CONTENT.testes)
-      for (const d of t.dias) {
-        const score = builtInScore(d.partitura)!;
-        for (const k of ['melodia', 'mover', 'segurar'] as const) {
-          expect(score.parts.map((p) => p.id)).toContain(d[k].linha);
-          expect(d[k].compassos[1]).toBeLessThanOrEqual(score.measures.length);
-        }
+    const [first, second] = CONTENT.testes;
+    for (const d of first.dias) {
+      const score = builtInScore(d.partitura)!;
+      for (const k of ['melodia', 'mover', 'segurar'] as const) {
+        expect(score.parts.map((p) => p.id)).toContain(d[k].linha);
+        expect(d[k].compassos[1]).toBeLessThanOrEqual(score.measures.length);
       }
+    }
+    for (const d of second.dias)
+      for (const id of [d.musica, d.canone])
+        expect(builtInScore(getItem(id)!.partitura), id).toBeTruthy();
   });
 
   it('acha na biblioteca a partitura que não vem no app, e recusa uma versão mudada', () => {

@@ -21,6 +21,7 @@ import { compact, encodeWav, VoiceRecorder } from '../../lib/voice-audio';
 import { useVoiceInput } from '../singing/useVoiceInput';
 import { Button, Field, Input } from '../ui';
 import { useTakeAudio } from './useTakeAudio';
+import { GeneralTip } from './GeneralTip';
 import { TechniqueCard } from './TechniqueCard';
 import { Card, Steps } from './ui';
 import type { Training } from './useTraining';
@@ -244,6 +245,7 @@ export function Closing({
     <Card title="Fechar">
       <p>Cante a sua frase, sempre no mesmo tom:</p>
       <p className="text-2xl font-semibold">{saved}</p>
+      <GeneralTip topic="gravacao" title="Antes de gravar" profile={profile} />
       <Button
         className="self-start"
         disabled={recording}

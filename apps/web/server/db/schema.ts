@@ -301,7 +301,7 @@ export const trainings = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['perfil', 'sessao', 'registro'] }).notNull(),
+    kind: text('kind', { enum: ['perfil', 'sessao', 'registro', 'escuta'] }).notNull(),
     data: jsonb('data').notNull().default({}),
   },
   (t) => [index('trainings_user_seq_idx').on(t.userId, t.seq)],

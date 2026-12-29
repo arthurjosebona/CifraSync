@@ -1,5 +1,4 @@
 import {
-  getVocalAudio,
   saveTrainingProfile,
   setMemberHomeTone,
   updateTrainingSession,
@@ -13,9 +12,11 @@ import { Link } from 'react-router';
 
 import { Page } from '../components/Page';
 import { ResultView, takeDate, Volume } from '../components/singing/parts';
-import type { Guide, Outcome } from '../components/singing/useSinging';
+import type { Outcome } from '../components/singing/useSinging';
 import { Exam } from '../components/training/Exam';
+import { GeneralTip } from '../components/training/GeneralTip';
 import { NoteSelect } from '../components/training/Measures';
+import { usePartnerGuide, usePartnerTake } from '../components/training/partner';
 import { Card, LinkButton } from '../components/training/ui';
 import { useTraining, type Training } from '../components/training/useTraining';
 import { useTrainingPlayer } from '../components/training/usePlayer';
@@ -33,13 +34,12 @@ import {
   type ScoreSource,
 } from '../lib/training/content';
 import { judge } from '../lib/training/diagnose';
-import { canSend, DUO_ITEMS, duoTone, itemOfTake, opposite } from '../lib/training/duo';
-import { voiceBlocked } from '../lib/training/engine';
+import { canSend, DUO_ITEMS, duoTone, itemOfTake, leads, opposite } from '../lib/training/duo';
+import { stageOf, voiceBlocked } from '../lib/training/engine';
 import { recoveryStep } from '../lib/training/health';
 import { TONIC, tonicName } from '../lib/training/tone';
 import { VoiceFileError } from '../lib/voice-audio';
 import { exportTake, importTake } from '../lib/voice-files';
-import { openVoice } from '../lib/voice-playback';
 
 export default function TreinoDupla() {
   const training = useTraining();
@@ -70,7 +70,11 @@ function Duo({ training }: { training: Training }) {
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<(Outcome & { item: Item }) | null>(null);
   const [guideId, setGuideId] = useState<string | null>(null);
-  const items = DUO_ITEMS.filter((i) => scores(i.partitura));
+  // cada um segue a própria trilha: cânone só aparece para quem já chegou nele
+  const stage = stageOf(training.records);
+  const items = DUO_ITEMS.filter(
+    (i) => scores(i.partitura) && (i.etapa <= stage || i.id === profile.task?.itemId),
+  );
   const task = profile.task ?? { itemId: items[0]!.id, bpm: items[0]!.bpm, hold: 'eu' as const };
   const item = items.find((i) => i.id === task.itemId) ?? items[0]!;
   const groups = useMyGroups()?.active;
@@ -93,7 +97,7 @@ function Duo({ training }: { training: Training }) {
     void saveTrainingProfile(db, { task: { ...task, ...patch } });
   };
   const choose = (next: Item) =>
-    setTask({ itemId: next.id, hold: next.papel === 'segurar' ? 'eu' : 'parceiro' });
+    setTask({ itemId: next.id, hold: leads(next) ? 'eu' : 'parceiro' });
   /** Só o grupo escolhido vê o meu tom; ao trocar de grupo, o anterior deixa de ver. */
   const pickGroup = async (id: string | null) => {
     setOutcome(null);
@@ -166,6 +170,7 @@ function Duo({ training }: { training: Training }) {
   );
   const sendable = own.find(canSend);
   const received = (takes ?? []).filter((t) => t.kind === 'imported');
+  const canon = item.papel === 'canone';
   const scoresList = [...new Set(items.map((i) => i.partitura))];
 
   return (
@@ -248,7 +253,7 @@ function Duo({ training }: { training: Training }) {
               onChange={(e) => {
                 setGuideId(null);
                 choose(
-                  items.find((i) => i.partitura === e.target.value && i.papel === item.papel) ??
+                  items.find((i) => i.partitura === e.target.value && leads(i) === leads(item)) ??
                     items.find((i) => i.partitura === e.target.value)!,
                 );
               }}
@@ -260,17 +265,18 @@ function Duo({ training }: { training: Training }) {
               ))}
             </Select>
           </Field>
-          <Field label="Quem segura a nota">
+          <Field label={canon ? 'Quem entra primeiro' : 'Quem segura a nota'}>
             <Select
-              value={item.papel === 'segurar' ? 'eu' : 'parceiro'}
+              value={leads(item) ? 'eu' : 'parceiro'}
               onChange={(e) => {
-                const want = e.target.value === 'eu' ? 'segurar' : 'mover';
-                const next = item.papel === want ? item : opposite(item);
+                const next = leads(item) === (e.target.value === 'eu') ? item : opposite(item);
                 if (next && scores(next.partitura)) choose(next);
               }}
             >
-              <option value="eu">Eu seguro</option>
-              <option value="parceiro">O parceiro segura</option>
+              <option value="eu">{canon ? 'Eu entro primeiro' : 'Eu seguro'}</option>
+              <option value="parceiro">
+                {canon ? 'O parceiro entra primeiro' : 'O parceiro segura'}
+              </option>
             </Select>
           </Field>
           <Field label="BPM">
@@ -299,6 +305,7 @@ function Duo({ training }: { training: Training }) {
             ? 'A voz do parceiro faz a outra linha, mais baixa que o normal.'
             : 'Sem gravação do parceiro, o app faz a outra voz.'}
         </p>
+        <GeneralTip topic="adistancia" title="Treinar de longe" profile={profile} />
         <div className="flex flex-wrap items-end gap-2">
           <Button onClick={() => attempt(receive)}>
             <FileUp className="size-4" aria-hidden />
@@ -400,10 +407,8 @@ function DuoSing({
   onDone: (o: Outcome) => void;
 }) {
   const [volume, setVolume] = useState(0.7);
-  const audio = useLiveQuery(
-    async () => (guideTake ? await getVocalAudio(db, guideTake.id) : undefined),
-    [guideTake?.id],
-  );
+  const partner = usePartnerTake(guideTake);
+  const guide = usePartnerGuide(partner ?? null, source, player);
   const plan = useMemo(() => {
     const own = itemPassage(item, shift, bpm);
     // com a voz do parceiro, valem o tom e o andamento em que ele gravou
@@ -413,19 +418,15 @@ function DuoSing({
       p ? { ...own, semitones: p.semitones, octave: p.octave, bpm: p.bpm } : own,
     )!;
   }, [item, shift, bpm, guideTake, source]);
-  const guide = useMemo((): Guide | null => {
-    const theirs = guideTake && audio && buildPlan(source.score, guideTake.passage);
-    if (!theirs) return null;
-    const voice = openVoice(player.context(), audio.data, guideTake.lead);
-    return { id: guideTake.id, name: guideTake.lineName, plan: theirs, voice };
-  }, [guideTake, audio, source, player]);
   return (
     <>
       {guide && <Volume label="Voz do parceiro" value={volume} onChange={setVolume} />}
       <Exam
         plan={plan}
         source={source}
-        lineName={item.papel === 'segurar' ? 'Segurando' : 'Movendo'}
+        lineName={
+          item.papel === 'canone' ? 'Cânone' : item.papel === 'segurar' ? 'Segurando' : 'Movendo'
+        }
         player={player}
         prefs={prefs}
         guide={guide}

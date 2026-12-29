@@ -1,0 +1,120 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 42 - Cânone curto",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 66,
+  "parts": [
+    {
+      "id": "voz1",
+      "name": "Voz aguda",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "voz2",
+      "name": "Voz grave",
+      "clef": "treble8",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/4 C4/4 D4/2"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "C4/4 B3/4 A3/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2 B3/2",
+        "voz2": "B3/4 C4/4 D4/2"
+      },
+      "lyrics": {
+        "voz1": "nu nu",
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "A3/2. R/4",
+        "voz2": "C4/4 B3/4 A3/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/4 C4/4 D4/2",
+        "voz2": "G3/2 B3/2"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu",
+        "voz2": "nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "C4/4 B3/4 A3/4 R/4",
+        "voz2": "A3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu",
+        "voz2": "nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2 B3/2",
+        "voz2": "B3/4 C4/4 D4/2"
+      },
+      "lyrics": {
+        "voz1": "nu nu",
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "A3/2. R/4",
+        "voz2": "C4/4 B3/4 A3/4 R/4"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2. R/4",
+        "voz2": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu"
+      }
+    }
+  ]
+}

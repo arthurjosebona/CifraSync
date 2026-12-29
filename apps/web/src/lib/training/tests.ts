@@ -12,15 +12,18 @@ import type { SungPoint } from '../singing-eval';
 import {
   builtInScore,
   CONTENT,
+  getItem,
+  itemPassage,
   line,
   splitShift,
   type ScoreSource,
   trainingSongId,
 } from './content';
 import { diagnose, firmRun, heldBars } from './diagnose';
-import { STAGE_TEST } from './engine';
+import type { Stage } from './engine';
 
 const { inicial } = CONTENT.medidas;
+const [FIRST, SECOND] = CONTENT.testes;
 
 export const embeddedSource = (id: string): ScoreSource => {
   const score = builtInScore(id)!;
@@ -54,16 +57,52 @@ export function scoreInitial(result: readonly VocalNoteResult[]) {
   };
 }
 
-export const STAGE_PARTS: { id: StagePart; name: string; how: string }[] = [
+interface StageStep {
+  id: StagePart;
+  name: string;
+  how: string;
+}
+const FIRST_PARTS: StageStep[] = [
   { id: 'melodia', name: 'Melodia', how: 'Um acorde dá o tom. Depois, cante sem modelo.' },
   { id: 'mover', name: 'A sua voz anda', how: 'A outra voz segura uma nota; a sua se move.' },
   { id: 'segurar', name: 'A sua voz segura', how: 'Segure a sua nota enquanto a outra anda.' },
 ];
+/** O que o teste pede em cada etapa e dia. */
+export const stageParts = (stage: Stage, part: number): StageStep[] =>
+  stage === 1
+    ? FIRST_PARTS
+    : [
+        {
+          id: 'musica',
+          name: 'Música inteira',
+          how: 'Um acorde dá o tom. Cante com a letra, sozinho, até o fim.',
+        },
+        {
+          id: 'canone',
+          name: part === 0 ? 'Cânone, você primeiro' : 'Cânone, você depois',
+          how:
+            part === 0
+              ? 'Um acorde dá o tom. Você começa e o app entra depois.'
+              : 'Um acorde dá o tom. O app começa: conte seis compassos e entre.',
+        },
+      ];
+/** As duas linhas do teste, no tom escrito. */
+export const STAGE_RANGE: Record<Stage, readonly [number, number]> = { 1: [55, 62], 2: [55, 64] };
 
-export function stagePlan(part: number, id: StagePart, shift: number) {
-  const test = STAGE_TEST.dias[part]!;
+type FirstPart = 'melodia' | 'mover' | 'segurar';
+
+export function stagePlan(stage: Stage, part: number, id: StagePart, shift: number) {
+  if (stage === 2) {
+    const item = getItem(SECOND.dias[part]![id as 'musica' | 'canone'])!;
+    const source = embeddedSource(item.partitura);
+    const passage = itemPassage(item, shift);
+    // sozinho é sozinho: nem a guia da outra voz
+    if (id === 'musica') passage.other = null;
+    return { source, plan: buildPlan(source.score, passage)! };
+  }
+  const test = FIRST.dias[part]!;
   const source = embeddedSource(test.partitura);
-  const { linha, outra, compassos } = test[id];
+  const { linha, outra, compassos } = test[id as FirstPart];
   const [from, to] = compassos;
   const passage: VocalPassage = {
     // o acorde do primeiro compasso dá o tom a cada parte
@@ -77,13 +116,24 @@ export function stagePlan(part: number, id: StagePart, shift: number) {
 }
 
 export function scoreStage(
+  stage: Stage,
   part: number,
   id: StagePart,
   plan: SingingPlan,
   result: readonly VocalNoteResult[],
   sung: readonly SungPoint[],
 ): { score: SectionScore; passed: boolean } {
-  const { passa } = STAGE_TEST.dias[part]![id];
+  if (stage === 2) {
+    const goal = id === 'musica' ? SECOND.passaMusica : SECOND.passaCanone;
+    const right = result.filter((r) => r.verdict === 'afinada').length;
+    const of = plan.mine.length;
+    const last = result.length === of && result.at(-1)?.verdict === 'afinada';
+    return {
+      score: { right, of },
+      passed: right >= Math.ceil(of * goal.proporcao) && (last || !goal.ultimaAfinada),
+    };
+  }
+  const { passa } = FIRST.dias[part]![id as FirstPart];
   if (typeof passa === 'number') {
     const right = result.filter((r) => r.verdict === 'afinada').length;
     return { score: { right, of: plan.mine.length }, passed: right >= passa };

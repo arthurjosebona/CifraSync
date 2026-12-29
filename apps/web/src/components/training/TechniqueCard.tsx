@@ -7,7 +7,7 @@ import { getVideo, type Technique, type Video } from '../../lib/training/content
 import { clock } from '../../lib/training/text';
 import { youtubeId } from '../../lib/training/youtube';
 import { Button, Input } from '../ui';
-import { Steps } from './ui';
+import { LinkButton, Steps } from './ui';
 
 const LANGUAGE: Record<string, string> = { pt: 'português', en: 'inglês' };
 const isEnglish = (v: Video) => /^(en|ingl)/i.test(v.idioma);
@@ -16,9 +16,12 @@ const isEnglish = (v: Video) => /^(en|ingl)/i.test(v.idioma);
 export function TechniqueCard({
   technique: t,
   profile,
+  practice,
 }: {
   technique: Technique;
   profile: TrainingProfile | undefined;
+  /** Exercício para praticar agora, quando dá. */
+  practice?: string | undefined;
 }) {
   const hidden = profile?.hiddenVideos ?? [];
   const links = profile?.links ?? [];
@@ -38,6 +41,13 @@ export function TechniqueCard({
         <strong>Leve para o canto:</strong> {t.aplicar}
       </p>
       <p className="text-sm text-muted">O que se sabe: {t.base}</p>
+      {practice && (
+        <div>
+          <LinkButton to={`/canto/treino/extra/praticar?item=${practice}`} primary>
+            Praticar agora
+          </LinkButton>
+        </div>
+      )}
       {videos.map((v) => (
         <VideoCard
           key={v.id}

@@ -1,0 +1,281 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 44 - Sol descendo (cânone)",
+  "artist": "Tradicional alemã, séc. XIX (letra: método de canto)",
+  "key": "G",
+  "time": "3/4",
+  "bpm": 96,
+  "parts": [
+    {
+      "id": "voz1",
+      "name": "Voz aguda",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "voz2",
+      "name": "Voz grave",
+      "clef": "treble8",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "section": "1ª frase",
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2 A3/4"
+      },
+      "lyrics": {
+        "voz1": "Vai o"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/2 G3/4"
+      },
+      "lyrics": {
+        "voz1": "sol des-"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "C4/2 B3/4"
+      },
+      "lyrics": {
+        "voz1": "cen- do"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/4 A3/4 G3/4"
+      },
+      "lyrics": {
+        "voz1": "man- _ so,"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "C4/2 B3/4"
+      },
+      "lyrics": {
+        "voz1": "vai tão"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/4 A3/4 G3/4"
+      },
+      "lyrics": {
+        "voz1": "man- _ so;"
+      }
+    },
+    {
+      "section": "2ª frase",
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/2 C4/4",
+        "voz2": "G3/2 A3/4"
+      },
+      "lyrics": {
+        "voz1": "vem a",
+        "voz2": "Vai o"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/2 B3/4",
+        "voz2": "B3/2 G3/4"
+      },
+      "lyrics": {
+        "voz1": "noi- te",
+        "voz2": "sol des-"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "E4/2 D4/4",
+        "voz2": "C4/2 B3/4"
+      },
+      "lyrics": {
+        "voz1": "pe- lo",
+        "voz2": "cen- do"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/4 C4/4 B3/4",
+        "voz2": "B3/4 A3/4 G3/4"
+      },
+      "lyrics": {
+        "voz1": "cam- _ po,",
+        "voz2": "man- _ so,"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "E4/2 D4/4",
+        "voz2": "C4/2 B3/4"
+      },
+      "lyrics": {
+        "voz1": "pe- lo",
+        "voz2": "vai tão"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/4 C4/4 B3/4",
+        "voz2": "B3/4 A3/4 G3/4"
+      },
+      "lyrics": {
+        "voz1": "cam- _ po.",
+        "voz2": "man- _ so;"
+      }
+    },
+    {
+      "section": "Sinos",
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "B3/2 C4/4"
+      },
+      "lyrics": {
+        "voz1": "Bim,",
+        "voz2": "vem a"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "D4/2 B3/4"
+      },
+      "lyrics": {
+        "voz1": "bão,",
+        "voz2": "noi- te"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "E4/2 D4/4"
+      },
+      "lyrics": {
+        "voz1": "bim,",
+        "voz2": "pe- lo"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "D4/4 C4/4 B3/4"
+      },
+      "lyrics": {
+        "voz1": "bão,",
+        "voz2": "cam- _ po,"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "E4/2 D4/4"
+      },
+      "lyrics": {
+        "voz1": "bim,",
+        "voz2": "pe- lo"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "D4/4 C4/4 B3/4"
+      },
+      "lyrics": {
+        "voz1": "bão.",
+        "voz2": "cam- _ po."
+      }
+    },
+    {
+      "section": "Sinos, final",
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "G3/2."
+      },
+      "lyrics": {
+        "voz1": "Bim,",
+        "voz2": "Bim,"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "G3/2."
+      },
+      "lyrics": {
+        "voz1": "bão,",
+        "voz2": "bão,"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "G3/2."
+      },
+      "lyrics": {
+        "voz1": "bim,",
+        "voz2": "bim,"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "G3/2."
+      },
+      "lyrics": {
+        "voz1": "bão,",
+        "voz2": "bão,"
+      }
+    },
+    {
+      "chords": "C@1 G@3",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "G3/2."
+      },
+      "lyrics": {
+        "voz1": "bim,",
+        "voz2": "bim,"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "G3/2.",
+        "voz2": "G3/2."
+      },
+      "lyrics": {
+        "voz1": "bão.",
+        "voz2": "bão."
+      }
+    }
+  ]
+}
