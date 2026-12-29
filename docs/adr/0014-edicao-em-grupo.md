@@ -13,6 +13,7 @@ Num grupo, o repertório era compartilhado, mas cada música só podia ser mudad
 - **A permissão é do repertório compartilhado, não do papel da pessoa.** `group_setlists.open_edit` ("Todos editam") é ligado e desligado só por quem compartilhou. Os grupos que já existem continuam como estavam. "Novo repertório do grupo" já nasce aberto.
 - **Aberto, todo membro ativo muda o repertório e as músicas dele**: cifra, partitura, sons, ritmo, tom e BPM. É a mesma música, não uma cópia, e o dono não muda.
 - **A música precisa ter sido posta no repertório pelo próprio dono** (`setlist_items.added_by`, carimbado pelo servidor). Sem isso, bastaria pôr uma música alheia num repertório aberto próprio para poder mexer nela.
+  - Itens anteriores a essa coluna não diziam quem os pôs. A migration 0009 recupera o autor pelo aparelho que criou o item, só quando ele é comprovadamente do dono da música. Os demais seguem valendo como postos pelo dono do repertório, até o dono da música tirá-la e pô-la de novo.
 - **Excluir continua só do dono.**
 - **Edições ao mesmo tempo se juntam no aparelho, antes do envio** (`mergeSongs`, `mergeScores`): campo a campo e, na partitura, compasso a compasso e parte a parte. A fila guarda a versão de onde a edição partiu (`base`).
 - **Se os dois mudaram o mesmo ponto**, o editor pergunta antes de salvar por cima. Se a disputa só aparece na sincronização, vale a que chegou primeiro ao servidor, e a outra vira cópia na biblioteca de quem a escreveu. Nada se perde.
@@ -23,7 +24,7 @@ Num grupo, o repertório era compartilhado, mas cada música só podia ser mudad
 - Não é edição ao vivo com cursores: com a tela aberta, as mudanças dos outros chegam a cada 15 s.
 - Compasso inserido no meio enquanto outro edita conta como conflito, porque o número do compasso deixa de dizer qual é qual.
 - Versões antigas do app continuam funcionando, mas não mostram a permissão nova.
-- A migration só acrescenta duas colunas.
+- A migration 0007 só acrescenta duas colunas.
 
 ## Alternativas consideradas
 
