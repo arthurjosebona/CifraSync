@@ -11,7 +11,14 @@ import { Button } from '../components/ui';
 import { CONTENT, PARAMS } from '../lib/training/content';
 import { dayLabel } from '../lib/training/days';
 import { outOf44 } from '../lib/training/data';
-import { itemStates, stageStatus, stateOf, trackOf, type ItemState } from '../lib/training/engine';
+import {
+  itemStates,
+  stageStatus,
+  stateOf,
+  surpriseScore,
+  trackOf,
+  type ItemState,
+} from '../lib/training/engine';
 import { daysIn, firstAndLast, judgement, sides, trendOf } from '../lib/training/progress';
 import { plural } from '../lib/training/text';
 import { tonicName } from '../lib/training/tone';
@@ -49,7 +56,8 @@ function Progress({ training }: { training: Training }) {
   const { play, error } = useTakeAudio(player);
   const states = itemStates(sessions, trackOf(training.history!)?.review);
   const stage = stageStatus(records, states, today);
-  const now = !ready ? 0 : stage.passed ? 2 : 1;
+  const now = !ready ? 0 : stage.passed ? stage.stage + 1 : stage.stage;
+  const fresh = surpriseScore(sessions)?.fresh;
   const tests = records.filter((r): r is InitialTest => r.kind === 'inicial');
   const trend = trendOf(tests);
   const side = sides(sessions);
@@ -66,6 +74,9 @@ function Progress({ training }: { training: Training }) {
                 {e.n < now ? '✓ ' : ''}
                 {e.n}. {e.nome}
               </strong>
+              {e.estado === 'provisoria' && (
+                <span className="text-sm text-muted"> · ainda sendo ajustada</span>
+              )}
               {e.estado === 'em-preparo' && (
                 <span className="text-sm text-muted"> · em preparo</span>
               )}
@@ -131,40 +142,54 @@ function Progress({ training }: { training: Training }) {
         </Card>
       )}
 
-      <Card title="Exercícios da etapa 1">
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <ul className="divide-y divide-border">
-          {items.map((i) => {
-            const s = stateOf(states, i.id);
-            const takes = firstAndLast(sessions, i.id);
-            const date = s.retainedDay ?? s.firmDay;
-            return (
-              <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                <span className="min-w-48 flex-1">
-                  {i.nome}
-                  <span className="block text-sm text-muted">
-                    {STATUS[s.status]}
-                    {date && s.status !== 'aprendendo' && ` desde ${dayLabel(date)}`}
-                    {s.bestShift !== null && ` · mais agudo em ${tonicName(s.bestShift)}`}
-                  </span>
-                </span>
-                {takes && (
-                  <span className="flex gap-2">
-                    <Button onClick={() => void play(takes[0].takeId!)}>
-                      <Play className="size-4" aria-hidden />
-                      Primeira
-                    </Button>
-                    <Button onClick={() => void play(takes[1].takeId!)}>
-                      <Play className="size-4" aria-hidden />
-                      Última
-                    </Button>
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
+      {fresh && (
+        <Card title="Melodia surpresa">
+          <p>
+            Em melodias novas, {fresh.right} de {fresh.of} notas.
+          </p>
+        </Card>
+      )}
+
+      {error && <p className="text-sm text-danger">{error}</p>}
+      {([2, 1] as const)
+        .filter((n) => n === 1 || stage.stage === 2)
+        .map((n) => (
+          <Card key={n} title={`Exercícios da etapa ${n}`}>
+            <ul className="divide-y divide-border">
+              {items
+                .filter((i) => i.etapa === n)
+                .map((i) => {
+                  const s = stateOf(states, i.id);
+                  const takes = firstAndLast(sessions, i.id);
+                  const date = s.retainedDay ?? s.firmDay;
+                  return (
+                    <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                      <span className="min-w-48 flex-1">
+                        {i.nome}
+                        <span className="block text-sm text-muted">
+                          {STATUS[s.status]}
+                          {date && s.status !== 'aprendendo' && ` desde ${dayLabel(date)}`}
+                          {s.bestShift !== null && ` · mais agudo em ${tonicName(s.bestShift)}`}
+                        </span>
+                      </span>
+                      {takes && (
+                        <span className="flex gap-2">
+                          <Button onClick={() => void play(takes[0].takeId!)}>
+                            <Play className="size-4" aria-hidden />
+                            Primeira
+                          </Button>
+                          <Button onClick={() => void play(takes[1].takeId!)}>
+                            <Play className="size-4" aria-hidden />
+                            Última
+                          </Button>
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+            </ul>
+          </Card>
+        ))}
     </div>
   );
 }

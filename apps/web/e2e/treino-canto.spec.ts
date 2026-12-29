@@ -2,9 +2,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { createSong } from './helpers';
+import { writeStage2 } from './treino-dados';
 
 /** Voz contínua em C5, como a de canto.spec.ts. */
 const FILE = join(mkdtempSync(join(tmpdir(), 'cifrasync-treino-')), 'voz.wav');
@@ -203,8 +204,11 @@ test('técnicas: o vídeo só carrega depois do toque', async ({ page }) => {
   await page.getByRole('button', { name: /Começo da nota/ }).click();
   await expect(page.getByText('Escorregar de baixo.', { exact: false })).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Ver aqui' }).click();
-  await expect(page.locator('iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/a65X/);
+  await page.getByRole('button', { name: 'Ver aqui' }).first().click();
+  await expect(page.locator('iframe')).toHaveAttribute(
+    'src',
+    /youtube-nocookie\.com\/embed\/[\w-]{11}/,
+  );
 });
 
 test('visor: mostra a nota sem parar, congela e volta', async ({ page }) => {
@@ -261,4 +265,155 @@ test('dá para treinar os sete dias, com um mínimo de três', async ({ page }) 
   for (const name of ['Seg', 'Ter', 'Qua', 'Qui']) await day(name).click();
   await expect(day('Sex')).toBeDisabled();
   await expect(day('Seg')).toBeEnabled();
+});
+
+/** Uma rodada inteira da escuta, até o resumo. */
+async function listen(page: Page) {
+  await page.goto('/canto/escuta');
+  await page.getByRole('link', { name: /^Desenho de três notas/ }).click();
+  const done = page.getByRole('link', { name: 'Concluir' });
+  const option = page.getByRole('group', { name: 'Resposta' }).locator('button:enabled').first();
+  await expect(async () => {
+    if (await option.isVisible()) await option.click({ timeout: 500 });
+    else if (await page.getByRole('button', { name: 'Próxima' }).isVisible())
+      await page.getByRole('button', { name: 'Próxima' }).click({ timeout: 500 });
+    await expect(done).toBeVisible({ timeout: 1 });
+  }).toPass({ intervals: [50], timeout: 60_000 });
+}
+
+test('escuta: abre com dor e no descanso, sem a parte de cantar, e não conta como treino', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const hum = page.getByRole('heading', { name: 'Agora ligue o ouvido à voz' });
+  await monday(page);
+  await inform(page);
+  const start = page.getByRole('link', { name: /Começar ·/ });
+  const before = await start.textContent();
+  await listen(page);
+  await expect(hum).toBeVisible();
+  await page.goto('/canto');
+  await expect(start).toHaveText(before!);
+
+  await start.click();
+  await checkup(page);
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Senti dor' }).click();
+  await expect(page.getByRole('heading', { name: 'Pare por hoje' })).toBeVisible();
+  await listen(page);
+  await expect(hum).toHaveCount(0);
+
+  await page.clock.setFixedTime(new Date('2027-01-10T12:00:00')); // domingo
+  await page.goto('/canto');
+  await expect(page.getByText('Hoje é descanso')).toBeVisible();
+  await listen(page);
+  await expect(hum).toHaveCount(0);
+});
+
+/** Traz os dados pela tela de perfil, como faria a pessoa. */
+async function bring(page: Page, open: string[]) {
+  const path = join(mkdtempSync(join(tmpdir(), 'cifrasync-etapa2-')), 'treino.json');
+  writeStage2(path, open);
+  await page.goto('/canto/treino/perfil');
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Importar' }).click(),
+  ]);
+  await chooser.setFiles(path);
+  await expect(page.getByText('Dados importados.')).toBeVisible();
+  await page.goto('/canto');
+}
+
+/** Passa pelos blocos sem cantar até aparecer o que se procura. */
+async function skipTo(page: Page, target: Locator) {
+  const pass = page
+    .getByRole('button', {
+      name: /^(Terminar o bloco|Próximo bloco|Terminar|Continuar|Mais ou menos)$/,
+    })
+    .first();
+  await expect(async () => {
+    if (await target.isVisible()) return;
+    await pass.click({ timeout: 500 });
+    await expect(target).toBeVisible({ timeout: 300 });
+  }).toPass({ intervals: [100], timeout: 30_000 });
+}
+
+test('etapa 2: avisa que é provisória, conta os compassos do cânone e ajuda sem sair', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2027-01-06T12:00:00') });
+  await bring(page, ['canone-curto-segundo']);
+  const today = page.getByRole('region', { name: 'Treino de hoje' });
+  await expect(today).toContainText('esta parte ainda está sendo ajustada');
+  await today.getByRole('link', { name: /Começar ·/ }).click();
+  await checkup(page);
+
+  // a ajuda não conta como erro nem tira do bloco
+  await page.getByRole('button', { name: 'Está difícil?' }).click();
+  await page.getByRole('button', { name: 'Esforço' }).click();
+  await page.getByRole('button', { name: 'A garganta aperta nas notas agudas' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Doeu?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar ao treino' }).click();
+  await page.getByRole('button', { name: 'Voz aquecida' }).click();
+
+  const canon = page.getByText('Você entra depois.');
+  await skipTo(page, canon);
+  await page.getByRole('button', { name: 'Cantar', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Espere \d compassos?/ })).toBeVisible({
+    // antes, o app toca o modelo
+    timeout: 45_000,
+  });
+  await expect(page.getByRole('status').filter({ hasText: /^Cante$/ })).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+test('etapa 2: teste do dia pede a música sozinho, só com o acorde antes', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2027-01-06T12:00:00') });
+  await bring(page, []);
+  const today = page.getByRole('region', { name: 'Treino de hoje' });
+  await expect(today).toContainText('Teste da etapa');
+  await today.getByRole('link', { name: /Começar ·/ }).click();
+  await checkup(page);
+  await page.getByRole('button', { name: 'Voz aquecida' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Teste da etapa 2 · Música inteira' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /^(Começar|Cantar)/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Ouça o tom…' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Cânone, você primeiro/ })).toBeVisible({
+    timeout: 80_000,
+  });
+});
+
+test('melodia surpresa: uma tentativa cada e a mesma ao reabrir', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2027-01-06T12:00:00') });
+  await bring(page, ['canone-curto-segundo']);
+  await page.getByRole('link', { name: 'Só tenho 10 minutos' }).click();
+  await checkup(page);
+  await page.getByRole('button', { name: 'Voz aquecida' }).click();
+  await skipTo(page, page.getByRole('region', { name: 'Quero mais' }));
+
+  const sheet = () => page.locator('.rounded-xl svg').first().innerHTML();
+  await page.goto('/canto/treino/extra/melodia-surpresa');
+  await expect(page.getByRole('heading', { name: 'Melodia 1 de 3' })).toBeVisible();
+  await page.waitForTimeout(500);
+  const first = await sheet();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Melodia 1 de 3' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await sheet()).toBe(first);
+  await page.getByRole('button', { name: /^(Começar|Cantar)/ }).click();
+  await page.getByRole('button', { name: 'Me perdi' }).click({ timeout: 40_000 });
+  await expect(page.getByRole('button', { name: 'Próxima melodia' })).toBeVisible({
+    timeout: 8000,
+  });
+  // reabrir não dá outra chance na mesma
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Melodia 2 de 3' })).toBeVisible();
+  await page.goto('/canto/treino/progresso');
+  await expect(page.getByText(/Em melodias novas, \d de 5 notas/)).toBeVisible();
 });

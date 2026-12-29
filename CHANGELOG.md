@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.3.0](https://github.com/arthurjosebona/CifraSync/compare/v1.2.0...v1.3.0) (2026-12-29)
+
+### Funcionalidades
+
+* **web:** treino de escuta, etapa 2 do canto e ajuda no treino ([#87](https://github.com/arthurjosebona/CifraSync/issues/87)) ([0e22a25](https://github.com/arthurjosebona/CifraSync/commit/0e22a25d956a485f6f037629d5df2c55d3eb69cc))
+
 ## [1.2.0](https://github.com/arthurjosebona/CifraSync/compare/v1.1.1...v1.2.0) (2026-12-28)
 
 ### Funcionalidades

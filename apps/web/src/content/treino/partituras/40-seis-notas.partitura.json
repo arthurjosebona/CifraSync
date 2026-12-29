@@ -1,0 +1,171 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 40 - Sexto e sétimo graus",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 72,
+  "parts": [
+    {
+      "id": "guia",
+      "name": "Guia (o app toca)",
+      "clef": "treble8",
+      "instrument": "piano"
+    },
+    {
+      "id": "canto",
+      "name": "Canto (você)",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "bordao",
+      "name": "Bordão (1 e 5)",
+      "clef": "bass",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "section": "Sétimo grau",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/4 F#3/4 G3/4 A3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "B3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/4 F#3/4 G3/4 A3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "B3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Sexto grau",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/4 E4/4 D4/4 B3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/4 E4/4 D4/4 B3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Descida",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "E4/4 D4/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "E4/4 D4/4 B3/4 A3/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    },
+    {
+      "section": "Arco",
+      "chords": "G5@1",
+      "notes": {
+        "guia": "G3/4 B3/4 D4/4 E4/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "guia": "D4/2. R/4",
+        "bordao": "G2+D3/1"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "G3/4 B3/4 D4/4 E4/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu nu nu nu"
+      }
+    },
+    {
+      "chords": "G5@1",
+      "notes": {
+        "canto": "D4/2. R/4",
+        "bordao": "G2+D3/1"
+      },
+      "lyrics": {
+        "canto": "nu"
+      }
+    }
+  ]
+}

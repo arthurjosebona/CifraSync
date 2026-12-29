@@ -14,7 +14,14 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { Page } from '../components/Page';
 import { Checkup } from '../components/training/Checkup';
 import { ListenBack } from '../components/training/ListenBack';
-import { InitialTestRunner, StageTestRunner } from '../components/training/Measures';
+import { Surprise } from '../components/training/Surprise';
+import { TechniqueCard } from '../components/training/TechniqueCard';
+import { TroubleHelp } from '../components/training/Trouble';
+import {
+  InitialTestRunner,
+  StageTestRunner,
+  type MeasureProps,
+} from '../components/training/Measures';
 import { Practice } from '../components/training/Practice';
 import {
   Closing,
@@ -31,19 +38,24 @@ import { Button } from '../components/ui';
 import { db } from '../lib/data';
 import type { ScorePlayer } from '../lib/score-player';
 import { useSingingPrefs } from '../lib/singing-prefs';
-import { CONTENT, getTechnique } from '../lib/training/content';
+import { CONTENT, getTechnique, trackSession } from '../lib/training/content';
 import { dayOf } from '../lib/training/days';
 import {
+  canPractice,
   itemStates,
   offerExtras,
   pastTake,
   planDay,
+  PRACTICE,
   stageStatus,
+  SURPRISE,
   trackOf,
   voiceBlocked,
+  type StageStatus,
 } from '../lib/training/engine';
 import { canSkipCheck, healthGate } from '../lib/training/health';
 import { BLOCK_NAMES, clock } from '../lib/training/text';
+import { blockTip } from '../lib/training/tips';
 
 const VOICE = ['frio', 'novo', 'misturar', 'contra'];
 
@@ -205,7 +217,10 @@ function Running({
 }) {
   const [prefs, setPrefs] = useSingingPrefs();
   const [paused, setPaused] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [touched, setTouched] = useState<number | null>(null);
   const block = session.blocks[session.block]!;
+  const tip = touched === session.block ? null : blockTip(session, training.sessions);
   const next = (change?: (s: TrainingSession) => void) =>
     updateTrainingSession(db, session.id, (s) => {
       change?.(s);
@@ -290,7 +305,8 @@ function Running({
       case 'medida':
         return <InitialTestRunner {...measures} />;
       case 'teste':
-        return <StageTest {...measures} part={stage.part} retest={stage.retest} />;
+        // o resultado já está guardado, mas o app fechou antes de continuar
+        return <StageTest {...measures} status={stage} session={session} />;
       default:
         return (
           <Practice
@@ -299,6 +315,7 @@ function Running({
             block={block}
             player={player}
             prefs={prefs}
+            withPartner={block.id === 'contra' && !!trackSession(session.trackId)?.guiaDoParceiro}
             instruction={technique ? `${technique.nome}. ${technique.aplicar}` : null}
             onDone={() => void next()}
           />
@@ -312,27 +329,62 @@ function Running({
         name={BLOCK_NAMES[block.id] ?? block.id}
         minutes={block.minutes}
         step={`${session.block + 1} de ${session.blocks.length}`}
-        paused={paused}
+        paused={paused || help}
         onPause={() => {
           player.stop();
-          setPaused(!paused);
+          setHelp(false);
+          setPaused(!paused && !help);
         }}
         session={session}
       />
       {/* sair da tela do exercício solta o microfone e cancela a tentativa em curso */}
       {paused ? (
         <Paused onBack={() => setPaused(false)} />
+      ) : help ? (
+        <TroubleHelp training={training} onBack={() => setHelp(false)} />
       ) : (
-        <div key={session.block}>{body()}</div>
+        <div
+          key={session.block}
+          className="flex flex-col gap-4"
+          onPointerDown={() => setTouched(session.block)}
+        >
+          {tip && <p className="text-sm text-muted">{tip}</p>}
+          <div>{body()}</div>
+          <Button
+            variant="ghost"
+            className="self-start text-muted"
+            onClick={() => {
+              player.stop();
+              setHelp(true);
+            }}
+          >
+            Está difícil?
+          </Button>
+        </div>
       )}
     </div>
   );
 }
 
 /** Guarda qual teste começou: ao terminar, o estado já aponta para o próximo. */
-function StageTest({ part, retest, ...props }: React.ComponentProps<typeof StageTestRunner>) {
-  const [test] = useState({ part, retest });
-  return test.part < 2 ? <StageTestRunner {...props} {...test} /> : null;
+function StageTest({
+  status: { stage, part, retest },
+  session,
+  ...props
+}: MeasureProps & { status: StageStatus; session: TrainingSession }) {
+  const [test] = useState({ stage, part, retest });
+  const [saved] = useState(() =>
+    props.training.records.some((r) => r.kind === 'etapa' && r.createdAt >= session.startedAt),
+  );
+  if (!saved && test.part < 2) return <StageTestRunner {...props} {...test} />;
+  return (
+    <Card title="Teste feito">
+      <p>O resultado de hoje já está guardado.</p>
+      <Button variant="primary" className="min-h-14 text-base" onClick={props.onDone}>
+        Continuar
+      </Button>
+    </Card>
+  );
 }
 
 /** Atividades depois do treino. */
@@ -342,13 +394,14 @@ export function TreinoExtra() {
   const player = useTrainingPlayer();
   const [prefs] = useSingingPrefs();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [paused, setPaused] = useState(false);
   /** O cartão escolhido, como estava ao abrir. */
   const [chosen, setChosen] = useState<{ items: string[]; shift: number } | null>(null);
   if (!training) return null;
   if (!training.ready) return <Navigate to="/canto/treino/comecar" replace />;
   const { session, today, history, sessions, available, home } = training;
-  const extra = CONTENT.extras.find((e) => e.id === id);
+  const extra = id === PRACTICE.id ? PRACTICE : CONTENT.extras.find((e) => e.id === id);
   if (session && voiceBlocked(session) && extra?.voz) return <Navigate to="/canto" replace />;
   const old = pastTake(sessions, today);
   const done = async () => {
@@ -375,9 +428,24 @@ export function TreinoExtra() {
   if (id === 'imaginar') return wrap(<Imagine player={player} home={home} />);
   if (id === 'ouvir-ontem')
     return old ? wrap(<ListenBack attempt={old} player={player} />) : <Navigate to="/canto" />;
+  if (id === 'desaquecer')
+    return wrap(
+      <Card>
+        <TechniqueCard technique={getTechnique('desaquecer')!} profile={training.profile} />
+      </Card>,
+    );
+  const wanted = params.get('item') ?? '';
+  const practiced =
+    id === PRACTICE.id && canPractice(wanted, sessions, session, available)
+      ? { items: [wanted], shift: 0 }
+      : null;
   const offer =
-    chosen ?? offerExtras(history!, session, today, available).offers.find((o) => o.id === id);
-  if (!offer?.items.length || !session || !extra) return <Navigate to="/canto" replace />;
+    chosen ??
+    practiced ??
+    offerExtras(history!, session, today, available).offers.find((o) => o.id === id);
+  const surprise = id === SURPRISE && !!offer;
+  if (!(offer?.items.length || surprise) || !offer || !session || !extra)
+    return <Navigate to="/canto" replace />;
   if (!chosen) setChosen({ items: offer.items, shift: offer.shift });
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-2 md:px-8">
@@ -393,6 +461,14 @@ export function TreinoExtra() {
       />
       {paused ? (
         <Paused onBack={() => setPaused(false)} />
+      ) : surprise ? (
+        <Surprise
+          training={training}
+          session={session}
+          player={player}
+          prefs={prefs}
+          onDone={() => void done()}
+        />
       ) : (
         <Practice
           training={training}

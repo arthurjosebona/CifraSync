@@ -1,0 +1,105 @@
+{
+  "format": "cifrasync-score",
+  "version": 1,
+  "title": "Canto 41 - Entrada defasada",
+  "artist": "Método de canto",
+  "key": "G",
+  "time": "4/4",
+  "bpm": 60,
+  "parts": [
+    {
+      "id": "voz1",
+      "name": "Voz aguda",
+      "clef": "treble8",
+      "instrument": "flute"
+    },
+    {
+      "id": "voz2",
+      "name": "Voz grave",
+      "clef": "treble8",
+      "instrument": "strings"
+    }
+  ],
+  "measures": [
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/4 C4/4 B3/2~"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/2. R/4",
+        "voz2": "G3/4 A3/4 G3/2~"
+      },
+      "lyrics": {
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/4 C4/4 D4/2~",
+        "voz2": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/2. R/4",
+        "voz2": "B3/4 A3/4 B3/2~"
+      },
+      "lyrics": {
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "D4/4 E4/4 D4/2~",
+        "voz2": "B3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D@1",
+      "notes": {
+        "voz1": "D4/2. R/4",
+        "voz2": "A3/4 B3/4 A3/2~"
+      },
+      "lyrics": {
+        "voz2": "nu nu nu"
+      }
+    },
+    {
+      "chords": "D7@1",
+      "notes": {
+        "voz1": "C4/4 D4/4 C4/4 R/4",
+        "voz2": "A3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu nu nu"
+      }
+    },
+    {
+      "chords": "G@1",
+      "notes": {
+        "voz1": "B3/2. R/4",
+        "voz2": "G3/2. R/4"
+      },
+      "lyrics": {
+        "voz1": "nu",
+        "voz2": "nu"
+      }
+    }
+  ]
+}

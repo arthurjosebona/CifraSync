@@ -14,13 +14,15 @@ import type { ScorePlayer } from '../../lib/score-player';
 import type { SetSingingPrefs, SingingPrefs } from '../../lib/singing-prefs';
 import { getItem, itemPlan } from '../../lib/training/content';
 import { newRecord, outOf44 } from '../../lib/training/data';
+import type { Stage } from '../../lib/training/engine';
 import {
   CONDITIONS,
   initialPlan,
   remedies,
   scoreInitial,
   scoreStage,
-  STAGE_PARTS,
+  STAGE_RANGE,
+  stageParts,
   stagePlan,
   type Condition,
 } from '../../lib/training/tests';
@@ -403,15 +405,17 @@ export function InitialTestRunner({ training, player, prefs, onDone }: MeasurePr
 
 export function StageTestRunner({
   training,
+  stage,
   part,
   retest,
   player,
   prefs,
   onDone,
-}: MeasureProps & { part: number; retest: boolean }) {
+}: MeasureProps & { stage: Stage; part: number; retest: boolean }) {
+  const parts = stageParts(stage, part);
   // refazer a mesma partitura pede outro tom
   const [shift] = useState(() => {
-    const range = [TONIC, TONIC + 7] as const;
+    const range = STAGE_RANGE[stage];
     return retest
       ? fitShift(range, training.home + 1, training.voice).shift
       : fitShift(range, training.home, training.voice).shift;
@@ -420,15 +424,18 @@ export function StageTestRunner({
   const [results, setResults] = useState<Partial<StageTest['results']>>({});
   const [failed, setFailed] = useState<StagePart[]>([]);
   const [saved, setSaved] = useState<StageTest | null>(null);
-  const step = STAGE_PARTS[at];
-  const exam = useMemo(() => (step ? stagePlan(part, step.id, shift) : null), [step, part, shift]);
+  const step = parts[at];
+  const exam = useMemo(() => {
+    const now = stageParts(stage, part)[at];
+    return now ? stagePlan(stage, part, now.id, shift) : null;
+  }, [at, stage, part, shift]);
   if (saved)
     return (
       <Card title={saved.passed ? 'Passou' : 'Ainda não'}>
         <ul>
-          {STAGE_PARTS.map((p) => (
+          {parts.map((p) => (
             <li key={p.id}>
-              {p.name}: {saved.results[p.id].right} de {saved.results[p.id].of}
+              {p.name}: {saved.results[p.id]!.right} de {saved.results[p.id]!.of}
               {p.id === 'segurar' ? ' compassos seguidos' : ' notas'}
               {saved.failed.includes(p.id) ? ', faltou' : ''}
             </li>
@@ -440,7 +447,7 @@ export function StageTestRunner({
             : saved.passed
               ? part === 0
                 ? 'Falta o segundo teste, em outro dia.'
-                : 'Etapa 1 vencida, em dois dias diferentes.'
+                : `Etapa ${stage} vencida, em dois dias diferentes.`
               : 'Uma semana treinando só o que faltou, e o teste volta em outro tom.'}
         </p>
         <Button variant="primary" className="min-h-14 text-base" onClick={onDone}>
@@ -460,11 +467,11 @@ export function StageTestRunner({
                 const record: StageTest = {
                   ...newRecord(training.today, 'medido'),
                   kind: 'etapa',
-                  stage: 1,
+                  stage,
                   part,
                   retest,
                   shift,
-                  results: results as StageTest['results'],
+                  results,
                   failed,
                   strained,
                   passed: !strained && !failed.length,
@@ -480,7 +487,7 @@ export function StageTestRunner({
       </Card>
     );
   return (
-    <Card title={`Teste da etapa 1 · ${step.name}`}>
+    <Card title={`Teste da etapa ${stage} · ${step.name}`}>
       <Exam
         key={step.id}
         plan={exam.plan}
@@ -488,14 +495,17 @@ export function StageTestRunner({
         lineName={step.name}
         player={player}
         prefs={prefs}
+        {...(stage === 2
+          ? { chord: [0, 4, 7].map((d) => TONIC + shift + d - 12), backing: 0 }
+          : {})}
         onDone={(o) => {
-          const { score, passed } = scoreStage(part, step.id, exam.plan, o.result, o.sung);
+          const { score, passed } = scoreStage(stage, part, step.id, exam.plan, o.result, o.sung);
           setResults({ ...results, [step.id]: score });
           if (!passed) setFailed([...failed, step.id]);
           setAt(at + 1);
         }}
       >
-        <p>{step.how} O resultado das três partes aparece no fim.</p>
+        <p>{step.how} O resultado aparece no fim.</p>
       </Exam>
     </Card>
   );

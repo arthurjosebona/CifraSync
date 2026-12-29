@@ -1,10 +1,12 @@
 import { barAt, timeToTick } from '@cifrasync/core';
 import {
   deleteVocalTakes,
+  saveTrainingProfile,
   updateTrainingSession,
   uuidv7,
   type TrainingAttempt,
   type TrainingBlock,
+  type TrainingProfile,
   type TrainingSession,
 } from '@cifrasync/sync';
 import { Mic, Play, Square, Volume2 } from 'lucide-react';
@@ -24,15 +26,17 @@ import {
   voiceSeconds,
   type Item,
 } from '../../lib/training/content';
-import { feedback, judge, perceived, type Judged } from '../../lib/training/diagnose';
+import { judge, perceived, type Judged } from '../../lib/training/diagnose';
 import { failsInARow, heard, nextItem, shouldReveal, takesToDrop } from '../../lib/training/engine';
 import { plural } from '../../lib/training/text';
+import { feedback, hintText, nextHint } from '../../lib/training/tips';
 import { fitShift, itemRange } from '../../lib/training/tone';
 import { ScoreSheet, type ScoreSheetApi } from '../score/ScoreSheet';
 import { PitchRoll } from '../singing/PitchRoll';
-import { useSinging, type Guide } from '../singing/useSinging';
+import { useSinging } from '../singing/useSinging';
 import { Button } from '../ui';
 import { FindNote } from './FindNote';
+import { roleText, shiftOfTake, usePartnerGuide, usePartnerTakes } from './partner';
 import { Card } from './ui';
 import type { Training } from './useTraining';
 
@@ -77,7 +81,7 @@ export function JudgeButtons({
   );
 }
 
-interface Done {
+export interface Done {
   attempt: TrainingAttempt;
   judged: Judged;
   plan: SingingPlan;
@@ -95,7 +99,7 @@ export function Practice({
   instruction,
   shiftBy = 0,
   practice = false,
-  guide = null,
+  withPartner = false,
   onDone,
 }: {
   training: Training;
@@ -108,7 +112,8 @@ export function Practice({
   shiftBy?: number;
   /** Não conta para o domínio. */
   practice?: boolean;
-  guide?: Guide | null;
+  /** A outra voz é a gravação do parceiro, se houver uma que sirva. */
+  withPartner?: boolean;
   onDone: () => void;
 }) {
   const { scores, voice: range, home } = training;
@@ -132,11 +137,16 @@ export function Practice({
   const base = getItem(itemId ?? items[0] ?? 'nota-limpa')!;
   const item = easier?.item ?? base;
   const source = scores(item.partitura)!;
-  const { shift, tight } = useMemo(
+  const partners = usePartnerTakes(items, training, withPartner);
+  const partner = (!easier && itemId && partners?.get(itemId)) || null;
+  const guide = usePartnerGuide(partner, source, player);
+  const fitted = useMemo(
     () => fitShift(itemRange(item, scores), home + session.bump + shiftBy, range),
     [item, scores, home, session.bump, shiftBy, range],
   );
-  const bpm = easier?.bpm ?? item.bpm;
+  // com a voz do parceiro, valem o tom e o andamento em que ele gravou
+  const { shift, tight } = partner ? { shift: shiftOfTake(partner.take), tight: false } : fitted;
+  const bpm = partner?.take.passage.bpm ?? easier?.bpm ?? item.bpm;
   const plan = useMemo(() => itemPlan(item, scores, shift, bpm)!, [item, scores, shift, bpm]);
   const spoken = item.avaliar === false;
   const targets = plan.mine.filter((n) => !n.lead).length;
@@ -170,6 +180,8 @@ export function Practice({
       const before = [...training.sessions.filter((s) => s.id !== session.id), session].flatMap(
         (s) => (s.id === session.id ? attempts : s.attempts),
       );
+      const revealed = !spoken && shouldReveal(block.id, item.id, j.passed, before);
+      const hint = revealed ? nextHint(j, before, training.profile?.uselessTips) : undefined;
       const attempt: TrainingAttempt = {
         id: uuidv7(),
         at: new Date().toISOString(),
@@ -186,7 +198,8 @@ export function Practice({
         cause: j.cause,
         tip: j.tip,
         judged: null,
-        revealed: !spoken && shouldReveal(block.id, item.id, j.passed, before),
+        revealed,
+        ...(hint === undefined ? {} : { hint }),
         ...(o.takeId ? { takeId: o.takeId } : {}),
         voiceSeconds: voiceSeconds(o.plan),
       };
@@ -318,6 +331,7 @@ export function Practice({
   };
 
   const shown = useMemo(() => sheetOf(plan), [plan]);
+  const wait = item.papel === 'canone' ? barsToWait(plan, bar) : 0;
   const parts = [...new Set([item.linha, ...(item.outra && !guided ? [item.outra] : [])])];
   const card = CONTENT.fichas[base.ficha]!;
   const fails = failsInARow(attempts, item.id);
@@ -348,7 +362,8 @@ export function Practice({
           {easier && <span className="font-normal text-muted"> · mais fácil</span>}
         </h2>
         <p className="text-muted">
-          {base.papel ? `Você ${base.papel === 'segurar' ? 'segura a nota' : 'move'}. ` : ''}
+          {roleText(base)}
+          {partner && 'A outra voz é a do parceiro. '}
           {instruction ?? card.certo}
         </p>
         {tight && (
@@ -375,6 +390,7 @@ export function Practice({
           <Button
             variant="primary"
             className="min-h-14 px-6 text-base"
+            disabled={!partners}
             onClick={() => {
               if (!spoken) return begin();
               begin(false);
@@ -401,6 +417,16 @@ export function Practice({
             </ol>
             <p className="mt-2 text-muted">Erro comum: {card.erro}</p>
           </details>
+          {CONTENT.dicas.porFicha[base.ficha] && (
+            <details className="w-full text-sm">
+              <summary className="min-h-11 cursor-pointer py-2.5">Mais dicas</summary>
+              <ul className="list-disc pl-5">
+                {CONTENT.dicas.porFicha[base.ficha]!.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       )}
 
@@ -426,9 +452,11 @@ export function Practice({
                   ? 'Prepare a nota…'
                   : singing.counting
                     ? 'Contagem…'
-                    : guided && !sings(plan, bar)
-                      ? 'Ouça'
-                      : 'Cante'}
+                    : wait > 0
+                      ? `Espere ${plural(wait, 'compasso', 'compassos')}`
+                      : guided && !sings(plan, bar)
+                        ? 'Ouça'
+                        : 'Cante'}
           </strong>
         </div>
       )}
@@ -461,7 +489,7 @@ export function Practice({
 
       {step === 'shown' && done && (
         <Card label="Resultado">
-          <Result done={done} />
+          <Result done={done} profile={training.profile} />
           {stuck && (
             <p className="text-sm text-muted">
               Três seguidas sem sair. Dá para fazer uma versão mais fácil antes de voltar.
@@ -509,11 +537,26 @@ export function Practice({
 const sings = (plan: SingingPlan, bar: number) =>
   plan.mine.some((n) => n.measure === plan.passage.bars[bar]?.measure);
 
-function Result({ done: { attempt, judged, plan, sung } }: { done: Done }) {
+/** Compassos até a pessoa entrar, contando o atual; 0 quando é a vez dela. */
+function barsToWait(plan: SingingPlan, bar: number): number {
+  const { bars } = plan.passage;
+  const n = bars
+    .slice(bar)
+    .findIndex((b) => plan.mine.some((x) => x.measure <= b.measure && x.lastMeasure >= b.measure));
+  return Math.max(0, n);
+}
+
+export function Result({
+  done: { attempt, judged, plan, sung },
+  profile,
+}: {
+  done: Done;
+  profile: TrainingProfile | undefined;
+}) {
   const felt = perceived(attempt);
   return (
     <>
-      <p className="text-xl font-semibold">{feedback(judged)}</p>
+      <p className="text-xl font-semibold">{feedback(attempt)}</p>
       <p className="text-sm text-muted">
         {attempt.firmBars === undefined
           ? `${judged.right} de ${plural(judged.total, 'nota afinada', 'notas afinadas')}`
@@ -535,7 +578,43 @@ function Result({ done: { attempt, judged, plan, sung } }: { done: Done }) {
         sung={sung}
         from={judged.at === null ? 0 : (plan.mine.filter((n) => !n.lead)[judged.at]?.start ?? 0)}
       />
+      {attempt.hint !== undefined && profile && <Helped attempt={attempt} profile={profile} />}
     </>
+  );
+}
+
+/** Opcional: a frase que não ajuda vai para o fim da fila. */
+function Helped({ attempt, profile }: { attempt: TrainingAttempt; profile: TrainingProfile }) {
+  const text = hintText(attempt);
+  const useless = profile.uselessTips ?? [];
+  if (!text) return null;
+  const bad = useless.includes(text);
+  return (
+    <details className="text-sm">
+      <summary className="min-h-11 cursor-pointer py-2.5 text-muted">Ver mais</summary>
+      <div className="flex flex-wrap items-center gap-2">
+        <span>Esta dica ajudou?</span>
+        <Button
+          aria-pressed={!bad}
+          onClick={() =>
+            void saveTrainingProfile(db, { uselessTips: useless.filter((t) => t !== text) })
+          }
+        >
+          Sim
+        </Button>
+        <Button
+          aria-pressed={bad}
+          onClick={() =>
+            void saveTrainingProfile(db, {
+              uselessTips: [...useless.filter((t) => t !== text), text],
+            })
+          }
+        >
+          Não
+        </Button>
+        {bad && <span role="status">Ela vai para o fim da fila.</span>}
+      </div>
+    </details>
   );
 }
 

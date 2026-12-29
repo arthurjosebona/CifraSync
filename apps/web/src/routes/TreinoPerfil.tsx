@@ -126,6 +126,20 @@ export default function TreinoPerfil() {
                   }
                 />
               </Field>
+              <Field label="Instrumento">
+                <Select
+                  value={profile.instrument ?? 'outro'}
+                  onChange={(e) =>
+                    void saveTrainingProfile(db, {
+                      instrument: e.target.value as 'acordeon' | 'violao' | 'outro',
+                    })
+                  }
+                >
+                  <option value="acordeon">Acordeon</option>
+                  <option value="violao">Violão</option>
+                  <option value="outro">Outro ou nenhum</option>
+                </Select>
+              </Field>
               <Field label="Aquecimento">
                 <Select
                   value={profile.warmup}
@@ -154,9 +168,9 @@ export default function TreinoPerfil() {
         )}
         <Card title="Meus dados">
           <p className="text-sm text-muted">
-            Com a conta ligada, medidas, testes e sessões vão para os seus outros aparelhos,
-            inclusive a checagem de saúde. Só você vê: nem o grupo nem o parceiro recebem. As
-            gravações ficam só neste aparelho e não entram no arquivo exportado.
+            Com a conta ligada, medidas, testes, sessões e o treino de escuta vão para os seus
+            outros aparelhos, inclusive a checagem de saúde. Só você vê: nem o grupo nem o parceiro
+            recebem. As gravações ficam só neste aparelho e não entram no arquivo exportado.
           </p>
           {message && <p role="status">{message}</p>}
           <div className="flex flex-wrap gap-2">

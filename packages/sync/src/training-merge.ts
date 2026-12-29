@@ -1,5 +1,5 @@
 /** Junta o mesmo registro do treino mudado em dois aparelhos. */
-import type { TrainingAttempt, TrainingSession } from './training';
+import type { ListeningEvent, TrainingAttempt, TrainingSession } from './training';
 
 type Data = Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -46,6 +46,15 @@ function sessions(
   };
 }
 
+/** Acontecimentos da escuta só se acrescentam: a união não perde resposta nem conta duas vezes. */
+export function mergeEvents(
+  a: readonly ListeningEvent[],
+  b: readonly ListeningEvent[],
+): ListeningEvent[] {
+  const all = new Map([...a, ...b].map((e) => [`${e.at} ${e.t}`, e]));
+  return [...all.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+}
+
 export function mergeTrainingData(
   kind: string,
   base: Data | undefined,
@@ -53,5 +62,7 @@ export function mergeTrainingData(
   theirs: Data,
 ): Data {
   if (kind === 'sessao') return sessions(base, mine as never, theirs as never) as never;
+  if (kind === 'escuta')
+    return { ...theirs, events: mergeEvents(theirs.events as never, mine.events as never) };
   return byField(base, mine, theirs);
 }

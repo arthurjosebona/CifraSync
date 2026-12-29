@@ -207,10 +207,10 @@ export const RhythmMix = SyncColumns.extend({
 });
 export type RhythmMix = z.infer<typeof RhythmMix>;
 
-export const TRAINING_KINDS = ['perfil', 'sessao', 'registro'] as const;
+export const TRAINING_KINDS = ['perfil', 'sessao', 'registro', 'escuta'] as const;
 /**
- * Treino de canto: perfil (um por conta, com o id dela), sessões, medidas e testes. Tem dados de
- * saúde: só a própria pessoa recebe, nunca um grupo.
+ * Treino de canto: perfil (um por conta, com o id dela), sessões, medidas, testes e os dias do
+ * treino de escuta. Tem dados de saúde: só a própria pessoa recebe, nunca um grupo.
  */
 export const Training = SyncColumns.extend({
   userId: Id,

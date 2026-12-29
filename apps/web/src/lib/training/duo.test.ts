@@ -1,8 +1,8 @@
 import type { VocalTake } from '@cifrasync/sync';
 import { expect, it } from 'vitest';
 
-import { itemPassage } from './content';
-import { canSend, DUO_ITEMS, duoTone, itemOfTake, opposite } from './duo';
+import { builtInScore, itemPassage } from './content';
+import { canSend, DUO_ITEMS, duoTone, itemOfTake, leads, opposite } from './duo';
 
 it('sugere o tom mais grave e avisa quando estão longe', () => {
   expect(duoTone(-2, -5)).toEqual({ shift: -5, far: false });
@@ -10,10 +10,11 @@ it('sugere o tom mais grave e avisa quando estão longe', () => {
 });
 
 it('quem recebe canta o papel oposto', () => {
-  for (const item of DUO_ITEMS.filter((i) => i.partitura.startsWith('1'))) {
+  for (const item of DUO_ITEMS.filter((i) => builtInScore(i.partitura))) {
     const take = { passage: itemPassage(item, 0) } as VocalTake;
-    expect(itemOfTake(take, item.partitura)).toBe(item);
-    expect(opposite(item)!.papel).not.toBe(item.papel);
+    expect(itemOfTake(take, item.partitura)?.linha).toBe(item.linha);
+    expect(opposite(item)!.linha, item.id).not.toBe(item.linha);
+    expect(leads(opposite(item)!), item.id).toBe(!leads(item));
   }
 });
 
