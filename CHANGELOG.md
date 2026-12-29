@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do CifraSync. Gerado a partir dos Conventional Commits.
 
+## [1.3.2](https://github.com/arthurjosebona/CifraSync/compare/v1.3.1...v1.3.2) (2026-12-29)
+
+### Correções
+
+* **grupos:** com "Todos editam", o grupo edita as músicas do repertório sem importar quem as pôs ([fe798d4](https://github.com/arthurjosebona/CifraSync/commit/fe798d4260b819c545acb2f4c1e3fe4a70dbd6a8))
+
 ## [1.3.1](https://github.com/arthurjosebona/CifraSync/compare/v1.3.0...v1.3.1) (2026-12-29)
 
 ### Correções

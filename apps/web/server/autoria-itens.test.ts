@@ -1,6 +1,6 @@
 /**
  * Migration 0009: os itens de antes de o servidor guardar quem pôs a música no repertório voltam a
- * dizer isso, para o colega poder editá-la com "Todos editam" ligado.
+ * dizer isso. É só registro: a permissão de editar não depende mais de quem pôs (ADR 0014).
  */
 import { readFileSync } from 'node:fs';
 
@@ -85,30 +85,9 @@ const migrate = () => api.db.execute(sql.raw(MIGRATION));
 const addedBy = async (itemId: string) =>
   (await api.db.select().from(setlistItems).where(eq(setlistItems.id, itemId)))[0]!.addedBy;
 
-async function edit(u: User, row: Awaited<ReturnType<typeof song>>) {
-  const r = await api.call('/sync/push', {
-    token: u.token,
-    body: {
-      deviceId: 'edicao',
-      mutations: [
-        {
-          mid: id(),
-          table: 'songs',
-          op: 'upsert',
-          rowId: row.id,
-          baseVersion: row.version,
-          data: { ...row, title: 'Milonga para as missões' },
-        },
-      ],
-    },
-  });
-  return r.json.results[0].status as string;
-}
-
-it('música que o amigo pôs no meu repertório antes da 0007 passa a abrir para edição', async () => {
+it('item que o amigo pôs no meu repertório antes da 0007 passa a dizer que foi ele', async () => {
   const s = await song(friend, 'celular-do-amigo');
   const i = await item(s.id, 'celular-do-amigo');
-  expect(await edit(me, s)).toBe('rejected');
 
   const pulled = await api.call('/sync/pull', { token: me.token });
   await migrate();
@@ -119,7 +98,6 @@ it('música que o amigo pôs no meu repertório antes da 0007 passa a abrir para
     token: me.token,
   });
   expect(next.json.changes.setlistItems).toMatchObject([{ id: i.id, addedBy: friend.userId }]);
-  expect(await edit(me, s)).toBe('ok');
 });
 
 it('fica como está o item que não prova ter sido posto pelo dono da música', async () => {
@@ -141,5 +119,4 @@ it('fica como está o item que não prova ter sido posto pelo dono da música', 
 
   await migrate();
   for (const i of [byMeItem, bothItem, movedItem, lateItem]) expect(await addedBy(i.id)).toBeNull();
-  expect(await edit(me, byMe)).toBe('rejected');
 });
