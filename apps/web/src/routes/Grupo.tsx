@@ -265,9 +265,9 @@ export default function Grupo() {
         )}
         {setlists.some((s) => s.addedBy === myId) && (
           <p className="mt-2 text-sm text-muted">
-            Com “Todos editam”, o grupo inteiro muda o repertório e as músicas que você pôs nele:
+            Com “Todos editam”, o grupo inteiro muda o repertório e as músicas dele, de quem for:
             cifra, partitura, sons, ritmo, tom e BPM. É a mesma música para todos, não uma cópia. Só
-            você pode excluí-la.
+            o dono de cada música pode excluí-la.
           </p>
         )}
         {canShare && (

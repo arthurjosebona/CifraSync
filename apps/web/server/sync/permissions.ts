@@ -21,7 +21,7 @@
  * | Compartilhar repertório no grupo       | Dono/editor que é dono do repertório              |
  * | Remover repertório do grupo            | Quem adicionou ou o dono do grupo                 |
  */
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '../db/client.js';
@@ -78,8 +78,8 @@ export async function canEditSetlist(tx: Tx, setlistId: string, userId: string):
 
 /**
  * O usuário pode editar esta música de outra pessoa? Só se ela estiver num repertório aberto de um
- * grupo em que os dois estão, posta lá pelo próprio dono. Sem essa última regra, bastaria alguém
- * pôr a música alheia num repertório aberto seu para poder mexer nela.
+ * grupo em que os dois estão, não importa quem a pôs lá (ADR 0014). Só a põe quem já a recebe, e o
+ * dono que sai do grupo volta a ser o único a editá-la.
  */
 export async function canEditSharedSong(
   tx: Tx,
@@ -99,11 +99,6 @@ export async function canEditSharedSong(
       and(
         eq(setlistItems.songId, song.id),
         eq(setlistItems.deleted, false),
-        or(
-          eq(setlistItems.addedBy, song.ownerId),
-          // itens antigos, sem registro de quem pôs: vale o dono do repertório
-          and(isNull(setlistItems.addedBy), eq(setlists.ownerId, song.ownerId)),
-        ),
         eq(setlists.deleted, false),
         eq(groupSetlists.deleted, false),
         eq(groupSetlists.openEdit, true),
